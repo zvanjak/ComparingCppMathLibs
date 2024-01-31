@@ -1,4 +1,16 @@
 # ComparingCppMathLibs
+¸
+10 LIBSA:
+- Eigen
+- Armadillo
+- MML
+- Boost
+- GSL
+- MKL
+- VML
+- IPP
+- OpenBLAS
+- ATLAS
 
 multiple libraries - MML, Eigen, Armadilo, 
 
