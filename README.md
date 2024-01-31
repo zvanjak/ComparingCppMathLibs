@@ -12,8 +12,6 @@
 - OpenBLAS
 - ATLAS
 
-multiple libraries - MML, Eigen, Armadilo, 
-
 KLJUČNO - upogoniti sve testne librarye unutar repoa (može i po više verzija!)
 
 interfejs za svaki solver
