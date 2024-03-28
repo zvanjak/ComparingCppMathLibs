@@ -13,6 +13,18 @@
             "stopAtEntry": false,
             "environment": [],
             "console": "externalTerminal"
-        }        
+        },
+        {
+            "name": "Mac - MML_DemoApp (lldb) Launch",
+            "type": "cppdbg",
+            "request": "launch",
+            "program": "${workspaceFolder}/build/MML_DemoApp",
+            "args": [],
+            "stopAtEntry": false,
+            "cwd": "${fileDirname}",
+            "environment": [],
+            "externalConsole": false,
+            "MIMode": "lldb"
+        }
     ]
 }
