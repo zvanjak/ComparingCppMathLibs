@@ -17,6 +17,7 @@ Problemi:
 - eigenvalues
 - derivacija
 - integral
+- interpolation
 
 KLJUČNO - upogoniti sve testne librarye unutar repoa (može i po više verzija!)
 
