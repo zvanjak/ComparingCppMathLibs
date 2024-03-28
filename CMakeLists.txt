@@ -4,7 +4,8 @@ set (CMAKE_CXX_STANDARD 20)
 
 project(ComparingMathLibs VERSION 0.1.0)
 
-set(MML_APP_SOURCES  src/app_mml/main_mml.cpp
+set(MML_APP_SOURCES src/app_mml/main_mml.cpp
+                    src/app_mml/mml_derivation.cpp
 ) 
 
 add_executable(MML_DemoApp ${MML_APP_SOURCES})
