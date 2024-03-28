@@ -21,3 +21,8 @@ set(ARMADILLO_APP_SOURCES src/app_armadillo/main_armadillo.cpp
 ) 
 
 add_executable(Armadillo_DemoApp ${ARMADILLO_APP_SOURCES})
+
+set(BOOST_APP_SOURCES src/app_boost/main_boost.cpp
+) 
+
+add_executable(Boost_DemoApp ${ARMADILLO_APP_SOURCES})
