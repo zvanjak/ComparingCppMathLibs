@@ -6,6 +6,12 @@ project(ComparingMathLibs VERSION 0.1.0)
 
 set(MML_APP_SOURCES src/app_mml/main_mml.cpp
                     src/app_mml/mml_derivation.cpp
+                    src/app_mml/mml_eigen_solvers.cpp
+                    src/app_mml/mml_integration.cpp
+                    src/app_mml/mml_lin_alg_solvers.cpp 
+                    src/app_mml/mml_ode_solvers.cpp 
+                    src/app_mml/mml_root_finding.cpp 
+                    src/app_mml/mml_vec_mat_operations.cpp 
 ) 
 
 add_executable(MML_DemoApp ${MML_APP_SOURCES})
