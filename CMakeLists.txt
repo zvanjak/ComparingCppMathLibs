@@ -25,4 +25,9 @@ add_executable(Armadillo_DemoApp ${ARMADILLO_APP_SOURCES})
 set(BOOST_APP_SOURCES src/app_boost/main_boost.cpp
 ) 
 
-add_executable(Boost_DemoApp ${ARMADILLO_APP_SOURCES})
+add_executable(Boost_DemoApp ${BOOST_APP_SOURCES})
+
+set(EIGEN_APP_SOURCES src/app_aigen0/main_eigen.cpp
+) 
+
+add_executable(Eigen_DemoApp ${EIGEN_APP_SOURCES})
