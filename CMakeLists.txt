@@ -17,15 +17,12 @@ set(MML_APP_SOURCES src/app_mml/main_mml.cpp
 add_executable(MML_DemoApp ${MML_APP_SOURCES})
 target_include_directories(MML_DemoApp PRIVATE libs/MML)
 
-set(ARMADILLO_APP_SOURCES src/app_armadillo/main_armadillo.cpp
-) 
-
-add_executable(Armadillo_DemoApp ${ARMADILLO_APP_SOURCES})
 
 set(BOOST_APP_SOURCES src/app_boost/main_boost.cpp
 ) 
 
 add_executable(Boost_DemoApp ${BOOST_APP_SOURCES})
+
 
 set(EIGEN_APP_SOURCES src/app_eigen/main_eigen.cpp
 ) 

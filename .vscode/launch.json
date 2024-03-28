@@ -5,16 +5,6 @@
     "version": "0.2.0",
     "configurations": [
         {
-            "name": "Win - Armadillo_DemoApp Launch",
-            "type": "cppvsdbg",
-            "request": "launch",
-            "program": "${workspaceFolder}/build/Debug/Armadillo_DemoApp.exe",
-            "args": [],
-            "stopAtEntry": false,
-            "environment": [],
-            "console": "externalTerminal"
-        },
-        {
             "name": "Win - Boost_DemoApp Launch",
             "type": "cppvsdbg",
             "request": "launch",
