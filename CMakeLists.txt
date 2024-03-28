@@ -1,9 +1,11 @@
-cmake_minimum_required(VERSION 3.0.0)
+cmake_minimum_required(VERSION 3.20)
 
-project(SimpleApp VERSION 0.1.0)
+set (CMAKE_CXX_STANDARD 20)
 
-set(SIMPLEAPP_SOURCES src/calc.cpp src/simple_app.cpp )
-add_executable(SimpleApp ${SIMPLEAPP_SOURCES})
+project(ComparingMathLibs VERSION 0.1.0)
 
-target_include_directories(SimpleApp PRIVATE include)
+set(MML_APP_SOURCES  src/app_mml/main_mml.cpp
+) 
 
+add_executable(MML_DemoApp ${MML_APP_SOURCES})
+target_include_directories(MML_DemoApp PRIVATE libs/MML)
