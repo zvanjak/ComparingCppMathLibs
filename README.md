@@ -1,15 +1,15 @@
 # ComparingCppMathLibs
 ¸
-10 LIBSA:
+10 LIBS:
 - Eigen
 - Armadillo
 - MML
 - Boost
 - GSL
 - MKL
-- VML
-- IPP
-- OpenBLAS
+- ALGLIB
+- Trilinos
+- blis 
 - ATLAS
 
 Problemi:
