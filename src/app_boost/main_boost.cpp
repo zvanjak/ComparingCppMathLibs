@@ -1,6 +1,7 @@
 #include <iostream>
 
 void boost_ode_int();
+void boost_van_der_pol_stiff();
 
 int main()
 {
@@ -9,6 +10,7 @@ int main()
     std::cout << "****************************************************" << std::endl;
     
     boost_ode_int();
+    boost_van_der_pol_stiff();
 
     return 0;
 }
