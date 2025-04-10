@@ -25,6 +25,16 @@
             "console": "externalTerminal"
         },    
         {
+          "name": "Win - GSL_DemoApp Launch",
+          "type": "cppvsdbg",
+          "request": "launch",
+          "program": "${workspaceFolder}/build/Debug/GSL_DemoApp.exe",
+          "args": [],
+          "stopAtEntry": false,
+          "environment": [],
+          "console": "externalTerminal"
+        },            
+        {
             "name": "Win - MML_DemoApp Launch",
             "type": "cppvsdbg",
             "request": "launch",
