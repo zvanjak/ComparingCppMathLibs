@@ -19,10 +19,11 @@ target_include_directories(MML_DemoApp PRIVATE libs/MML)
 
 
 set(BOOST_APP_SOURCES src/app_boost/main_boost.cpp
+                      src/app_boost/boost_ode_int.cpp
 ) 
 
 add_executable(Boost_DemoApp ${BOOST_APP_SOURCES})
-
+target_include_directories(Boost_DemoApp PRIVATE libs/boost_1_87)
 
 set(EIGEN_APP_SOURCES src/app_eigen/main_eigen.cpp
 ) 
