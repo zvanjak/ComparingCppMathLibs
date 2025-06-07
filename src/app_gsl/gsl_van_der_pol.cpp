@@ -2,6 +2,7 @@
 #include <gsl/gsl_errno.h>
 #include <gsl/gsl_matrix.h>
 #include <gsl/gsl_odeiv2.h>
+#include <gsl/gsl_integration.h>
 
 int func (double t, const double y[], double f[], void *params)
 {
@@ -60,4 +61,33 @@ void gsl_van_der_pol (void)
     }
 
   gsl_odeiv2_driver_free (driver);
+}
+
+double f(double x, void* params) {
+  double alpha = *(double*)params;
+  double f = log(alpha * x) / sqrt(x);
+  return f;
+}
+
+int gsl_integration(void)
+{
+  gsl_integration_workspace* w = gsl_integration_workspace_alloc(1000);
+
+  double result, error;
+  double expected = -4.0;
+  double alpha = 1.0;
+
+  gsl_function F;
+  F.function = &f;
+  F.params = &alpha;
+
+  gsl_integration_qags(&F, 0, 1, 0, 1e-7, 1000, w, &result, &error);
+
+  printf("result          = % .18f\n", result);
+  printf("exact result    = % .18f\n", expected);
+  printf("estimated error = % .18f\n", error);
+  printf("actual error    = % .18f\n", result - expected);
+  printf("intervals =  %d\n", w->size);
+
+  return 0;
 }
