@@ -28,15 +28,18 @@ project(Eigen_DemoApp VERSION 1.0)
 set(EIGEN_APP_SOURCES src/app_eigen/main_eigen.cpp
 ) 
 add_executable(Eigen_DemoApp ${EIGEN_APP_SOURCES} )
+if(MSVC)
+    target_compile_options(Eigen_DemoApp PRIVATE /bigobj)
+endif()
 target_include_directories(Eigen_DemoApp PRIVATE libs/eigen)
 
 
-set(GSL_APP_SOURCES src/app_gsl/main_gsl.cpp
-                    src/app_gsl/gsl_van_der_pol.cpp
-                    src/app_gsl/gsl_integration.cpp
-) 
-add_executable(GSL_DemoApp ${GSL_APP_SOURCES})
-target_include_directories(GSL_DemoApp PRIVATE C:/Dev/gsl-2.8/include)
-target_link_directories(GSL_DemoApp PRIVATE C:/Dev/gsl-2.8/bin)
-target_link_libraries(GSL_DemoApp PRIVATE gsl)
-target_link_libraries(GSL_DemoApp PRIVATE gsl) # Use .lib, not .dll
+#set(GSL_APP_SOURCES src/app_gsl/main_gsl.cpp
+#                    src/app_gsl/gsl_van_der_pol.cpp
+#                    src/app_gsl/gsl_integration.cpp
+#) 
+#add_executable(GSL_DemoApp ${GSL_APP_SOURCES})
+#target_include_directories(GSL_DemoApp PRIVATE C:/Dev/gsl-2.8/include)
+#target_link_directories(GSL_DemoApp PRIVATE C:/Dev/gsl-2.8/bin)
+#target_link_libraries(GSL_DemoApp PRIVATE gsl)
+#target_link_libraries(GSL_DemoApp PRIVATE gsl) # Use .lib, not .dll
