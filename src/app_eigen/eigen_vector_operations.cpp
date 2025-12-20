@@ -1,6 +1,7 @@
 // Eigen Vector Operations Demo
 // Demonstrates vector capabilities of Eigen library
 
+#define _USE_MATH_DEFINES  // Required for M_PI on Windows - must be before any includes
 #include <iostream>
 #include <iomanip>
 #include <cmath>
