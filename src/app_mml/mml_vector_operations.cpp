@@ -4,6 +4,9 @@
 #include <iostream>
 #include <iomanip>
 #include <cmath>
+#include <vector>
+#include <chrono>
+#include <limits>
 
 #include "MMLBase.h"
 #include "base/Vector.h"
@@ -330,6 +333,563 @@ void Demo_MML_Vector_Interpolation()
 }
 
 // =========================================================================
+// ADVANCED TEST 1: N-BODY GRAVITATIONAL SIMULATION
+// =========================================================================
+// Simulates N particles under mutual gravitational attraction.
+// O(N²) force computation per timestep - excellent for benchmarking.
+void Test_MML_NBody_Simulation()
+{
+    std::cout << "\n--- Advanced Test 1: N-Body Gravitational Simulation ---\n" << std::endl;
+    
+    const int N = 500;              // Number of particles
+    const int TIMESTEPS = 200;      // Number of simulation steps
+    const Real dt = 0.001;          // Time step
+    const Real G = 1.0;             // Gravitational constant (normalized)
+    const Real SOFTENING = 0.01;    // Softening to avoid singularities
+    
+    std::cout << "Simulating " << N << " particles for " << TIMESTEPS << " timesteps..." << std::endl;
+    
+    // Initialize particles in a spherical distribution
+    std::vector<Vec3Cart> positions(N);
+    std::vector<Vec3Cart> velocities(N);
+    std::vector<Real> masses(N);
+    
+    // Seed for reproducibility
+    std::srand(42);
+    auto rand_uniform = []() { return (Real)std::rand() / RAND_MAX; };
+    
+    for (int i = 0; i < N; ++i) {
+        // Random spherical coordinates
+        Real r = rand_uniform() * 10.0;
+        Real theta = rand_uniform() * Constants::PI;
+        Real phi = rand_uniform() * 2.0 * Constants::PI;
+        
+        positions[i] = Vec3Cart{
+            r * std::sin(theta) * std::cos(phi),
+            r * std::sin(theta) * std::sin(phi),
+            r * std::cos(theta)
+        };
+        
+        // Small initial velocities (tangential for some rotation)
+        velocities[i] = Vec3Cart{
+            (rand_uniform() - 0.5) * 0.1,
+            (rand_uniform() - 0.5) * 0.1,
+            (rand_uniform() - 0.5) * 0.1
+        };
+        
+        masses[i] = 0.1 + rand_uniform() * 0.9;  // Mass between 0.1 and 1.0
+    }
+    
+    // Track energy for validation
+    auto compute_total_energy = [&]() {
+        Real kinetic = 0.0;
+        Real potential = 0.0;
+        
+        for (int i = 0; i < N; ++i) {
+            // Kinetic energy: 0.5 * m * v²
+            kinetic += 0.5 * masses[i] * (velocities[i] * velocities[i]);
+            
+            // Potential energy: -G * m_i * m_j / r_ij
+            for (int j = i + 1; j < N; ++j) {
+                Vec3Cart r_ij = positions[j] - positions[i];
+                Real dist = std::sqrt(r_ij * r_ij + SOFTENING * SOFTENING);
+                potential -= G * masses[i] * masses[j] / dist;
+            }
+        }
+        return kinetic + potential;
+    };
+    
+    Real initial_energy = compute_total_energy();
+    
+    auto start_time = std::chrono::high_resolution_clock::now();
+    
+    // Main simulation loop (Velocity Verlet integration)
+    std::vector<Vec3Cart> accelerations(N);
+    
+    // Initial acceleration computation
+    for (int i = 0; i < N; ++i) {
+        accelerations[i] = Vec3Cart{0.0, 0.0, 0.0};
+        for (int j = 0; j < N; ++j) {
+            if (i == j) continue;
+            Vec3Cart r_ij = positions[j] - positions[i];
+            Real dist_sq = r_ij * r_ij + SOFTENING * SOFTENING;
+            Real dist = std::sqrt(dist_sq);
+            Real dist_cubed = dist_sq * dist;
+            accelerations[i] = accelerations[i] + r_ij * (G * masses[j] / dist_cubed);
+        }
+    }
+    
+    // Time evolution
+    for (int step = 0; step < TIMESTEPS; ++step) {
+        // Update positions: x(t+dt) = x(t) + v(t)*dt + 0.5*a(t)*dt²
+        for (int i = 0; i < N; ++i) {
+            positions[i] = positions[i] + velocities[i] * dt + accelerations[i] * (0.5 * dt * dt);
+        }
+        
+        // Store old accelerations and compute new ones
+        std::vector<Vec3Cart> old_accelerations = accelerations;
+        
+        for (int i = 0; i < N; ++i) {
+            accelerations[i] = Vec3Cart{0.0, 0.0, 0.0};
+            for (int j = 0; j < N; ++j) {
+                if (i == j) continue;
+                Vec3Cart r_ij = positions[j] - positions[i];
+                Real dist_sq = r_ij * r_ij + SOFTENING * SOFTENING;
+                Real dist = std::sqrt(dist_sq);
+                Real dist_cubed = dist_sq * dist;
+                accelerations[i] = accelerations[i] + r_ij * (G * masses[j] / dist_cubed);
+            }
+        }
+        
+        // Update velocities: v(t+dt) = v(t) + 0.5*(a(t) + a(t+dt))*dt
+        for (int i = 0; i < N; ++i) {
+            velocities[i] = velocities[i] + (old_accelerations[i] + accelerations[i]) * (0.5 * dt);
+        }
+    }
+    
+    auto end_time = std::chrono::high_resolution_clock::now();
+    auto duration = std::chrono::duration_cast<std::chrono::milliseconds>(end_time - start_time);
+    
+    Real final_energy = compute_total_energy();
+    Real energy_drift = std::abs((final_energy - initial_energy) / initial_energy) * 100.0;
+    
+    // Compute center of mass
+    Vec3Cart center_of_mass{0.0, 0.0, 0.0};
+    Real total_mass = 0.0;
+    for (int i = 0; i < N; ++i) {
+        center_of_mass = center_of_mass + positions[i] * masses[i];
+        total_mass += masses[i];
+    }
+    center_of_mass = center_of_mass / total_mass;
+    
+    std::cout << "Simulation completed in " << duration.count() << " ms" << std::endl;
+    std::cout << "Total force calculations: " << (long long)N * N * TIMESTEPS << std::endl;
+    std::cout << "Initial energy: " << initial_energy << std::endl;
+    std::cout << "Final energy:   " << final_energy << std::endl;
+    std::cout << "Energy drift:   " << energy_drift << "%" << std::endl;
+    std::cout << "Center of mass: " << center_of_mass << std::endl;
+}
+
+// =========================================================================
+// ADVANCED TEST 2: GRAM-SCHMIDT ORTHONORMALIZATION
+// =========================================================================
+// Orthonormalizes a large set of vectors using the modified Gram-Schmidt process.
+// Tests: dot product, norms, normalization, arithmetic at scale.
+void Test_MML_GramSchmidt()
+{
+    std::cout << "\n--- Advanced Test 2: Gram-Schmidt Orthonormalization ---\n" << std::endl;
+    
+    const int DIM = 100;            // Vector dimension
+    const int NUM_VECTORS = 100;    // Number of vectors to orthonormalize
+    const int ITERATIONS = 50;      // Repeat for timing
+    
+    std::cout << "Orthonormalizing " << NUM_VECTORS << " vectors of dimension " << DIM << std::endl;
+    std::cout << "Running " << ITERATIONS << " iterations for timing..." << std::endl;
+    
+    std::srand(123);
+    auto rand_uniform = []() { return (Real)std::rand() / RAND_MAX - 0.5; };
+    
+    // Generate random vectors
+    std::vector<VectorDbl> original_vectors(NUM_VECTORS);
+    for (int i = 0; i < NUM_VECTORS; ++i) {
+        original_vectors[i] = VectorDbl(DIM);
+        for (int j = 0; j < DIM; ++j) {
+            original_vectors[i][j] = rand_uniform();
+        }
+    }
+    
+    std::vector<VectorDbl> orthonormal;
+    
+    auto start_time = std::chrono::high_resolution_clock::now();
+    
+    for (int iter = 0; iter < ITERATIONS; ++iter) {
+        orthonormal.clear();
+        orthonormal.reserve(NUM_VECTORS);
+        
+        for (int i = 0; i < NUM_VECTORS; ++i) {
+            VectorDbl v = original_vectors[i];
+            
+            // Subtract projections onto all previous orthonormal vectors
+            for (int j = 0; j < (int)orthonormal.size(); ++j) {
+                // proj = (v · u_j) * u_j
+                Real dot = 0.0;
+                for (int k = 0; k < DIM; ++k) {
+                    dot += v[k] * orthonormal[j][k];
+                }
+                for (int k = 0; k < DIM; ++k) {
+                    v[k] -= dot * orthonormal[j][k];
+                }
+            }
+            
+            // Normalize
+            Real norm = v.NormL2();
+            if (norm > 1e-10) {
+                for (int k = 0; k < DIM; ++k) {
+                    v[k] /= norm;
+                }
+                orthonormal.push_back(v);
+            }
+        }
+    }
+    
+    auto end_time = std::chrono::high_resolution_clock::now();
+    auto duration = std::chrono::duration_cast<std::chrono::milliseconds>(end_time - start_time);
+    
+    // Verify orthonormality
+    Real max_dot_error = 0.0;
+    Real max_norm_error = 0.0;
+    
+    for (int i = 0; i < (int)orthonormal.size(); ++i) {
+        Real norm = orthonormal[i].NormL2();
+        max_norm_error = std::max(max_norm_error, std::abs(norm - 1.0));
+        
+        for (int j = i + 1; j < (int)orthonormal.size(); ++j) {
+            Real dot = 0.0;
+            for (int k = 0; k < DIM; ++k) {
+                dot += orthonormal[i][k] * orthonormal[j][k];
+            }
+            max_dot_error = std::max(max_dot_error, std::abs(dot));
+        }
+    }
+    
+    std::cout << "Completed in " << duration.count() << " ms" << std::endl;
+    std::cout << "Vectors orthonormalized: " << orthonormal.size() << " / " << NUM_VECTORS << std::endl;
+    std::cout << "Max orthogonality error (should be ~0): " << max_dot_error << std::endl;
+    std::cout << "Max norm error (should be ~0):          " << max_norm_error << std::endl;
+    std::cout << "Total dot products computed: " << (long long)ITERATIONS * NUM_VECTORS * (NUM_VECTORS - 1) / 2 * DIM << std::endl;
+}
+
+// =========================================================================
+// ADVANCED TEST 3: K-MEANS CLUSTERING
+// =========================================================================
+// Clusters many 3D points using k-means algorithm.
+// Tests: distance calculations, vector averaging, iteration.
+void Test_MML_KMeansClustering()
+{
+    std::cout << "\n--- Advanced Test 3: K-Means Clustering ---\n" << std::endl;
+    
+    const int NUM_POINTS = 50000;   // Number of data points
+    const int K = 20;               // Number of clusters
+    const int MAX_ITERATIONS = 100; // Maximum iterations
+    const Real TOLERANCE = 1e-6;    // Convergence tolerance
+    
+    std::cout << "Clustering " << NUM_POINTS << " points into " << K << " clusters..." << std::endl;
+    
+    std::srand(456);
+    auto rand_uniform = []() { return (Real)std::rand() / RAND_MAX; };
+    
+    // Generate points in K natural clusters (for testing)
+    std::vector<Vec3Cart> points(NUM_POINTS);
+    std::vector<Vec3Cart> true_centers(K);
+    
+    // Create true cluster centers
+    for (int i = 0; i < K; ++i) {
+        true_centers[i] = Vec3Cart{
+            rand_uniform() * 100.0,
+            rand_uniform() * 100.0,
+            rand_uniform() * 100.0
+        };
+    }
+    
+    // Generate points around cluster centers
+    for (int i = 0; i < NUM_POINTS; ++i) {
+        int cluster = i % K;
+        points[i] = Vec3Cart{
+            true_centers[cluster].X() + (rand_uniform() - 0.5) * 10.0,
+            true_centers[cluster].Y() + (rand_uniform() - 0.5) * 10.0,
+            true_centers[cluster].Z() + (rand_uniform() - 0.5) * 10.0
+        };
+    }
+    
+    // Initialize centroids randomly from data points
+    std::vector<Vec3Cart> centroids(K);
+    for (int i = 0; i < K; ++i) {
+        centroids[i] = points[std::rand() % NUM_POINTS];
+    }
+    
+    std::vector<int> assignments(NUM_POINTS);
+    
+    auto start_time = std::chrono::high_resolution_clock::now();
+    
+    int iterations = 0;
+    Real prev_total_dist = std::numeric_limits<Real>::max();
+    
+    for (int iter = 0; iter < MAX_ITERATIONS; ++iter) {
+        iterations++;
+        Real total_dist = 0.0;
+        
+        // Assignment step: assign each point to nearest centroid
+        for (int i = 0; i < NUM_POINTS; ++i) {
+            Real min_dist = std::numeric_limits<Real>::max();
+            int best_cluster = 0;
+            
+            for (int j = 0; j < K; ++j) {
+                Vec3Cart diff = points[i] - centroids[j];
+                Real dist_sq = diff * diff;  // Squared distance (faster)
+                if (dist_sq < min_dist) {
+                    min_dist = dist_sq;
+                    best_cluster = j;
+                }
+            }
+            
+            assignments[i] = best_cluster;
+            total_dist += std::sqrt(min_dist);
+        }
+        
+        // Check convergence
+        if (std::abs(total_dist - prev_total_dist) < TOLERANCE) {
+            break;
+        }
+        prev_total_dist = total_dist;
+        
+        // Update step: compute new centroids
+        std::vector<Vec3Cart> new_centroids(K, Vec3Cart{0.0, 0.0, 0.0});
+        std::vector<int> counts(K, 0);
+        
+        for (int i = 0; i < NUM_POINTS; ++i) {
+            int cluster = assignments[i];
+            new_centroids[cluster] = new_centroids[cluster] + points[i];
+            counts[cluster]++;
+        }
+        
+        for (int j = 0; j < K; ++j) {
+            if (counts[j] > 0) {
+                centroids[j] = new_centroids[j] / (Real)counts[j];
+            }
+        }
+    }
+    
+    auto end_time = std::chrono::high_resolution_clock::now();
+    auto duration = std::chrono::duration_cast<std::chrono::milliseconds>(end_time - start_time);
+    
+    // Compute final statistics
+    Real total_inertia = 0.0;
+    std::vector<int> cluster_sizes(K, 0);
+    
+    for (int i = 0; i < NUM_POINTS; ++i) {
+        Vec3Cart diff = points[i] - centroids[assignments[i]];
+        total_inertia += diff * diff;
+        cluster_sizes[assignments[i]]++;
+    }
+    
+    std::cout << "Converged in " << iterations << " iterations" << std::endl;
+    std::cout << "Time: " << duration.count() << " ms" << std::endl;
+    std::cout << "Total inertia (sum of squared distances): " << total_inertia << std::endl;
+    std::cout << "Distance calculations: " << (long long)iterations * NUM_POINTS * K << std::endl;
+    
+    // Show cluster sizes
+    std::cout << "Cluster sizes: ";
+    for (int j = 0; j < K; ++j) {
+        std::cout << cluster_sizes[j] << " ";
+    }
+    std::cout << std::endl;
+}
+
+// =========================================================================
+// ADVANCED TEST 4: RAY-TRIANGLE INTERSECTION BATCH TEST
+// =========================================================================
+// Tests millions of ray-triangle intersections using Möller–Trumbore algorithm.
+// Tests: cross product, dot product, vector arithmetic intensively.
+void Test_MML_RayTriangleIntersection()
+{
+    std::cout << "\n--- Advanced Test 4: Ray-Triangle Intersection (Möller-Trumbore) ---\n" << std::endl;
+    
+    const int NUM_TRIANGLES = 10000;
+    const int NUM_RAYS = 10000;
+    const Real EPSILON = 1e-9;
+    
+    std::cout << "Testing " << NUM_RAYS << " rays against " << NUM_TRIANGLES << " triangles..." << std::endl;
+    std::cout << "Total intersection tests: " << (long long)NUM_RAYS * NUM_TRIANGLES << std::endl;
+    
+    std::srand(789);
+    auto rand_uniform = []() { return (Real)std::rand() / RAND_MAX; };
+    
+    // Generate random triangles
+    struct Triangle {
+        Vec3Cart v0, v1, v2;
+    };
+    std::vector<Triangle> triangles(NUM_TRIANGLES);
+    
+    for (int i = 0; i < NUM_TRIANGLES; ++i) {
+        Vec3Cart center{
+            rand_uniform() * 100.0 - 50.0,
+            rand_uniform() * 100.0 - 50.0,
+            rand_uniform() * 100.0 - 50.0
+        };
+        Real size = 1.0 + rand_uniform() * 5.0;
+        
+        triangles[i].v0 = center + Vec3Cart{rand_uniform() * size, rand_uniform() * size, rand_uniform() * size};
+        triangles[i].v1 = center + Vec3Cart{rand_uniform() * size, rand_uniform() * size, rand_uniform() * size};
+        triangles[i].v2 = center + Vec3Cart{rand_uniform() * size, rand_uniform() * size, rand_uniform() * size};
+    }
+    
+    // Generate random rays
+    struct Ray {
+        Vec3Cart origin;
+        Vec3Cart direction;
+    };
+    std::vector<Ray> rays(NUM_RAYS);
+    
+    for (int i = 0; i < NUM_RAYS; ++i) {
+        rays[i].origin = Vec3Cart{
+            rand_uniform() * 200.0 - 100.0,
+            rand_uniform() * 200.0 - 100.0,
+            rand_uniform() * 200.0 - 100.0
+        };
+        Vec3Cart dir{
+            rand_uniform() - 0.5,
+            rand_uniform() - 0.5,
+            rand_uniform() - 0.5
+        };
+        rays[i].direction = dir.GetAsUnitVector();
+    }
+    
+    auto start_time = std::chrono::high_resolution_clock::now();
+    
+    long long hit_count = 0;
+    Real total_t = 0.0;  // Sum of hit distances (to prevent optimization)
+    
+    // Möller–Trumbore intersection algorithm
+    for (int r = 0; r < NUM_RAYS; ++r) {
+        const Vec3Cart& ray_origin = rays[r].origin;
+        const Vec3Cart& ray_dir = rays[r].direction;
+        
+        for (int t = 0; t < NUM_TRIANGLES; ++t) {
+            const Vec3Cart& v0 = triangles[t].v0;
+            const Vec3Cart& v1 = triangles[t].v1;
+            const Vec3Cart& v2 = triangles[t].v2;
+            
+            // Edge vectors
+            Vec3Cart edge1 = v1 - v0;
+            Vec3Cart edge2 = v2 - v0;
+            
+            // Begin calculating determinant
+            Vec3Cart h = VectorProduct(ray_dir, edge2);
+            Real a = edge1 * h;  // dot product
+            
+            // Ray is parallel to triangle
+            if (std::abs(a) < EPSILON) continue;
+            
+            Real f = 1.0 / a;
+            Vec3Cart s = ray_origin - v0;
+            Real u = f * (s * h);
+            
+            // Check u bounds
+            if (u < 0.0 || u > 1.0) continue;
+            
+            Vec3Cart q = VectorProduct(s, edge1);
+            Real v = f * (ray_dir * q);
+            
+            // Check v bounds and u+v <= 1
+            if (v < 0.0 || u + v > 1.0) continue;
+            
+            // Compute t (distance along ray)
+            Real t_hit = f * (edge2 * q);
+            
+            if (t_hit > EPSILON) {
+                hit_count++;
+                total_t += t_hit;
+            }
+        }
+    }
+    
+    auto end_time = std::chrono::high_resolution_clock::now();
+    auto duration = std::chrono::duration_cast<std::chrono::milliseconds>(end_time - start_time);
+    
+    std::cout << "Completed in " << duration.count() << " ms" << std::endl;
+    std::cout << "Total intersections found: " << hit_count << std::endl;
+    std::cout << "Hit rate: " << (100.0 * hit_count / ((long long)NUM_RAYS * NUM_TRIANGLES)) << "%" << std::endl;
+    std::cout << "Average hit distance: " << (hit_count > 0 ? total_t / hit_count : 0.0) << std::endl;
+    std::cout << "Cross products computed: " << (long long)NUM_RAYS * NUM_TRIANGLES * 2 << std::endl;
+    std::cout << "Dot products computed: " << (long long)NUM_RAYS * NUM_TRIANGLES * 5 << std::endl;
+}
+
+// =========================================================================
+// ADVANCED TEST 5: MONTE CARLO SPHERE VOLUME & PI ESTIMATION
+// =========================================================================
+// Uses random vectors to estimate volumes and π through Monte Carlo integration.
+// Tests: norms, random vector generation, geometric tests at massive scale.
+void Test_MML_MonteCarloIntegration()
+{
+    std::cout << "\n--- Advanced Test 5: Monte Carlo Integration ---\n" << std::endl;
+    
+    const long long NUM_SAMPLES = 50000000;  // 50 million samples
+    
+    std::cout << "Running Monte Carlo integration with " << NUM_SAMPLES << " samples..." << std::endl;
+    
+    std::srand(101112);
+    auto rand_uniform = []() { return (Real)std::rand() / RAND_MAX; };
+    
+    auto start_time = std::chrono::high_resolution_clock::now();
+    
+    // Test 1: Estimate π using unit circle (2D)
+    long long inside_circle = 0;
+    for (long long i = 0; i < NUM_SAMPLES; ++i) {
+        Vec2Cart point{rand_uniform(), rand_uniform()};
+        if (point.NormL2() <= 1.0) {
+            inside_circle++;
+        }
+    }
+    Real pi_estimate_2d = 4.0 * inside_circle / NUM_SAMPLES;
+    
+    // Test 2: Estimate sphere volume (4/3 π for unit sphere) using 3D
+    long long inside_sphere = 0;
+    for (long long i = 0; i < NUM_SAMPLES; ++i) {
+        Vec3Cart point{
+            2.0 * rand_uniform() - 1.0,
+            2.0 * rand_uniform() - 1.0,
+            2.0 * rand_uniform() - 1.0
+        };
+        if (point.NormL2() <= 1.0) {
+            inside_sphere++;
+        }
+    }
+    // Volume of unit sphere = (inside/total) * volume of bounding cube (2³ = 8)
+    Real sphere_volume = 8.0 * inside_sphere / NUM_SAMPLES;
+    Real pi_from_sphere = sphere_volume * 3.0 / 4.0;
+    
+    // Test 3: Estimate volume of 4D hypersphere (π²/2 for unit 4-sphere)
+    long long inside_4sphere = 0;
+    for (long long i = 0; i < NUM_SAMPLES; ++i) {
+        Vec4D point{
+            2.0 * rand_uniform() - 1.0,
+            2.0 * rand_uniform() - 1.0,
+            2.0 * rand_uniform() - 1.0,
+            2.0 * rand_uniform() - 1.0
+        };
+        if (point.NormL2() <= 1.0) {
+            inside_4sphere++;
+        }
+    }
+    Real hypersphere_volume = 16.0 * inside_4sphere / NUM_SAMPLES;  // Bounding hypercube is 2⁴ = 16
+    // V_4 = π²/2 * r⁴, so π² = 2 * V_4 for unit sphere
+    Real pi_sq_estimate = 2.0 * hypersphere_volume;
+    Real pi_from_4sphere = std::sqrt(pi_sq_estimate);
+    
+    auto end_time = std::chrono::high_resolution_clock::now();
+    auto duration = std::chrono::duration_cast<std::chrono::milliseconds>(end_time - start_time);
+    
+    std::cout << "Completed in " << duration.count() << " ms" << std::endl;
+    std::cout << std::endl;
+    
+    std::cout << "π estimation from 2D circle:     " << std::setprecision(10) << pi_estimate_2d << std::endl;
+    std::cout << "π estimation from 3D sphere:     " << pi_from_sphere << std::endl;
+    std::cout << "π estimation from 4D hypersphere:" << pi_from_4sphere << std::endl;
+    std::cout << "Actual π:                        " << Constants::PI << std::endl;
+    std::cout << std::endl;
+    
+    std::cout << "Estimated unit sphere volume:    " << sphere_volume << std::endl;
+    std::cout << "Actual unit sphere volume (4π/3):" << (4.0 * Constants::PI / 3.0) << std::endl;
+    std::cout << std::endl;
+    
+    std::cout << "Estimated 4D hypersphere volume: " << hypersphere_volume << std::endl;
+    std::cout << "Actual 4D hypersphere (π²/2):    " << (Constants::PI * Constants::PI / 2.0) << std::endl;
+    std::cout << std::endl;
+    
+    std::cout << "Total norm calculations: " << 3 * NUM_SAMPLES << std::endl;
+}
+
+// =========================================================================
 // MAIN ENTRY POINT
 // =========================================================================
 void mml_vector_operations()
@@ -340,6 +900,7 @@ void mml_vector_operations()
     
     std::cout << std::fixed << std::setprecision(6);
 
+    // Basic demonstrations (quick)
     Demo_MML_Vector_Creation();
     Demo_MML_Vector_Arithmetic();
     Demo_MML_Vector_DotProduct();
@@ -351,7 +912,7 @@ void mml_vector_operations()
     Demo_MML_Vector_Utilities();
     Demo_MML_Vector_Interpolation();
 
-    // Summary
+    // Summary of basic operations
     std::cout << "\n" << std::string(60, '=') << std::endl;
     std::cout << "MML Vector Types Summary:" << std::endl;
     std::cout << std::string(60, '-') << std::endl;
@@ -361,5 +922,20 @@ void mml_vector_operations()
     std::cout << "  Vec3Cart      - 3D Cartesian with X(), Y(), Z()" << std::endl;
     std::cout << "  Vec2Polar     - 2D Polar with R(), Phi()" << std::endl;
     std::cout << "  Vec3Spherical - 3D Spherical with R(), Theta(), Phi()" << std::endl;
+    std::cout << std::string(60, '=') << std::endl;
+
+    // Advanced computational tests (intensive)
+    std::cout << "\n" << std::string(60, '=') << std::endl;
+    std::cout << "       ADVANCED COMPUTATIONAL TESTS" << std::endl;
+    std::cout << std::string(60, '=') << std::endl;
+
+    Test_MML_NBody_Simulation();
+    Test_MML_GramSchmidt();
+    Test_MML_KMeansClustering();
+    Test_MML_RayTriangleIntersection();
+    Test_MML_MonteCarloIntegration();
+
+    std::cout << "\n" << std::string(60, '=') << std::endl;
+    std::cout << "       ALL TESTS COMPLETED" << std::endl;
     std::cout << std::string(60, '=') << std::endl;
 }
