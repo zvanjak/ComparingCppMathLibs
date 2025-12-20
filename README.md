@@ -5,9 +5,11 @@ A project comparing various C++ mathematical libraries through demo applications
 ## Demo Applications
 
 - **MML_DemoApp** - My Math Library demos
-- **Boost_DemoApp** - Boost.Odeint demos (ODE solvers)
+- **Boost_DemoApp** - Boost.uBLAS and Boost.Odeint demos
 - **Eigen_DemoApp** - Eigen linear algebra demos
 - **GSL_DemoApp** - GNU Scientific Library demos
+- **Armadillo_DemoApp** - Armadillo linear algebra demos
+- **Blaze_DemoApp** - Blaze high-performance math demos
 
 ## Comparison areas include:
 
@@ -36,6 +38,10 @@ Algorithms:
 | Boost (header-only) | Extract source | `sudo apt install libboost-dev` |
 | Eigen | Extract source | `sudo apt install libeigen3-dev` |
 | GSL | vcpkg | `sudo apt install libgsl-dev` |
+| Armadillo (header-only) | Included in `libs/` | `sudo apt install libarmadillo-dev` |
+| Blaze (header-only) | Included in `libs/` | Header-only, included in `libs/` |
+| LAPACK (for Armadillo) | vcpkg | `sudo apt install liblapack-dev` |
+| OpenBLAS (optional) | vcpkg | `sudo apt install libopenblas-dev` |
 
 ## Setup Instructions
 
@@ -64,12 +70,25 @@ cd C:\Dev\vcpkg
 .\vcpkg install gsl:x64-windows
 ```
 
-#### 4. Build the Project
+#### 4. Install LAPACK and OpenBLAS via vcpkg (for Armadillo/Blaze)
+```powershell
+cd C:\Dev\vcpkg
+
+# Install OpenBLAS (optimized BLAS implementation)
+.\vcpkg install openblas:x64-windows
+
+# Install LAPACK reference implementation (required for Armadillo's eigensolvers)
+.\vcpkg install lapack-reference:x64-windows
+```
+
+**Note:** Armadillo requires LAPACK with Fortran naming conventions (trailing underscores like `dgetrf_`). The `lapack-reference` package provides this, while `openblas` alone does not on Windows.
+
+#### 5. Build the Project
 ```powershell
 cd <project-directory>
 mkdir build
 cd build
-cmake ..
+cmake .. -DCMAKE_TOOLCHAIN_FILE="C:/Dev/vcpkg/scripts/buildsystems/vcpkg.cmake"
 cmake --build . --config Release
 ```
 
@@ -80,6 +99,7 @@ cmake --build . --config Release
 sudo apt update
 sudo apt install build-essential cmake
 sudo apt install libboost-dev libeigen3-dev libgsl-dev
+sudo apt install libarmadillo-dev liblapack-dev libopenblas-dev
 ```
 
 #### 2. Build the Project
@@ -110,13 +130,46 @@ set(EIGEN3_INCLUDE_DIR "C:/Dev/eigen")
 ComparingCppMathLibs/
 ├── CMakeLists.txt          # Main CMake configuration
 ├── include/                # Shared headers
+├── converters/             # Type converters for each library
+├── data/test_data/         # Shared test data definitions
 ├── libs/                   # Third-party libraries (source)
+│   ├── armadillo-code/     # Armadillo headers
+│   ├── blaze/              # Blaze headers
+│   └── MML/                # My Math Library
 └── src/
+    ├── app_armadillo/      # Armadillo demos
+    ├── app_blaze/          # Blaze demos
     ├── app_boost/          # Boost demos
     ├── app_eigen/          # Eigen demos
     ├── app_gsl/            # GSL demos
     └── app_mml/            # MML demos
 ```
+
+## Library Notes
+
+### Armadillo
+- **Website:** https://arma.sourceforge.net/
+- **Status:** Actively maintained (latest: 14.x, 2024)
+- **Style:** MATLAB-like syntax
+- **Dependencies:** Requires LAPACK/BLAS for advanced operations (eigensolvers, decompositions)
+
+### Blaze
+- **Website:** https://bitbucket.org/blaze-lib/blaze
+- **Status:** Actively maintained (latest: 3.8.x, 2023)
+- **Style:** Expression templates for high performance
+- **Dependencies:** Optional BLAS/LAPACK for optimized operations
+
+### Eigen
+- **Website:** https://eigen.tuxfamily.org/
+- **Status:** Actively maintained (latest: 3.4.x)
+- **Style:** Expression templates, self-contained
+- **Dependencies:** None required (pure header-only)
+
+### GSL
+- **Website:** https://www.gnu.org/software/gsl/
+- **Status:** Actively maintained (latest: 2.8, 2024)
+- **Style:** C library with comprehensive algorithms
+- **Dependencies:** CBLAS
 
 ## License
 
