@@ -50,7 +50,7 @@ Supported math types:
 | **GSL** | ✅ | ✅ | ❌ | ❌ | ❌ | ✅ | ✅ | ❌ | ❌ |
 | **Armadillo** | ✅ | ✅ | ❌ | ✅⁵ | ❌ | ❌ | ❌ | ❌ | ❌ |
 | **Blaze** | ✅ | ✅ | ❌ | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ |
-| **MML** | ✅ | ✅ | ❌ | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| **MML** | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 
 ¹ Via Boost.Qvm  ² Via Boost.MultiArray  ³ Via Boost.Geometry  ⁴ Via unsupported/Tensor module  ⁵ Via Cube class
 
