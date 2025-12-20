@@ -2,31 +2,79 @@
 
 A project comparing various C++ mathematical libraries through demo applications.
 
-## Demo Applications
+## Compared libraries
 
-- **MML_DemoApp** - My Math Library demos
-- **Boost_DemoApp** - Boost.uBLAS and Boost.Odeint demos
-- **Eigen_DemoApp** - Eigen linear algebra demos
-- **GSL_DemoApp** - GNU Scientific Library demos
-- **Armadillo_DemoApp** - Armadillo linear algebra demos
-- **Blaze_DemoApp** - Blaze high-performance math demos
+- **Boost** - Boost.uBLAS and Boost.Odeint 
+- **Eigen** - Eigen linear algebra
+- **GSL** - GNU Scientific Library 
+- **Armadillo** - Armadillo linear algebra 
+- **Blaze** - Blaze high-performance math 
+- **MML** - Minimal Math Library
 
-## Comparison areas include:
+### Library Overviews
 
-Supported types:
+**[Boost](https://www.boost.org/)** ([GitHub](https://github.com/boostorg/boost)) - A collection of peer-reviewed, portable C++ libraries. We use Boost.uBLAS for basic linear algebra and Boost.Odeint for ODE solving. Extremely mature and widely adopted in industry.
+
+**[Eigen](https://eigen.tuxfamily.org/)** ([GitLab](https://gitlab.com/libeigen/eigen)) - A high-performance C++ template library for linear algebra including matrices, vectors, numerical solvers, and related algorithms. Pure header-only with no dependencies, uses expression templates for optimization.
+
+**[GSL](https://www.gnu.org/software/gsl/)** ([Git](https://git.savannah.gnu.org/git/gsl.git)) - The GNU Scientific Library provides a wide range of mathematical routines such as random number generators, special functions, and least-squares fitting. Written in C with comprehensive numerical algorithms.
+
+**[Armadillo](https://arma.sourceforge.net/)** ([GitLab](https://gitlab.com/conradsnicta/armadillo-code)) - A high-quality C++ library for linear algebra with a MATLAB-like syntax. Provides fast matrix operations through optional integration with LAPACK/BLAS. Great for rapid prototyping.
+
+**[Blaze](https://bitbucket.org/blaze-lib/blaze)** - An open-source, high-performance C++ math library using smart expression templates for optimal performance. Designed for HPC applications with SIMD vectorization and parallelization support.
+
+**[MML](libs/MML/)** - My Math Library, a custom educational implementation covering vectors, matrices, functions, calculus operations, and ODE solvers. Used as a reference implementation in this comparison.
+
+
+## Comparison areas:
+
+Libraries are compared across following areas:
+
+Supported math types:
 - Vectors
 - Matrices
+- Quaternions
 - Tensors
+- Coordinate systems
 - Functions
 - Polynomials
+- Curves and Surfaces
 - Geometry
 
+### Math Types Support
+
+| Library | Vectors | Matrices | Quaternions | Tensors | Coord Systems | Functions | Polynomials | Curves/Surfaces | Geometry |
+|---------|:-------:|:--------:|:-----------:|:-------:|:-------------:|:---------:|:-----------:|:---------------:|:--------:|
+| **Boost** | ✅ | ✅ | ✅¹ | ✅² | ❌ | ❌ | ❌ | ❌ | ✅³ |
+| **Eigen** | ✅ | ✅ | ✅ | ✅⁴ | ❌ | ❌ | ❌ | ❌ | ✅ |
+| **GSL** | ✅ | ✅ | ❌ | ❌ | ❌ | ✅ | ✅ | ❌ | ❌ |
+| **Armadillo** | ✅ | ✅ | ❌ | ✅⁵ | ❌ | ❌ | ❌ | ❌ | ❌ |
+| **Blaze** | ✅ | ✅ | ❌ | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ |
+| **MML** | ✅ | ✅ | ❌ | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ |
+
+¹ Via Boost.Qvm  ² Via Boost.MultiArray  ³ Via Boost.Geometry  ⁴ Via unsupported/Tensor module  ⁵ Via Cube class
+
 Algorithms:
-- Linear Algebra (Matrix operations, Solvers, Eigenvalue problems)
+- Linear Algebra (Solvers, Eigenvalue problems, Matrix Analysis)
+- Numerical Derivation
 - Numerical Integration
 - Ordinary Differential Equation (ODE) Solvers
+- Interpolation
 - Root Finding
 - Optimization
+
+### Algorithm Support
+
+| Library | Linear Algebra | Derivation | Integration | ODE Solvers | Interpolation | Root Finding | Optimization |
+|---------|:--------------:|:----------:|:-----------:|:-----------:|:-------------:|:------------:|:------------:|
+| **Boost** | ✅¹ | ❌ | ❌ | ✅ | ❌ | ❌ | ❌ |
+| **Eigen** | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅² |
+| **GSL** | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| **Armadillo** | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅³ |
+| **Blaze** | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
+| **MML** | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+
+¹ Basic operations via uBLAS, no built-in solvers  ² Via unsupported/NonLinearOptimization  ³ Basic optimization via `arma::fminunc`
 
 
 ## Prerequisites
