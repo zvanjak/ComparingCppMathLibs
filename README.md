@@ -23,12 +23,14 @@ A project comparing various C++ mathematical libraries through demo applications
 
 **[Blaze](https://bitbucket.org/blaze-lib/blaze)** - An open-source, high-performance C++ math library using smart expression templates for optimal performance. Designed for HPC applications with SIMD vectorization and parallelization support.
 
-**[MML](libs/MML/)** - My Math Library, a custom educational implementation covering vectors, matrices, functions, calculus operations, and ODE solvers. Used as a reference implementation in this comparison.
+**[MML](libs/MML/)** - My Math Library, a comprehensive C++ math library designed to be simple and easy to use. Unlike specialized numerical libraries, MML aims to cover the full spectrum of mathematical computing: linear algebra, calculus, differential equations, coordinate systems, curves, surfaces, and geometry - all in one cohesive, educational package.
 
 
 ## Comparison areas:
 
 Libraries are compared across following areas:
+
+> **Note:** Most libraries in this comparison (Boost, Eigen, GSL, Armadillo, Blaze) are specialized **numerical/linear algebra libraries**. For advanced computational geometry (NURBS, CAD operations, mesh processing), dedicated libraries like [CGAL](https://www.cgal.org/) or [OpenCASCADE](https://dev.opencascade.org/) are typically used. MML is unique in this comparison as it aims to bridge both domains in a single, accessible library.
 
 Supported math types:
 - Vectors
