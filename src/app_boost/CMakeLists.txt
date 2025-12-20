@@ -8,5 +8,17 @@ set(BOOST_APP_SOURCES
 
 add_executable(Boost_DemoApp ${BOOST_APP_SOURCES})
 
-find_package(Boost REQUIRED)
-target_include_directories(Boost_DemoApp PRIVATE ${Boost_INCLUDE_DIRS})
+# For header-only Boost libraries (like Odeint), we just need the include path
+find_package(Boost QUIET)
+
+if(Boost_FOUND)
+    target_include_directories(Boost_DemoApp PRIVATE ${Boost_INCLUDE_DIRS})
+else()
+    # Fallback: use BOOST_ROOT directly if find_package fails
+    if(DEFINED BOOST_ROOT)
+        target_include_directories(Boost_DemoApp PRIVATE ${BOOST_ROOT})
+        message(STATUS "Using Boost headers from: ${BOOST_ROOT}")
+    else()
+        message(FATAL_ERROR "Boost not found. Please set BOOST_ROOT.")
+    endif()
+endif()

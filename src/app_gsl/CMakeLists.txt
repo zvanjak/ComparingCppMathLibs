@@ -7,5 +7,6 @@ set(GSL_APP_SOURCES
 
 add_executable(GSL_DemoApp ${GSL_APP_SOURCES})
 
+# Use vcpkg-installed GSL
 find_package(GSL REQUIRED)
 target_link_libraries(GSL_DemoApp PRIVATE GSL::gsl GSL::gslcblas)
