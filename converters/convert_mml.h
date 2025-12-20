@@ -2,11 +2,17 @@
 #define CONVERT_MML_H
 
 #include "../data/test_matrices_data.h"
-#include "MML/core/MMLBase.h"
+
+// MML includes - path relative to include directory set in CMakeLists
+#include "MMLBase.h"
+#include "base/Vector.h"
+#include "base/Matrix.h"
 
 /**
  * @file convert_mml.h
  * @brief Conversion utilities from raw test data to MML types.
+ * 
+ * Note: Requires MML include path to be set (e.g., libs/MML in CMakeLists.txt)
  */
 
 namespace TestData {

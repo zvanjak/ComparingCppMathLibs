@@ -4,6 +4,7 @@ set(BOOST_APP_SOURCES
     main_boost.cpp
     boost_ode_int.cpp
     boost_van_der_pol_stiff.cpp
+    boost_lin_alg_solvers.cpp
 )
 
 add_executable(Boost_DemoApp ${BOOST_APP_SOURCES})

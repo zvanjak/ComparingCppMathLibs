@@ -2,6 +2,7 @@
 
 void boost_ode_int();
 void boost_van_der_pol_stiff();
+void Demo_Boost_LinAlgSolvers();
 
 int main()
 {
@@ -9,6 +10,7 @@ int main()
     std::cout << "*********           Boost Demo App        **********" << std::endl;
     std::cout << "****************************************************" << std::endl;
     
+    Demo_Boost_LinAlgSolvers();
     boost_ode_int();
     boost_van_der_pol_stiff();
 

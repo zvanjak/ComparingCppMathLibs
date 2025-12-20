@@ -3,6 +3,7 @@ project(GSL_DemoApp VERSION 1.0)
 set(GSL_APP_SOURCES 
     main_gsl.cpp
     gsl_van_der_pol.cpp
+    gsl_lin_alg_solvers.cpp
 )
 
 add_executable(GSL_DemoApp ${GSL_APP_SOURCES})
