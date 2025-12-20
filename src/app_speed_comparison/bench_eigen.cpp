@@ -111,5 +111,52 @@ void run_eigen_benchmarks(BenchmarkSuite& suite) {
         suite.add_result("Eigen", "Add", time);
     }
     
+    // Test 7: Dot Product (large vectors)
+    {
+        const int VN = BenchmarkConfig::VEC_SIZE;
+        Eigen::VectorXd a = Eigen::VectorXd::NullaryExpr(VN, [&]() { return dist(gen); });
+        Eigen::VectorXd b = Eigen::VectorXd::NullaryExpr(VN, [&]() { return dist(gen); });
+        double result;
+        
+        double time = benchmark([&]() {
+            result = a.dot(b);
+        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
+        
+        suite.add_result("Eigen", "DotProd", time);
+    }
+    
+    // Test 8: Vector Norm (L2)
+    {
+        const int VN = BenchmarkConfig::VEC_SIZE;
+        Eigen::VectorXd v = Eigen::VectorXd::NullaryExpr(VN, [&]() { return dist(gen); });
+        double result;
+        
+        double time = benchmark([&]() {
+            result = v.norm();
+        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
+        
+        suite.add_result("Eigen", "VecNorm", time);
+    }
+    
+    // Test 9: Matrix Exponential (using Eigen's unsupported module or Taylor)
+    {
+        const int ME_N = BenchmarkConfig::MATEXP_SIZE;
+        const int TERMS = BenchmarkConfig::MATEXP_TERMS;
+        Eigen::MatrixXd A = random_matrix(ME_N, ME_N) * 0.1;
+        Eigen::MatrixXd expA;
+        
+        double time = benchmark([&]() {
+            Eigen::MatrixXd I = Eigen::MatrixXd::Identity(ME_N, ME_N);
+            Eigen::MatrixXd term = I;
+            expA = I;
+            for (int k = 1; k < TERMS; ++k) {
+                term = term * A / k;
+                expA += term;
+            }
+        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
+        
+        suite.add_result("Eigen", "MatExp", time);
+    }
+    
     std::cout << "  Eigen: Done" << std::endl;
 }

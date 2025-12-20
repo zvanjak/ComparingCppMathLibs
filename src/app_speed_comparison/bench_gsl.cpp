@@ -160,5 +160,68 @@ void run_gsl_benchmarks(BenchmarkSuite& suite) {
         suite.add_result("GSL", "Add", time);
     }
     
+    // Test 7: Dot Product (large vectors)
+    {
+        const int VN = BenchmarkConfig::VEC_SIZE;
+        VectorPtr a(gsl_vector_alloc(VN));
+        VectorPtr b(gsl_vector_alloc(VN));
+        for (int i = 0; i < VN; ++i) {
+            gsl_vector_set(a.get(), i, dist(gen));
+            gsl_vector_set(b.get(), i, dist(gen));
+        }
+        double result;
+        
+        double time = benchmark([&]() {
+            gsl_blas_ddot(a.get(), b.get(), &result);
+        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
+        
+        suite.add_result("GSL", "DotProd", time);
+    }
+    
+    // Test 8: Vector Norm (L2)
+    {
+        const int VN = BenchmarkConfig::VEC_SIZE;
+        VectorPtr v(gsl_vector_alloc(VN));
+        for (int i = 0; i < VN; ++i)
+            gsl_vector_set(v.get(), i, dist(gen));
+        double result;
+        
+        double time = benchmark([&]() {
+            result = gsl_blas_dnrm2(v.get());
+        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
+        
+        suite.add_result("GSL", "VecNorm", time);
+    }
+    
+    // Test 9: Matrix Exponential (Taylor series)
+    {
+        const int ME_N = BenchmarkConfig::MATEXP_SIZE;
+        const int TERMS = BenchmarkConfig::MATEXP_TERMS;
+        MatrixPtr A = random_matrix(ME_N, ME_N);
+        gsl_matrix_scale(A.get(), 0.1);  // Scale for convergence
+        MatrixPtr expA(gsl_matrix_alloc(ME_N, ME_N));
+        
+        double time = benchmark([&]() {
+            MatrixPtr term(gsl_matrix_alloc(ME_N, ME_N));
+            MatrixPtr temp(gsl_matrix_alloc(ME_N, ME_N));
+            
+            // Initialize: expA = I, term = I
+            gsl_matrix_set_identity(expA.get());
+            gsl_matrix_set_identity(term.get());
+            
+            for (int k = 1; k < TERMS; ++k) {
+                // temp = term * A
+                gsl_blas_dgemm(CblasNoTrans, CblasNoTrans, 1.0, term.get(), A.get(), 0.0, temp.get());
+                // term = temp / k
+                gsl_matrix_memcpy(term.get(), temp.get());
+                gsl_matrix_scale(term.get(), 1.0 / k);
+                // expA += term
+                gsl_matrix_add(expA.get(), term.get());
+            }
+        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
+        
+        suite.add_result("GSL", "MatExp", time);
+    }
+    
     std::cout << "  GSL: Done" << std::endl;
 }

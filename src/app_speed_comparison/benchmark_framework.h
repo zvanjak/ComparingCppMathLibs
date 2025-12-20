@@ -221,6 +221,13 @@ struct BenchmarkConfig {
     static constexpr int INVERSE_SIZE = 300;    // Matrix inverse
     static constexpr int LARGE_SIZE = 500;      // Large ops (add, scale, transpose)
     
+    // Vector sizes
+    static constexpr int VEC_SIZE = 1000000;    // Large vector for dot product, norms
+    
+    // Matrix exponential
+    static constexpr int MATEXP_SIZE = 100;     // Matrix exponential (Taylor series)
+    static constexpr int MATEXP_TERMS = 20;     // Number of Taylor terms
+    
     // Timing parameters
     static constexpr int WARMUP_RUNS = 2;
     static constexpr int TIMED_RUNS = 5;

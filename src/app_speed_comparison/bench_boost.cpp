@@ -143,5 +143,76 @@ void run_boost_benchmarks(BenchmarkSuite& suite) {
         suite.add_result("Boost", "Add", time);
     }
     
+    // Test 7: Dot Product
+    {
+        const int VEC_N = BenchmarkConfig::VEC_SIZE;
+        ublas::vector<double> a(VEC_N), b(VEC_N);
+        for (int i = 0; i < VEC_N; ++i) {
+            a(i) = dist(gen);
+            b(i) = dist(gen);
+        }
+        double result;
+        
+        double time = benchmark([&]() {
+            result = ublas::inner_prod(a, b);
+        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
+        
+        suite.add_result("Boost", "DotProd", time);
+    }
+    
+    // Test 8: Vector Norm (L2)
+    {
+        const int VEC_N = BenchmarkConfig::VEC_SIZE;
+        ublas::vector<double> v(VEC_N);
+        for (int i = 0; i < VEC_N; ++i) {
+            v(i) = dist(gen);
+        }
+        double result;
+        
+        double time = benchmark([&]() {
+            result = ublas::norm_2(v);
+        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
+        
+        suite.add_result("Boost", "VecNorm", time);
+    }
+    
+    // Test 9: Matrix Exponential (Taylor series)
+    {
+        const int EXP_N = BenchmarkConfig::MATEXP_SIZE;
+        const int TERMS = BenchmarkConfig::MATEXP_TERMS;
+        ublas::matrix<double> A = random_matrix(EXP_N, EXP_N);
+        // Scale down for convergence
+        for (size_t i = 0; i < A.size1(); ++i)
+            for (size_t j = 0; j < A.size2(); ++j)
+                A(i, j) *= 0.01;
+        
+        ublas::matrix<double> result;
+        
+        double time = benchmark([&]() {
+            // exp(A) = I + A + A^2/2! + A^3/3! + ...
+            ublas::matrix<double> expA = ublas::identity_matrix<double>(EXP_N);
+            ublas::matrix<double> term = ublas::identity_matrix<double>(EXP_N);
+            ublas::matrix<double> temp(EXP_N, EXP_N);
+            
+            for (int k = 1; k <= TERMS; ++k) {
+                // term = term * A / k (avoiding nested prod)
+                temp.clear();
+                for (size_t i = 0; i < EXP_N; ++i) {
+                    for (size_t j = 0; j < EXP_N; ++j) {
+                        for (size_t p = 0; p < EXP_N; ++p) {
+                            temp(i, j) += term(i, p) * A(p, j);
+                        }
+                    }
+                }
+                term = temp;
+                term /= static_cast<double>(k);
+                expA += term;
+            }
+            result = expA;
+        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
+        
+        suite.add_result("Boost", "MatExp", time);
+    }
+    
     std::cout << "  Boost: Done" << std::endl;
 }

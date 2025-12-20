@@ -116,5 +116,46 @@ void run_armadillo_benchmarks(BenchmarkSuite& suite) {
         suite.add_result("Armadillo", "Add", time);
     }
     
+    // Test 7: Dot Product
+    {
+        const int VEC_N = BenchmarkConfig::VEC_SIZE;
+        arma::vec a(VEC_N, arma::fill::randu);
+        arma::vec b(VEC_N, arma::fill::randu);
+        double result;
+        
+        double time = benchmark([&]() {
+            result = arma::dot(a, b);
+        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
+        
+        suite.add_result("Armadillo", "DotProd", time);
+    }
+    
+    // Test 8: Vector Norm (L2)
+    {
+        const int VEC_N = BenchmarkConfig::VEC_SIZE;
+        arma::vec v(VEC_N, arma::fill::randu);
+        double result;
+        
+        double time = benchmark([&]() {
+            result = arma::norm(v, 2);
+        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
+        
+        suite.add_result("Armadillo", "VecNorm", time);
+    }
+    
+    // Test 9: Matrix Exponential
+    {
+        const int EXP_N = BenchmarkConfig::MATEXP_SIZE;
+        arma::mat A(EXP_N, EXP_N, arma::fill::randu);
+        A *= 0.01; // Scale down for convergence
+        arma::mat result;
+        
+        double time = benchmark([&]() {
+            result = arma::expmat(A);
+        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
+        
+        suite.add_result("Armadillo", "MatExp", time);
+    }
+    
     std::cout << "  Armadillo: Done" << std::endl;
 }

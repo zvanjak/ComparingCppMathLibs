@@ -142,5 +142,65 @@ void run_mml_benchmarks(BenchmarkSuite& suite) {
         suite.add_result("MML", "Add", time);
     }
     
+    // =====================================================================
+    // Test 7: Dot Product (large vectors)
+    // =====================================================================
+    {
+        const int VN = BenchmarkConfig::VEC_SIZE;
+        Vector<double> a = random_vector(VN);
+        Vector<double> b = random_vector(VN);
+        double result;
+        
+        double time = benchmark([&]() {
+            result = Utils::ScalarProduct(a, b);
+        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
+        
+        suite.add_result("MML", "DotProd", time);
+    }
+    
+    // =====================================================================
+    // Test 8: Vector Norm (L2)
+    // =====================================================================
+    {
+        const int VN = BenchmarkConfig::VEC_SIZE;
+        Vector<double> v = random_vector(VN);
+        double result;
+        
+        double time = benchmark([&]() {
+            result = v.NormL2();
+        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
+        
+        suite.add_result("MML", "VecNorm", time);
+    }
+    
+    // =====================================================================
+    // Test 9: Matrix Exponential (Taylor series: I + A + A²/2! + A³/3! + ...)
+    // =====================================================================
+    {
+        const int ME_N = BenchmarkConfig::MATEXP_SIZE;
+        const int TERMS = BenchmarkConfig::MATEXP_TERMS;
+        Matrix<double> A = random_matrix(ME_N, ME_N);
+        // Scale down to ensure convergence
+        for (int i = 0; i < ME_N; ++i)
+            for (int j = 0; j < ME_N; ++j)
+                A(i,j) *= 0.1;
+        Matrix<double> expA;
+        
+        double time = benchmark([&]() {
+            Matrix<double> I = Matrix<double>::GetUnitMatrix(ME_N);
+            Matrix<double> term = I;
+            expA = I;
+            for (int k = 1; k < TERMS; ++k) {
+                term = term * A;
+                for (int i = 0; i < ME_N; ++i)
+                    for (int j = 0; j < ME_N; ++j)
+                        term(i,j) /= k;
+                expA = expA + term;
+            }
+        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
+        
+        suite.add_result("MML", "MatExp", time);
+    }
+    
     std::cout << "  MML: Done" << std::endl;
 }

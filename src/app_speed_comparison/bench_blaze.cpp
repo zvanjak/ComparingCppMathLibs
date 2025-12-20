@@ -125,5 +125,65 @@ void run_blaze_benchmarks(BenchmarkSuite& suite) {
         suite.add_result("Blaze", "Add", time);
     }
     
+    // Test 7: Dot Product
+    {
+        const int VEC_N = BenchmarkConfig::VEC_SIZE;
+        blaze::DynamicVector<double> a(VEC_N), b(VEC_N);
+        for (int i = 0; i < VEC_N; ++i) {
+            a[i] = dist(gen);
+            b[i] = dist(gen);
+        }
+        double result;
+        
+        double time = benchmark([&]() {
+            result = blaze::dot(a, b);
+        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
+        
+        suite.add_result("Blaze", "DotProd", time);
+    }
+    
+    // Test 8: Vector Norm (L2)
+    {
+        const int VEC_N = BenchmarkConfig::VEC_SIZE;
+        blaze::DynamicVector<double> v(VEC_N);
+        for (int i = 0; i < VEC_N; ++i) {
+            v[i] = dist(gen);
+        }
+        double result;
+        
+        double time = benchmark([&]() {
+            result = blaze::norm(v);
+        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
+        
+        suite.add_result("Blaze", "VecNorm", time);
+    }
+    
+    // Test 9: Matrix Exponential (Taylor series)
+    {
+        const int EXP_N = BenchmarkConfig::MATEXP_SIZE;
+        const int TERMS = BenchmarkConfig::MATEXP_TERMS;
+        blaze::DynamicMatrix<double> A = random_matrix(EXP_N, EXP_N);
+        A *= 0.01; // Scale down for convergence
+        
+        blaze::DynamicMatrix<double> result;
+        
+        double time = benchmark([&]() {
+            // exp(A) = I + A + A^2/2! + A^3/3! + ...
+            blaze::DynamicMatrix<double> expA(EXP_N, EXP_N, 0.0);
+            for (int i = 0; i < EXP_N; ++i) expA(i, i) = 1.0; // Identity
+            
+            blaze::DynamicMatrix<double> term(EXP_N, EXP_N, 0.0);
+            for (int i = 0; i < EXP_N; ++i) term(i, i) = 1.0; // Identity
+            
+            for (int k = 1; k <= TERMS; ++k) {
+                term = term * A / static_cast<double>(k);
+                expA += term;
+            }
+            result = expA;
+        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
+        
+        suite.add_result("Blaze", "MatExp", time);
+    }
+    
     std::cout << "  Blaze: Done" << std::endl;
 }
