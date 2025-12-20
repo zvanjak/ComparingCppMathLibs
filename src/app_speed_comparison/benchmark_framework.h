@@ -213,12 +213,12 @@ private:
 // =========================================================================
 
 struct BenchmarkConfig {
-    // Matrix sizes for tests
-    static constexpr int CHAIN_SIZE = 200;      // Matrix chain multiplication
-    static constexpr int SOLVE_SIZE = 300;      // Linear system solve
+    // Matrix sizes for tests (matching individual demo apps)
+    static constexpr int CHAIN_SIZE = 500;      // Matrix chain multiplication
+    static constexpr int SOLVE_SIZE = 500;      // Linear system solve
     static constexpr int GRAM_ROWS = 500;       // Gram matrix A rows
-    static constexpr int GRAM_COLS = 100;       // Gram matrix A cols
-    static constexpr int INVERSE_SIZE = 200;    // Matrix inverse
+    static constexpr int GRAM_COLS = 200;       // Gram matrix A cols
+    static constexpr int INVERSE_SIZE = 300;    // Matrix inverse
     static constexpr int LARGE_SIZE = 500;      // Large ops (add, scale, transpose)
     
     // Timing parameters
