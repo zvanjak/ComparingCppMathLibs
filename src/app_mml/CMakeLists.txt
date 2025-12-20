@@ -8,7 +8,8 @@ set(MML_APP_SOURCES
     mml_lin_alg_solvers.cpp 
     mml_ode_solvers.cpp 
     mml_root_finding.cpp 
-    mml_vec_mat_operations.cpp 
+    mml_vec_mat_operations.cpp
+    mml_vector_operations.cpp
 )
 
 add_executable(MML_DemoApp ${MML_APP_SOURCES})
