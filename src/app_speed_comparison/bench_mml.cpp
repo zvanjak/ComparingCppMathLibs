@@ -7,6 +7,7 @@
 #include "base/Vector.h"
 #include "base/Matrix.h"
 #include "core/LinAlgEqSolvers.h"
+#include "algorithms/EigenSystemSolvers.h"
 
 using namespace MML;
 
@@ -33,6 +34,18 @@ namespace {
         return result;
     }
     
+    Matrix<double> random_symmetric_matrix(int n) {
+        Matrix<double> A = random_matrix(n, n);
+        Matrix<double> result(n, n);
+        for (int i = 0; i < n; ++i)
+            for (int j = 0; j < n; ++j)
+                result(i, j) = (A(i, j) + A(j, i)) / 2.0;
+        // Add diagonal dominance for numerical stability
+        for (int i = 0; i < n; ++i)
+            result(i, i) += n;
+        return result;
+    }
+    
     Vector<double> random_vector(int n) {
         Vector<double> v(n);
         for (int i = 0; i < n; ++i)
@@ -48,13 +61,16 @@ void run_mml_benchmarks(BenchmarkSuite& suite) {
     const int GRAM_COLS = BenchmarkConfig::GRAM_COLS;
     const int INV_N = BenchmarkConfig::INVERSE_SIZE;
     const int LARGE_N = BenchmarkConfig::LARGE_SIZE;
+    const int EIGEN_N = BenchmarkConfig::EIGEN_SIZE;
     
     // Reset RNG for reproducibility
     gen.seed(42);
     
-    // =====================================================================
-    // Test 1: Matrix Chain Multiplication (A * B * C)
-    // =====================================================================
+    // =========================================================================
+    //                           VECMAT CATEGORY
+    // =========================================================================
+    
+    // Test: Matrix Chain Multiplication (A * B * C)
     {
         Matrix<double> A = random_matrix(N, N);
         Matrix<double> B = random_matrix(N, N);
@@ -65,57 +81,10 @@ void run_mml_benchmarks(BenchmarkSuite& suite) {
             result = A * B * C;
         }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
         
-        suite.add_result("MML", "MatChain", time);
+        suite.add_result(BenchCategory::VECMAT, "MML", "MatChain", time);
     }
     
-    // =====================================================================
-    // Test 2: Linear System Solve (Ax = b using LU)
-    // =====================================================================
-    {
-        Matrix<double> A = random_spd_matrix(SOLVE_N);
-        Vector<double> b = random_vector(SOLVE_N);
-        Vector<double> x(SOLVE_N);
-        
-        double time = benchmark([&]() {
-            LUSolver<double> solver(A);
-            x = solver.Solve(b);
-        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
-        
-        suite.add_result("MML", "LinSolve", time);
-    }
-    
-    // =====================================================================
-    // Test 3: Gram Matrix (A^T * A)
-    // =====================================================================
-    {
-        Matrix<double> A = random_matrix(GRAM_ROWS, GRAM_COLS);
-        Matrix<double> gram;
-        
-        double time = benchmark([&]() {
-            Matrix<double> AT = A.GetTranspose();
-            gram = AT * A;
-        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
-        
-        suite.add_result("MML", "Gram", time);
-    }
-    
-    // =====================================================================
-    // Test 4: Matrix Inverse
-    // =====================================================================
-    {
-        Matrix<double> A = random_spd_matrix(INV_N);
-        Matrix<double> inv;
-        
-        double time = benchmark([&]() {
-            inv = A.GetInverse();
-        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
-        
-        suite.add_result("MML", "Inverse", time);
-    }
-    
-    // =====================================================================
-    // Test 5: Matrix Transpose
-    // =====================================================================
+    // Test: Matrix Transpose
     {
         Matrix<double> A = random_matrix(LARGE_N, LARGE_N);
         Matrix<double> AT;
@@ -124,12 +93,10 @@ void run_mml_benchmarks(BenchmarkSuite& suite) {
             AT = A.GetTranspose();
         }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
         
-        suite.add_result("MML", "Transpose", time);
+        suite.add_result(BenchCategory::VECMAT, "MML", "Transpose", time);
     }
     
-    // =====================================================================
-    // Test 6: Matrix Addition
-    // =====================================================================
+    // Test: Matrix Addition
     {
         Matrix<double> A = random_matrix(LARGE_N, LARGE_N);
         Matrix<double> B = random_matrix(LARGE_N, LARGE_N);
@@ -139,12 +106,10 @@ void run_mml_benchmarks(BenchmarkSuite& suite) {
             C = A + B;
         }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
         
-        suite.add_result("MML", "Add", time);
+        suite.add_result(BenchCategory::VECMAT, "MML", "Add", time);
     }
     
-    // =====================================================================
-    // Test 7: Dot Product (large vectors)
-    // =====================================================================
+    // Test: Dot Product (large vectors)
     {
         const int VN = BenchmarkConfig::VEC_SIZE;
         Vector<double> a = random_vector(VN);
@@ -155,12 +120,10 @@ void run_mml_benchmarks(BenchmarkSuite& suite) {
             result = Utils::ScalarProduct(a, b);
         }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
         
-        suite.add_result("MML", "DotProd", time);
+        suite.add_result(BenchCategory::VECMAT, "MML", "DotProd", time);
     }
     
-    // =====================================================================
-    // Test 8: Vector Norm (L2)
-    // =====================================================================
+    // Test: Vector Norm (L2)
     {
         const int VN = BenchmarkConfig::VEC_SIZE;
         Vector<double> v = random_vector(VN);
@@ -170,17 +133,14 @@ void run_mml_benchmarks(BenchmarkSuite& suite) {
             result = v.NormL2();
         }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
         
-        suite.add_result("MML", "VecNorm", time);
+        suite.add_result(BenchCategory::VECMAT, "MML", "VecNorm", time);
     }
     
-    // =====================================================================
-    // Test 9: Matrix Exponential (Taylor series: I + A + A²/2! + A³/3! + ...)
-    // =====================================================================
+    // Test: Matrix Exponential (Taylor series)
     {
         const int ME_N = BenchmarkConfig::MATEXP_SIZE;
         const int TERMS = BenchmarkConfig::MATEXP_TERMS;
         Matrix<double> A = random_matrix(ME_N, ME_N);
-        // Scale down to ensure convergence
         for (int i = 0; i < ME_N; ++i)
             for (int j = 0; j < ME_N; ++j)
                 A(i,j) *= 0.1;
@@ -199,7 +159,82 @@ void run_mml_benchmarks(BenchmarkSuite& suite) {
             }
         }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
         
-        suite.add_result("MML", "MatExp", time);
+        suite.add_result(BenchCategory::VECMAT, "MML", "MatExp", time);
+    }
+    
+    // =========================================================================
+    //                           SOLVERS CATEGORY
+    // =========================================================================
+    
+    // Test: Linear System Solve (Ax = b using LU)
+    {
+        Matrix<double> A = random_spd_matrix(SOLVE_N);
+        Vector<double> b = random_vector(SOLVE_N);
+        Vector<double> x(SOLVE_N);
+        
+        double time = benchmark([&]() {
+            LUSolver<double> solver(A);
+            x = solver.Solve(b);
+        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
+        
+        suite.add_result(BenchCategory::SOLVERS, "MML", "LinSolve", time);
+    }
+    
+    // Test: Gram Matrix (A^T * A)
+    {
+        Matrix<double> A = random_matrix(GRAM_ROWS, GRAM_COLS);
+        Matrix<double> gram;
+        
+        double time = benchmark([&]() {
+            Matrix<double> AT = A.GetTranspose();
+            gram = AT * A;
+        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
+        
+        suite.add_result(BenchCategory::SOLVERS, "MML", "Gram", time);
+    }
+    
+    // Test: Matrix Inverse
+    {
+        Matrix<double> A = random_spd_matrix(INV_N);
+        Matrix<double> inv;
+        
+        double time = benchmark([&]() {
+            inv = A.GetInverse();
+        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
+        
+        suite.add_result(BenchCategory::SOLVERS, "MML", "Inverse", time);
+    }
+    
+    // =========================================================================
+    //                         EIGENSOLVERS CATEGORY
+    // =========================================================================
+    
+    // Test: General Eigenvalue Problem (non-symmetric)
+    {
+        Matrix<double> A = random_matrix(EIGEN_N, EIGEN_N);
+        // Scale for numerical stability
+        for (int i = 0; i < EIGEN_N; ++i)
+            for (int j = 0; j < EIGEN_N; ++j)
+                A(i,j) *= 0.5;
+        
+        double time = benchmark([&]() {
+            auto result = EigenSolver::Solve(A, 1e-10, 500);
+            (void)result;
+        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
+        
+        suite.add_result(BenchCategory::EIGEN, "MML", "EigenGen", time);
+    }
+    
+    // Test: Symmetric Eigenvalue Problem (Jacobi)
+    {
+        Matrix<double> A = random_symmetric_matrix(EIGEN_N);
+        
+        double time = benchmark([&]() {
+            auto result = SymmMatEigenSolverJacobi::Solve(A, 1e-10);
+            (void)result;
+        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
+        
+        suite.add_result(BenchCategory::EIGEN, "MML", "EigenSym", time);
     }
     
     std::cout << "  MML: Done" << std::endl;

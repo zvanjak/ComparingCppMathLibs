@@ -34,6 +34,8 @@ void print_config() {
     std::cout << "  - Gram Matrix Size:     " << BenchmarkConfig::GRAM_ROWS << "x" << BenchmarkConfig::GRAM_COLS << std::endl;
     std::cout << "  - Matrix Inverse Size:  " << BenchmarkConfig::INVERSE_SIZE << "x" << BenchmarkConfig::INVERSE_SIZE << std::endl;
     std::cout << "  - Large Matrix Ops:     " << BenchmarkConfig::LARGE_SIZE << "x" << BenchmarkConfig::LARGE_SIZE << std::endl;
+    std::cout << "  - Eigen Problem Size:   " << BenchmarkConfig::EIGEN_SIZE << "x" << BenchmarkConfig::EIGEN_SIZE << std::endl;
+    std::cout << "  - Vector Size:          " << BenchmarkConfig::VEC_SIZE << " elements" << std::endl;
     std::cout << "  - Warmup Runs:          " << BenchmarkConfig::WARMUP_RUNS << std::endl;
     std::cout << "  - Timed Runs:           " << BenchmarkConfig::TIMED_RUNS << std::endl;
     std::cout << std::endl;
@@ -65,11 +67,11 @@ int main(int argc, char* argv[]) {
     
     std::cout << "\nAll benchmarks complete!" << std::endl;
     
-    // Print detailed results
+    // Print detailed results grouped by category
     suite.print_results();
     
-    // Print summary table
-    suite.print_summary_table();
+    // Print summary tables for each category
+    suite.print_summary_tables();
     
     return 0;
 }

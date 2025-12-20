@@ -8,16 +8,36 @@
 #include <iomanip>
 #include <string>
 #include <vector>
+#include <map>
 #include <chrono>
 #include <functional>
 #include <algorithm>
 #include <numeric>
 
 // =========================================================================
+// BENCHMARK CATEGORIES
+// =========================================================================
+
+// Extensible category system - add new categories as needed
+namespace BenchCategory {
+    // Core categories
+    constexpr const char* VECMAT = "VecMat";           // Vector/Matrix operations
+    constexpr const char* SOLVERS = "Solvers";         // Linear algebra solvers
+    constexpr const char* EIGEN = "EigenSolvers";      // Eigenvalue problems
+    
+    // Future categories (placeholder names)
+    constexpr const char* INTEGRATION = "Integration"; // Numerical integration
+    constexpr const char* ODE = "ODE";                 // ODE solvers
+    constexpr const char* OPTIMIZATION = "Optimization"; // Optimization algorithms
+    constexpr const char* SPECIAL = "Special";         // Special functions
+}
+
+// =========================================================================
 // TIMING UTILITIES
 // =========================================================================
 
 struct BenchmarkResult {
+    std::string category;       // Which category this belongs to
     std::string library_name;
     std::string test_name;
     double time_ms;
@@ -79,41 +99,87 @@ double benchmark(Func&& func, int warmup_runs = 2, int timed_runs = 5) {
 
 class BenchmarkSuite {
 public:
-    void add_result(const std::string& library, const std::string& test, 
-                    double time_ms, bool success = true, const std::string& notes = "") {
-        results.push_back({library, test, time_ms, success, notes});
+    // Add result with category
+    void add_result(const std::string& category, const std::string& library, 
+                    const std::string& test, double time_ms, 
+                    bool success = true, const std::string& notes = "") {
+        results.push_back({category, library, test, time_ms, success, notes});
     }
     
+    // Print results grouped by category
     void print_results() const {
         if (results.empty()) {
             std::cout << "No benchmark results to display." << std::endl;
             return;
         }
         
-        // Group by test name
-        std::vector<std::string> tests;
-        std::vector<std::string> libraries;
-        
+        // Get unique categories in order they appear
+        std::vector<std::string> categories;
         for (const auto& r : results) {
-            if (std::find(tests.begin(), tests.end(), r.test_name) == tests.end())
-                tests.push_back(r.test_name);
-            if (std::find(libraries.begin(), libraries.end(), r.library_name) == libraries.end())
-                libraries.push_back(r.library_name);
+            if (std::find(categories.begin(), categories.end(), r.category) == categories.end())
+                categories.push_back(r.category);
         }
         
-        // Print header
+        // Print each category
+        for (const auto& cat : categories) {
+            print_category_results(cat);
+        }
+    }
+    
+    // Print summary table for each category
+    void print_summary_tables() const {
+        std::vector<std::string> categories;
+        for (const auto& r : results) {
+            if (std::find(categories.begin(), categories.end(), r.category) == categories.end())
+                categories.push_back(r.category);
+        }
+        
+        for (const auto& cat : categories) {
+            print_category_summary(cat);
+        }
+    }
+    
+    // Get all unique categories
+    std::vector<std::string> get_categories() const {
+        std::vector<std::string> categories;
+        for (const auto& r : results) {
+            if (std::find(categories.begin(), categories.end(), r.category) == categories.end())
+                categories.push_back(r.category);
+        }
+        return categories;
+    }
+
+private:
+    std::vector<BenchmarkResult> results;
+    
+    // Print detailed results for a single category
+    void print_category_results(const std::string& category) const {
+        // Filter results for this category
+        std::vector<BenchmarkResult> cat_results;
+        for (const auto& r : results) {
+            if (r.category == category)
+                cat_results.push_back(r);
+        }
+        
+        if (cat_results.empty()) return;
+        
+        // Get unique tests for this category
+        std::vector<std::string> tests;
+        for (const auto& r : cat_results) {
+            if (std::find(tests.begin(), tests.end(), r.test_name) == tests.end())
+                tests.push_back(r.test_name);
+        }
+        
         const int name_width = 12;
         const int col_width = 14;
         
         std::cout << "\n" << std::string(80, '=') << std::endl;
-        std::cout << "                    SPEED COMPARISON RESULTS" << std::endl;
+        std::cout << "                    " << category << " BENCHMARK RESULTS" << std::endl;
         std::cout << std::string(80, '=') << "\n" << std::endl;
         
-        // For each test, print a table row
         for (const auto& test : tests) {
             std::cout << "\n>>> " << test << " <<<\n" << std::endl;
             
-            // Header row
             std::cout << std::left << std::setw(name_width) << "Library"
                       << std::right << std::setw(col_width) << "Time (ms)"
                       << std::setw(col_width) << "Speedup" << std::endl;
@@ -121,7 +187,7 @@ public:
             
             // Collect times for this test
             std::vector<std::pair<std::string, double>> test_results;
-            for (const auto& r : results) {
+            for (const auto& r : cat_results) {
                 if (r.test_name == test && r.success) {
                     test_results.push_back({r.library_name, r.time_ms});
                 }
@@ -136,7 +202,6 @@ public:
             std::sort(test_results.begin(), test_results.end(),
                 [](const auto& a, const auto& b) { return a.second < b.second; });
             
-            // Print results
             for (const auto& tr : test_results) {
                 double speedup = slowest / tr.second;
                 std::cout << std::left << std::setw(name_width) << tr.first
@@ -145,43 +210,57 @@ public:
                           << std::setw(col_width - 1) << speedup << "x" << std::endl;
             }
         }
-        
-        std::cout << "\n" << std::string(80, '=') << std::endl;
     }
     
-    void print_summary_table() const {
-        // Collect unique tests and libraries
-        std::vector<std::string> tests;
-        std::vector<std::string> libraries = {"MML", "Eigen", "GSL", "Boost", "Armadillo", "Blaze"};
-        
+    // Print summary table for a single category
+    void print_category_summary(const std::string& category) const {
+        // Filter results for this category
+        std::vector<BenchmarkResult> cat_results;
         for (const auto& r : results) {
+            if (r.category == category)
+                cat_results.push_back(r);
+        }
+        
+        if (cat_results.empty()) return;
+        
+        // Collect unique tests
+        std::vector<std::string> tests;
+        for (const auto& r : cat_results) {
             if (std::find(tests.begin(), tests.end(), r.test_name) == tests.end())
                 tests.push_back(r.test_name);
         }
         
+        std::vector<std::string> libraries = {"MML", "Eigen", "GSL", "Boost", "Armadillo", "Blaze"};
+        
         const int lib_width = 12;
         const int col_width = 12;
+        int table_width = lib_width + col_width * static_cast<int>(tests.size());
         
-        std::cout << "\n" << std::string(90, '=') << std::endl;
-        std::cout << "                         PERFORMANCE SUMMARY TABLE" << std::endl;
-        std::cout << std::string(90, '=') << "\n" << std::endl;
+        std::cout << "\n" << std::string(table_width, '=') << std::endl;
+        std::cout << "  " << category << " SUMMARY" << std::endl;
+        std::cout << std::string(table_width, '=') << "\n" << std::endl;
         
         // Header
         std::cout << std::left << std::setw(lib_width) << "Library";
         for (const auto& test : tests) {
-            // Truncate long test names
             std::string short_name = test.length() > 10 ? test.substr(0, 10) : test;
             std::cout << std::right << std::setw(col_width) << short_name;
         }
         std::cout << std::endl;
-        std::cout << std::string(lib_width + col_width * tests.size(), '-') << std::endl;
+        std::cout << std::string(table_width, '-') << std::endl;
         
         // Data rows
         for (const auto& lib : libraries) {
+            bool has_data = false;
+            for (const auto& r : cat_results) {
+                if (r.library_name == lib) { has_data = true; break; }
+            }
+            if (!has_data) continue;
+            
             std::cout << std::left << std::setw(lib_width) << lib;
             for (const auto& test : tests) {
                 double time = -1;
-                for (const auto& r : results) {
+                for (const auto& r : cat_results) {
                     if (r.library_name == lib && r.test_name == test && r.success) {
                         time = r.time_ms;
                         break;
@@ -201,11 +280,8 @@ public:
             std::cout << std::endl;
         }
         
-        std::cout << "\n" << std::string(90, '=') << std::endl;
+        std::cout << std::string(table_width, '=') << std::endl;
     }
-
-private:
-    std::vector<BenchmarkResult> results;
 };
 
 // =========================================================================
@@ -213,7 +289,7 @@ private:
 // =========================================================================
 
 struct BenchmarkConfig {
-    // Matrix sizes for tests (matching individual demo apps)
+    // Matrix sizes for tests
     static constexpr int CHAIN_SIZE = 500;      // Matrix chain multiplication
     static constexpr int SOLVE_SIZE = 500;      // Linear system solve
     static constexpr int GRAM_ROWS = 500;       // Gram matrix A rows
@@ -227,6 +303,9 @@ struct BenchmarkConfig {
     // Matrix exponential
     static constexpr int MATEXP_SIZE = 100;     // Matrix exponential (Taylor series)
     static constexpr int MATEXP_TERMS = 20;     // Number of Taylor terms
+    
+    // Eigenvalue solver sizes
+    static constexpr int EIGEN_SIZE = 200;      // Eigenvalue problem size
     
     // Timing parameters
     static constexpr int WARMUP_RUNS = 2;

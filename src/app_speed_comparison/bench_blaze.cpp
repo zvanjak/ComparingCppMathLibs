@@ -1,4 +1,5 @@
 // Blaze Benchmark Implementation
+// Note: Blaze does not have built-in eigensolvers
 #include <cmath>
 #include <random>
 
@@ -43,7 +44,11 @@ void run_blaze_benchmarks(BenchmarkSuite& suite) {
     
     gen.seed(42);
     
-    // Test 1: Matrix Chain
+    // =========================================================================
+    //                           VECMAT CATEGORY
+    // =========================================================================
+    
+    // Test: Matrix Chain
     {
         blaze::DynamicMatrix<double> A = random_matrix(N, N);
         blaze::DynamicMatrix<double> B = random_matrix(N, N);
@@ -54,53 +59,10 @@ void run_blaze_benchmarks(BenchmarkSuite& suite) {
             result = A * B * C;
         }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
         
-        suite.add_result("Blaze", "MatChain", time);
+        suite.add_result(BenchCategory::VECMAT, "Blaze", "MatChain", time);
     }
     
-    // Test 2: Linear Solve (using LU)
-    {
-        blaze::DynamicMatrix<double> A = random_spd_matrix(SOLVE_N);
-        blaze::DynamicVector<double> b = random_vector(SOLVE_N);
-        blaze::DynamicVector<double> x;
-        
-        double time = benchmark([&]() {
-            blaze::DynamicMatrix<double> L, U;
-            blaze::DynamicMatrix<double, blaze::columnMajor> P;
-            blaze::lu(A, L, U, P);
-            // Solve Ly = Pb, then Ux = y
-            blaze::DynamicVector<double> pb = P * b;
-            blaze::DynamicVector<double> y = blaze::solve(L, pb);
-            x = blaze::solve(U, y);
-        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
-        
-        suite.add_result("Blaze", "LinSolve", time);
-    }
-    
-    // Test 3: Gram Matrix
-    {
-        blaze::DynamicMatrix<double> A = random_matrix(GRAM_ROWS, GRAM_COLS);
-        blaze::DynamicMatrix<double> gram;
-        
-        double time = benchmark([&]() {
-            gram = blaze::trans(A) * A;
-        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
-        
-        suite.add_result("Blaze", "Gram", time);
-    }
-    
-    // Test 4: Matrix Inverse
-    {
-        blaze::DynamicMatrix<double> A = random_spd_matrix(INV_N);
-        blaze::DynamicMatrix<double> inv;
-        
-        double time = benchmark([&]() {
-            inv = blaze::inv(A);
-        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
-        
-        suite.add_result("Blaze", "Inverse", time);
-    }
-    
-    // Test 5: Matrix Transpose
+    // Test: Matrix Transpose
     {
         blaze::DynamicMatrix<double> A = random_matrix(LARGE_N, LARGE_N);
         blaze::DynamicMatrix<double> AT;
@@ -109,10 +71,10 @@ void run_blaze_benchmarks(BenchmarkSuite& suite) {
             AT = blaze::trans(A);
         }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
         
-        suite.add_result("Blaze", "Transpose", time);
+        suite.add_result(BenchCategory::VECMAT, "Blaze", "Transpose", time);
     }
     
-    // Test 6: Matrix Addition
+    // Test: Matrix Addition
     {
         blaze::DynamicMatrix<double> A = random_matrix(LARGE_N, LARGE_N);
         blaze::DynamicMatrix<double> B = random_matrix(LARGE_N, LARGE_N);
@@ -122,10 +84,10 @@ void run_blaze_benchmarks(BenchmarkSuite& suite) {
             C = A + B;
         }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
         
-        suite.add_result("Blaze", "Add", time);
+        suite.add_result(BenchCategory::VECMAT, "Blaze", "Add", time);
     }
     
-    // Test 7: Dot Product
+    // Test: Dot Product
     {
         const int VEC_N = BenchmarkConfig::VEC_SIZE;
         blaze::DynamicVector<double> a(VEC_N), b(VEC_N);
@@ -139,10 +101,10 @@ void run_blaze_benchmarks(BenchmarkSuite& suite) {
             result = blaze::dot(a, b);
         }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
         
-        suite.add_result("Blaze", "DotProd", time);
+        suite.add_result(BenchCategory::VECMAT, "Blaze", "DotProd", time);
     }
     
-    // Test 8: Vector Norm (L2)
+    // Test: Vector Norm (L2)
     {
         const int VEC_N = BenchmarkConfig::VEC_SIZE;
         blaze::DynamicVector<double> v(VEC_N);
@@ -155,25 +117,24 @@ void run_blaze_benchmarks(BenchmarkSuite& suite) {
             result = blaze::norm(v);
         }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
         
-        suite.add_result("Blaze", "VecNorm", time);
+        suite.add_result(BenchCategory::VECMAT, "Blaze", "VecNorm", time);
     }
     
-    // Test 9: Matrix Exponential (Taylor series)
+    // Test: Matrix Exponential (Taylor series)
     {
         const int EXP_N = BenchmarkConfig::MATEXP_SIZE;
         const int TERMS = BenchmarkConfig::MATEXP_TERMS;
         blaze::DynamicMatrix<double> A = random_matrix(EXP_N, EXP_N);
-        A *= 0.01; // Scale down for convergence
+        A *= 0.01;
         
         blaze::DynamicMatrix<double> result;
         
         double time = benchmark([&]() {
-            // exp(A) = I + A + A^2/2! + A^3/3! + ...
             blaze::DynamicMatrix<double> expA(EXP_N, EXP_N, 0.0);
-            for (int i = 0; i < EXP_N; ++i) expA(i, i) = 1.0; // Identity
+            for (int i = 0; i < EXP_N; ++i) expA(i, i) = 1.0;
             
             blaze::DynamicMatrix<double> term(EXP_N, EXP_N, 0.0);
-            for (int i = 0; i < EXP_N; ++i) term(i, i) = 1.0; // Identity
+            for (int i = 0; i < EXP_N; ++i) term(i, i) = 1.0;
             
             for (int k = 1; k <= TERMS; ++k) {
                 term = term * A / static_cast<double>(k);
@@ -182,8 +143,57 @@ void run_blaze_benchmarks(BenchmarkSuite& suite) {
             result = expA;
         }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
         
-        suite.add_result("Blaze", "MatExp", time);
+        suite.add_result(BenchCategory::VECMAT, "Blaze", "MatExp", time);
     }
+    
+    // =========================================================================
+    //                           SOLVERS CATEGORY
+    // =========================================================================
+    
+    // Test: Linear Solve (using LU)
+    {
+        blaze::DynamicMatrix<double> A = random_spd_matrix(SOLVE_N);
+        blaze::DynamicVector<double> b = random_vector(SOLVE_N);
+        blaze::DynamicVector<double> x;
+        
+        double time = benchmark([&]() {
+            blaze::DynamicMatrix<double> L, U;
+            blaze::DynamicMatrix<double, blaze::columnMajor> P;
+            blaze::lu(A, L, U, P);
+            blaze::DynamicVector<double> pb = P * b;
+            blaze::DynamicVector<double> y = blaze::solve(L, pb);
+            x = blaze::solve(U, y);
+        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
+        
+        suite.add_result(BenchCategory::SOLVERS, "Blaze", "LinSolve", time);
+    }
+    
+    // Test: Gram Matrix
+    {
+        blaze::DynamicMatrix<double> A = random_matrix(GRAM_ROWS, GRAM_COLS);
+        blaze::DynamicMatrix<double> gram;
+        
+        double time = benchmark([&]() {
+            gram = blaze::trans(A) * A;
+        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
+        
+        suite.add_result(BenchCategory::SOLVERS, "Blaze", "Gram", time);
+    }
+    
+    // Test: Matrix Inverse
+    {
+        blaze::DynamicMatrix<double> A = random_spd_matrix(INV_N);
+        blaze::DynamicMatrix<double> inv;
+        
+        double time = benchmark([&]() {
+            inv = blaze::inv(A);
+        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
+        
+        suite.add_result(BenchCategory::SOLVERS, "Blaze", "Inverse", time);
+    }
+    
+    // Note: Blaze does not provide eigenvalue solvers
+    // EigenSolvers category not available for Blaze
     
     std::cout << "  Blaze: Done" << std::endl;
 }

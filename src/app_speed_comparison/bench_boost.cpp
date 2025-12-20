@@ -1,4 +1,5 @@
 // Boost uBLAS Benchmark Implementation
+// Note: Boost uBLAS does not have built-in eigensolvers
 #include <cmath>
 #include <random>
 
@@ -66,7 +67,11 @@ void run_boost_benchmarks(BenchmarkSuite& suite) {
     
     gen.seed(42);
     
-    // Test 1: Matrix Chain
+    // =========================================================================
+    //                           VECMAT CATEGORY
+    // =========================================================================
+    
+    // Test: Matrix Chain
     {
         ublas::matrix<double> A = random_matrix(N, N);
         ublas::matrix<double> B = random_matrix(N, N);
@@ -78,47 +83,10 @@ void run_boost_benchmarks(BenchmarkSuite& suite) {
             result = ublas::prod(temp, C);
         }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
         
-        suite.add_result("Boost", "MatChain", time);
+        suite.add_result(BenchCategory::VECMAT, "Boost", "MatChain", time);
     }
     
-    // Test 2: Linear Solve
-    {
-        ublas::matrix<double> A = random_spd_matrix(SOLVE_N);
-        ublas::vector<double> b = random_vector(SOLVE_N);
-        ublas::vector<double> x;
-        
-        double time = benchmark([&]() {
-            x = lu_solve(A, b);
-        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
-        
-        suite.add_result("Boost", "LinSolve", time);
-    }
-    
-    // Test 3: Gram Matrix
-    {
-        ublas::matrix<double> A = random_matrix(GRAM_ROWS, GRAM_COLS);
-        ublas::matrix<double> gram;
-        
-        double time = benchmark([&]() {
-            gram = ublas::prod(ublas::trans(A), A);
-        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
-        
-        suite.add_result("Boost", "Gram", time);
-    }
-    
-    // Test 4: Matrix Inverse
-    {
-        ublas::matrix<double> A = random_spd_matrix(INV_N);
-        ublas::matrix<double> inv;
-        
-        double time = benchmark([&]() {
-            inv = matrix_inverse(A);
-        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
-        
-        suite.add_result("Boost", "Inverse", time);
-    }
-    
-    // Test 5: Matrix Transpose
+    // Test: Matrix Transpose
     {
         ublas::matrix<double> A = random_matrix(LARGE_N, LARGE_N);
         ublas::matrix<double> AT;
@@ -127,10 +95,10 @@ void run_boost_benchmarks(BenchmarkSuite& suite) {
             AT = ublas::trans(A);
         }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
         
-        suite.add_result("Boost", "Transpose", time);
+        suite.add_result(BenchCategory::VECMAT, "Boost", "Transpose", time);
     }
     
-    // Test 6: Matrix Addition
+    // Test: Matrix Addition
     {
         ublas::matrix<double> A = random_matrix(LARGE_N, LARGE_N);
         ublas::matrix<double> B = random_matrix(LARGE_N, LARGE_N);
@@ -140,10 +108,10 @@ void run_boost_benchmarks(BenchmarkSuite& suite) {
             C = A + B;
         }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
         
-        suite.add_result("Boost", "Add", time);
+        suite.add_result(BenchCategory::VECMAT, "Boost", "Add", time);
     }
     
-    // Test 7: Dot Product
+    // Test: Dot Product
     {
         const int VEC_N = BenchmarkConfig::VEC_SIZE;
         ublas::vector<double> a(VEC_N), b(VEC_N);
@@ -157,10 +125,10 @@ void run_boost_benchmarks(BenchmarkSuite& suite) {
             result = ublas::inner_prod(a, b);
         }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
         
-        suite.add_result("Boost", "DotProd", time);
+        suite.add_result(BenchCategory::VECMAT, "Boost", "DotProd", time);
     }
     
-    // Test 8: Vector Norm (L2)
+    // Test: Vector Norm (L2)
     {
         const int VEC_N = BenchmarkConfig::VEC_SIZE;
         ublas::vector<double> v(VEC_N);
@@ -173,15 +141,14 @@ void run_boost_benchmarks(BenchmarkSuite& suite) {
             result = ublas::norm_2(v);
         }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
         
-        suite.add_result("Boost", "VecNorm", time);
+        suite.add_result(BenchCategory::VECMAT, "Boost", "VecNorm", time);
     }
     
-    // Test 9: Matrix Exponential (Taylor series)
+    // Test: Matrix Exponential (Taylor series)
     {
         const int EXP_N = BenchmarkConfig::MATEXP_SIZE;
         const int TERMS = BenchmarkConfig::MATEXP_TERMS;
         ublas::matrix<double> A = random_matrix(EXP_N, EXP_N);
-        // Scale down for convergence
         for (size_t i = 0; i < A.size1(); ++i)
             for (size_t j = 0; j < A.size2(); ++j)
                 A(i, j) *= 0.01;
@@ -189,13 +156,11 @@ void run_boost_benchmarks(BenchmarkSuite& suite) {
         ublas::matrix<double> result;
         
         double time = benchmark([&]() {
-            // exp(A) = I + A + A^2/2! + A^3/3! + ...
             ublas::matrix<double> expA = ublas::identity_matrix<double>(EXP_N);
             ublas::matrix<double> term = ublas::identity_matrix<double>(EXP_N);
             ublas::matrix<double> temp(EXP_N, EXP_N);
             
             for (int k = 1; k <= TERMS; ++k) {
-                // term = term * A / k (avoiding nested prod)
                 temp.clear();
                 for (size_t i = 0; i < EXP_N; ++i) {
                     for (size_t j = 0; j < EXP_N; ++j) {
@@ -211,8 +176,52 @@ void run_boost_benchmarks(BenchmarkSuite& suite) {
             result = expA;
         }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
         
-        suite.add_result("Boost", "MatExp", time);
+        suite.add_result(BenchCategory::VECMAT, "Boost", "MatExp", time);
     }
+    
+    // =========================================================================
+    //                           SOLVERS CATEGORY
+    // =========================================================================
+    
+    // Test: Linear Solve
+    {
+        ublas::matrix<double> A = random_spd_matrix(SOLVE_N);
+        ublas::vector<double> b = random_vector(SOLVE_N);
+        ublas::vector<double> x;
+        
+        double time = benchmark([&]() {
+            x = lu_solve(A, b);
+        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
+        
+        suite.add_result(BenchCategory::SOLVERS, "Boost", "LinSolve", time);
+    }
+    
+    // Test: Gram Matrix
+    {
+        ublas::matrix<double> A = random_matrix(GRAM_ROWS, GRAM_COLS);
+        ublas::matrix<double> gram;
+        
+        double time = benchmark([&]() {
+            gram = ublas::prod(ublas::trans(A), A);
+        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
+        
+        suite.add_result(BenchCategory::SOLVERS, "Boost", "Gram", time);
+    }
+    
+    // Test: Matrix Inverse
+    {
+        ublas::matrix<double> A = random_spd_matrix(INV_N);
+        ublas::matrix<double> inv;
+        
+        double time = benchmark([&]() {
+            inv = matrix_inverse(A);
+        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
+        
+        suite.add_result(BenchCategory::SOLVERS, "Boost", "Inverse", time);
+    }
+    
+    // Note: Boost uBLAS does not provide eigenvalue solvers
+    // EigenSolvers category not available for Boost
     
     std::cout << "  Boost: Done" << std::endl;
 }
