@@ -3,6 +3,7 @@
 void Demo_Armadillo_LinAlgSolvers();
 void Demo_Armadillo_EigenSolvers();
 void armadillo_vector_operations();
+void armadillo_matrix_operations();
 
 int main()
 {
@@ -11,6 +12,7 @@ int main()
     std::cout << "****************************************************" << std::endl;
     
     armadillo_vector_operations();
+    armadillo_matrix_operations();
     Demo_Armadillo_LinAlgSolvers();
     Demo_Armadillo_EigenSolvers();
 

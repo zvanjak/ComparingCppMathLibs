@@ -5,6 +5,7 @@ set(ARMADILLO_APP_SOURCES
     armadillo_lin_alg_solvers.cpp
     armadillo_eigen_solvers.cpp
     armadillo_vector_operations.cpp
+    armadillo_matrix_operations.cpp
 )
 
 add_executable(Armadillo_DemoApp ${ARMADILLO_APP_SOURCES})
