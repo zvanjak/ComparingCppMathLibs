@@ -5,6 +5,7 @@ void boost_van_der_pol_stiff();
 void Demo_Boost_LinAlgSolvers();
 void Demo_Boost_EigenSolvers();
 void boost_vector_operations();
+void boost_matrix_operations();
 
 int main()
 {
@@ -13,6 +14,7 @@ int main()
     std::cout << "****************************************************" << std::endl;
     
     boost_vector_operations();
+    boost_matrix_operations();
     Demo_Boost_LinAlgSolvers();
     Demo_Boost_EigenSolvers();
     boost_ode_int();

@@ -1,6 +1,7 @@
 // Boost uBLAS Vector Operations Demo
 // Demonstrates vector capabilities of Boost.uBLAS library
 
+#define _USE_MATH_DEFINES
 #include <iostream>
 #include <iomanip>
 #include <cmath>
