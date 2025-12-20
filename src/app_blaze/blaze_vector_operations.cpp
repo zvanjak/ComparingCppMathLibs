@@ -1,6 +1,7 @@
 // Blaze Vector Operations Demo
 // Demonstrates vector capabilities of Blaze - High-performance math with expression templates
 
+#define _USE_MATH_DEFINES
 #include <iostream>
 #include <iomanip>
 #include <cmath>

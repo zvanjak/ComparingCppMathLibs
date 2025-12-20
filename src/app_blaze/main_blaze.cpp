@@ -3,6 +3,7 @@
 void Demo_Blaze_LinAlgSolvers();
 void Demo_Blaze_EigenSolvers();
 void blaze_vector_operations();
+void blaze_matrix_operations();
 
 int main()
 {
@@ -11,6 +12,7 @@ int main()
     std::cout << "****************************************************" << std::endl;
     
     blaze_vector_operations();
+    blaze_matrix_operations();
     Demo_Blaze_LinAlgSolvers();
     Demo_Blaze_EigenSolvers();
 
