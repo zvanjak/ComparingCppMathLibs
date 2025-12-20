@@ -9,6 +9,24 @@ A project comparing various C++ mathematical libraries through demo applications
 - **Eigen_DemoApp** - Eigen linear algebra demos
 - **GSL_DemoApp** - GNU Scientific Library demos
 
+## Comparison areas include:
+
+Supported types:
+- Vectors
+- Matrices
+- Tensors
+- Functions
+- Polynomials
+- Geometry
+
+Algorithms:
+- Linear Algebra (Matrix operations, Solvers, Eigenvalue problems)
+- Numerical Integration
+- Ordinary Differential Equation (ODE) Solvers
+- Root Finding
+- Optimization
+
+
 ## Prerequisites
 
 ### Required Libraries
