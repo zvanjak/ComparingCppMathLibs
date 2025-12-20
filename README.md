@@ -13,7 +13,7 @@ A project comparing various C++ mathematical libraries through demo applications
 
 ### Library Overviews
 
-**[Boost](https://www.boost.org/)** ([GitHub](https://github.com/boostorg/boost)) - A collection of peer-reviewed, portable C++ libraries. We use Boost.uBLAS for basic linear algebra and Boost.Odeint for ODE solving. Extremely mature and widely adopted in industry.
+**[Boost](https://www.boost.org/)** ([GitHub](https://github.com/boostorg/boost)) - A collection of peer-reviewed, portable C++ libraries. We use Boost.uBLAS for linear algebra, Boost.Odeint for ODE solving, and Boost.Math for numerical algorithms including differentiation, integration, interpolation, and root finding. Extremely mature and widely adopted in industry.
 
 **[Eigen](https://eigen.tuxfamily.org/)** ([GitLab](https://gitlab.com/libeigen/eigen)) - A high-performance C++ template library for linear algebra including matrices, vectors, numerical solvers, and related algorithms. Pure header-only with no dependencies, uses expression templates for optimization.
 
@@ -67,14 +67,14 @@ Algorithms:
 
 | Library | Linear Algebra | Derivation | Integration | ODE Solvers | Interpolation | Root Finding | Optimization |
 |---------|:--------------:|:----------:|:-----------:|:-----------:|:-------------:|:------------:|:------------:|
-| **Boost** | ✅¹ | ❌ | ❌ | ✅ | ❌ | ❌ | ❌ |
-| **Eigen** | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅² |
+| **Boost** | ✅¹ | ✅² | ✅³ | ✅⁴ | ✅⁵ | ✅⁶ | ✅⁷ |
+| **Eigen** | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅⁸ |
 | **GSL** | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| **Armadillo** | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅³ |
+| **Armadillo** | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅⁹ |
 | **Blaze** | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
 | **MML** | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 
-¹ Basic operations via uBLAS, no built-in solvers  ² Via unsupported/NonLinearOptimization  ³ Basic optimization via `arma::fminunc`
+¹ Via Boost.uBLAS  ² Boost.Math: finite differences, automatic differentiation  ³ Boost.Math: Gauss-Kronrod, tanh-sinh, Monte Carlo  ⁴ Via Boost.Odeint  ⁵ Boost.Math: B-splines, barycentric rational  ⁶ Boost.Math: Newton-Raphson, Halley, Brent, bisection  ⁷ Boost.Math: Brent minimization  ⁸ Via unsupported/NonLinearOptimization  ⁹ Basic optimization via `arma::fminunc`
 
 
 ## Prerequisites
