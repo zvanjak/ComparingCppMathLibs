@@ -36,13 +36,10 @@ endif()
 find_package(Eigen3 REQUIRED)
 target_link_libraries(Eigen_DemoApp PRIVATE Eigen3::Eigen)
 
-
-#set(GSL_APP_SOURCES src/app_gsl/main_gsl.cpp
-#                    src/app_gsl/gsl_van_der_pol.cpp
-#                    src/app_gsl/gsl_integration.cpp
-#) 
-#add_executable(GSL_DemoApp ${GSL_APP_SOURCES})
-#target_include_directories(GSL_DemoApp PRIVATE C:/Dev/gsl-2.8/include)
-#target_link_directories(GSL_DemoApp PRIVATE C:/Dev/gsl-2.8/bin)
-#target_link_libraries(GSL_DemoApp PRIVATE gsl)
-#target_link_libraries(GSL_DemoApp PRIVATE gsl) # Use .lib, not .dll
+project(GSL_DemoApp VERSION 1.0)
+set(GSL_APP_SOURCES src/app_gsl/main_gsl.cpp
+                    src/app_gsl/gsl_van_der_pol.cpp
+) 
+add_executable(GSL_DemoApp ${GSL_APP_SOURCES})
+find_package(GSL REQUIRED)
+target_link_libraries(GSL_DemoApp PRIVATE GSL::gsl GSL::gslcblas)
