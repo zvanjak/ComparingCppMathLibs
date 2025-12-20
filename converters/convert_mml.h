@@ -1,0 +1,84 @@
+#ifndef CONVERT_MML_H
+#define CONVERT_MML_H
+
+#include "../data/test_matrices_data.h"
+#include "MML/core/MMLBase.h"
+
+/**
+ * @file convert_mml.h
+ * @brief Conversion utilities from raw test data to MML types.
+ */
+
+namespace TestData {
+namespace Convert {
+
+// Convert raw array to MML::Matrix
+template<size_t N>
+inline MML::Matrix<Real> toMMLMatrix(size_t rows, size_t cols, const std::array<double, N>& data) {
+    MML::Matrix<Real> mat(rows, cols);
+    for (size_t i = 0; i < rows; ++i) {
+        for (size_t j = 0; j < cols; ++j) {
+            mat(i, j) = data[i * cols + j];
+        }
+    }
+    return mat;
+}
+
+// Convert raw array to MML::Vector
+template<size_t N>
+inline MML::Vector<Real> toMMLVector(const std::array<double, N>& data) {
+    MML::Vector<Real> vec(N);
+    for (size_t i = 0; i < N; ++i) {
+        vec[i] = data[i];
+    }
+    return vec;
+}
+
+// Convert complex array to MML::VectorComplex
+template<size_t N>
+inline MML::Vector<Complex> toMMLVectorComplex(const std::array<Complex, N>& data) {
+    MML::Vector<Complex> vec(N);
+    for (size_t i = 0; i < N; ++i) {
+        vec[i] = data[i];
+    }
+    return vec;
+}
+
+/***********************************************************************************************/
+/**************                     Convenience accessors                         **************/
+/***********************************************************************************************/
+
+namespace Mat3x3 {
+    inline MML::Matrix<Real> matrix() {
+        return toMMLMatrix(TestData::Mat3x3::rows, TestData::Mat3x3::cols, TestData::Mat3x3::data);
+    }
+    
+    inline MML::Vector<Real> rhs0() {
+        return toMMLVector(TestData::Mat3x3::rhs0);
+    }
+    
+    inline MML::Vector<Real> rhs0_solution() {
+        return toMMLVector(TestData::Mat3x3::rhs0_sol);
+    }
+    
+    inline MML::Vector<Real> singular_values() {
+        return toMMLVector(TestData::Mat3x3::singular_values);
+    }
+}
+
+namespace Mat4x4 {
+    inline MML::Matrix<Real> hilbert() {
+        return toMMLMatrix(TestData::Mat4x4::rows, TestData::Mat4x4::cols, TestData::Mat4x4::hilbert);
+    }
+}
+
+namespace Mat5x5 {
+    inline MML::Matrix<Real> spd() {
+        return toMMLMatrix(TestData::Mat5x5::rows, TestData::Mat5x5::cols, TestData::Mat5x5::spd);
+    }
+}
+
+} // namespace Convert
+} // namespace TestData
+
+#endif // CONVERT_MML_H
