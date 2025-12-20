@@ -6,6 +6,7 @@ set(GSL_APP_SOURCES
     gsl_lin_alg_solvers.cpp
     gsl_eigen_solvers.cpp
     gsl_vector_operations.cpp
+    gsl_matrix_operations.cpp
 )
 
 add_executable(GSL_DemoApp ${GSL_APP_SOURCES})

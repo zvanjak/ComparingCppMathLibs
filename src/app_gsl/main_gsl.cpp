@@ -5,6 +5,7 @@ int gsl_integration(void);
 void Demo_GSL_LinAlgSolvers();
 void Demo_GSL_EigenSolvers();
 void gsl_vector_operations();
+void gsl_matrix_operations();
 
 int main()
 {
@@ -13,6 +14,7 @@ int main()
     std::cout << "****************************************************" << std::endl;
     
     gsl_vector_operations();
+    gsl_matrix_operations();
     Demo_GSL_LinAlgSolvers();
     Demo_GSL_EigenSolvers();
     

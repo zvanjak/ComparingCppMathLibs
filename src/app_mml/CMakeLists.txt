@@ -9,7 +9,6 @@ set(MML_APP_SOURCES
     mml_matrix_operations.cpp
     mml_ode_solvers.cpp 
     mml_root_finding.cpp 
-    mml_vec_mat_operations.cpp
     mml_vector_operations.cpp
 )
 
