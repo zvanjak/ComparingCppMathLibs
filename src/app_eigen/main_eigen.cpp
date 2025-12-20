@@ -61,6 +61,7 @@ void calculating_rank() {
 }
 
 void Demo_Eigen_LinAlgSolvers();
+void Demo_Eigen_EigenSolvers();
 
 int main()
 {
@@ -69,6 +70,7 @@ int main()
     std::cout << "****************************************************" << std::endl;
     
     Demo_Eigen_LinAlgSolvers();
+    Demo_Eigen_EigenSolvers();
     
     MatrixXd m(2, 2);
 

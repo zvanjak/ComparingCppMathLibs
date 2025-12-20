@@ -3,6 +3,7 @@ project(Eigen_DemoApp VERSION 1.0)
 set(EIGEN_APP_SOURCES 
     main_eigen.cpp
     eigen_lin_alg_solvers.cpp
+    eigen_eigen_solvers.cpp
 )
 
 add_executable(Eigen_DemoApp ${EIGEN_APP_SOURCES})

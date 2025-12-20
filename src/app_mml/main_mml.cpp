@@ -2,6 +2,7 @@
 
 void mml_integration();
 void Demo_MML_LinAlgSolvers();
+void Demo_MML_EigenSolvers();
 
 int main()
 {
@@ -10,6 +11,7 @@ int main()
     std::cout << "****************************************************" << std::endl;
     
     Demo_MML_LinAlgSolvers();
+    Demo_MML_EigenSolvers();
     mml_integration();
     
     return 0;

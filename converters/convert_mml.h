@@ -67,6 +67,10 @@ namespace Mat3x3 {
         return toMMLVector(TestData::Mat3x3::rhs0_sol);
     }
     
+    inline MML::Vector<Complex> eigen_values() {
+        return toMMLVectorComplex(TestData::Mat3x3::eigen_values);
+    }
+    
     inline MML::Vector<Real> singular_values() {
         return toMMLVector(TestData::Mat3x3::singular_values);
     }

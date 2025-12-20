@@ -3,6 +3,7 @@
 void boost_ode_int();
 void boost_van_der_pol_stiff();
 void Demo_Boost_LinAlgSolvers();
+void Demo_Boost_EigenSolvers();
 
 int main()
 {
@@ -11,6 +12,7 @@ int main()
     std::cout << "****************************************************" << std::endl;
     
     Demo_Boost_LinAlgSolvers();
+    Demo_Boost_EigenSolvers();
     boost_ode_int();
     boost_van_der_pol_stiff();
 
