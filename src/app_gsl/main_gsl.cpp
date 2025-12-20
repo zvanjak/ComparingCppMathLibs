@@ -4,6 +4,7 @@ void gsl_van_der_pol(void);
 int gsl_integration(void);
 void Demo_GSL_LinAlgSolvers();
 void Demo_GSL_EigenSolvers();
+void gsl_vector_operations();
 
 int main()
 {
@@ -11,6 +12,7 @@ int main()
     std::cout << "*********            GSL Demo App          *********" << std::endl;
     std::cout << "****************************************************" << std::endl;
     
+    gsl_vector_operations();
     Demo_GSL_LinAlgSolvers();
     Demo_GSL_EigenSolvers();
     

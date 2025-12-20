@@ -2,6 +2,7 @@
 
 void Demo_Armadillo_LinAlgSolvers();
 void Demo_Armadillo_EigenSolvers();
+void armadillo_vector_operations();
 
 int main()
 {
@@ -9,6 +10,7 @@ int main()
     std::cout << "*********       Armadillo Demo App        **********" << std::endl;
     std::cout << "****************************************************" << std::endl;
     
+    armadillo_vector_operations();
     Demo_Armadillo_LinAlgSolvers();
     Demo_Armadillo_EigenSolvers();
 

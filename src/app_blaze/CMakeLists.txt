@@ -4,6 +4,7 @@ set(BLAZE_APP_SOURCES
     main_blaze.cpp
     blaze_lin_alg_solvers.cpp
     blaze_eigen_solvers.cpp
+    blaze_vector_operations.cpp
 )
 
 add_executable(Blaze_DemoApp ${BLAZE_APP_SOURCES})

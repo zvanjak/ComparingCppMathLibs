@@ -4,6 +4,7 @@ set(EIGEN_APP_SOURCES
     main_eigen.cpp
     eigen_lin_alg_solvers.cpp
     eigen_eigen_solvers.cpp
+    eigen_vector_operations.cpp
 )
 
 add_executable(Eigen_DemoApp ${EIGEN_APP_SOURCES})
