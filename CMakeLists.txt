@@ -33,7 +33,8 @@ add_executable(Eigen_DemoApp ${EIGEN_APP_SOURCES} )
 if(MSVC)
     target_compile_options(Eigen_DemoApp PRIVATE /bigobj)
 endif()
-target_include_directories(Eigen_DemoApp PRIVATE libs/eigen)
+find_package(Eigen3 REQUIRED)
+target_link_libraries(Eigen_DemoApp PRIVATE Eigen3::Eigen)
 
 
 #set(GSL_APP_SOURCES src/app_gsl/main_gsl.cpp
