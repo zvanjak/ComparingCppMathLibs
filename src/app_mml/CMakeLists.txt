@@ -6,6 +6,7 @@ set(MML_APP_SOURCES
     mml_eigen_solvers.cpp
     mml_integration.cpp
     mml_lin_alg_solvers.cpp 
+    mml_matrix_operations.cpp
     mml_ode_solvers.cpp 
     mml_root_finding.cpp 
     mml_vec_mat_operations.cpp
