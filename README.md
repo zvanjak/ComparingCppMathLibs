@@ -92,6 +92,7 @@ Algorithms:
 | Blaze (header-only) | Included in `libs/` | Header-only, included in `libs/` |
 | LAPACK (for Armadillo) | vcpkg | `sudo apt install liblapack-dev` |
 | OpenBLAS (optional) | vcpkg | `sudo apt install libopenblas-dev` |
+| Intel oneMKL | Intel oneAPI installer | Intel APT repository |
 
 ## Setup Instructions
 
@@ -133,7 +134,12 @@ cd C:\Dev\vcpkg
 
 **Note:** Armadillo requires LAPACK with Fortran naming conventions (trailing underscores like `dgetrf_`). The `lapack-reference` package provides this, while `openblas` alone does not on Windows.
 
-#### 5. Build the Project
+#### 5. Install Intel oneMKL (Windows)
+Download and install from: https://www.intel.com/content/www/us/en/developer/tools/oneapi/onemkl-download.html
+
+Default installation path: `C:\Program Files (x86)\Intel\oneAPI\mkl\latest`
+
+#### 6. Build the Project (Windows)
 ```powershell
 cd <project-directory>
 mkdir build
@@ -144,7 +150,7 @@ cmake --build . --config Release
 
 ### Linux (Ubuntu/Debian)
 
-#### 1. Install Dependencies
+#### 1. Install Core Dependencies
 ```bash
 sudo apt update
 sudo apt install build-essential cmake
@@ -152,12 +158,43 @@ sudo apt install libboost-dev libeigen3-dev libgsl-dev
 sudo apt install libarmadillo-dev liblapack-dev libopenblas-dev
 ```
 
-#### 2. Build the Project
+#### 2. Install Intel oneMKL (Linux)
+Add Intel's APT repository and install MKL:
+```bash
+# Add Intel GPG key
+wget -O- https://apt.repos.intel.com/intel-gpg-keys/GPG-PUB-KEY-INTEL-SW-PRODUCTS.PUB \
+    | gpg --dearmor | sudo tee /usr/share/keyrings/oneapi-archive-keyring.gpg > /dev/null
+
+# Add Intel APT repository
+echo "deb [signed-by=/usr/share/keyrings/oneapi-archive-keyring.gpg] https://apt.repos.intel.com/oneapi all main" \
+    | sudo tee /etc/apt/sources.list.d/oneAPI.list
+
+# Update and install MKL
+sudo apt update
+sudo apt install intel-oneapi-mkl-devel
+```
+
+**Note:** MKL libraries are installed to `/opt/intel/oneapi/mkl/latest/`
+
+#### 3. Build the Project (Linux)
 ```bash
 cd <project-directory>
 mkdir build && cd build
 cmake ..
 make -j$(nproc)
+```
+
+#### 4. Run Demos (Linux)
+```bash
+# Run individual demos
+./src/app_mml/MML_DemoApp
+./src/app_eigen/Eigen_DemoApp
+./src/app_gsl/GSL_DemoApp
+./src/app_boost/Boost_DemoApp
+./src/app_armadillo/Armadillo_DemoApp
+./src/app_blaze/Blaze_DemoApp
+./src/app_mkl/MKL_DemoApp
+./src/app_speed_comparison/SpeedComparison
 ```
 
 ## Customizing Library Paths (Windows)

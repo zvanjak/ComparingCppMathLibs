@@ -10,23 +10,34 @@ set(ARMADILLO_APP_SOURCES
 
 add_executable(Armadillo_DemoApp ${ARMADILLO_APP_SOURCES})
 
-# Armadillo include path
-target_include_directories(Armadillo_DemoApp PRIVATE 
-    ${CMAKE_SOURCE_DIR}/libs/armadillo-code/include
-)
-
-# Find LAPACK (reference implementation with Fortran naming convention)
-find_package(LAPACK REQUIRED)
-find_package(OpenBLAS CONFIG REQUIRED)
-
-# Link both LAPACK and OpenBLAS
-target_link_libraries(Armadillo_DemoApp PRIVATE LAPACK::LAPACK OpenBLAS::OpenBLAS)
-
-# Tell Armadillo to use LAPACK and BLAS without the wrapper (direct linking)
-# ARMA_BLAS_UNDERSCORE: LAPACK functions have trailing underscore (Fortran convention)
-target_compile_definitions(Armadillo_DemoApp PRIVATE 
-    ARMA_USE_LAPACK
-    ARMA_USE_BLAS
-    ARMA_DONT_USE_WRAPPER
-    ARMA_BLAS_UNDERSCORE
-)
+# ==========================================================================
+# Platform-specific Armadillo configuration
+# ==========================================================================
+if(WIN32)
+    # Windows: Use local headers + vcpkg OpenBLAS/LAPACK
+    target_include_directories(Armadillo_DemoApp PRIVATE 
+        ${CMAKE_SOURCE_DIR}/libs/armadillo-code/include
+    )
+    find_package(LAPACK REQUIRED)
+    find_package(OpenBLAS CONFIG REQUIRED)
+    target_link_libraries(Armadillo_DemoApp PRIVATE LAPACK::LAPACK OpenBLAS::OpenBLAS)
+    
+    # Windows: Direct BLAS/LAPACK linking without wrapper
+    target_compile_definitions(Armadillo_DemoApp PRIVATE 
+        ARMA_USE_LAPACK
+        ARMA_USE_BLAS
+        ARMA_DONT_USE_WRAPPER
+        ARMA_BLAS_UNDERSCORE
+    )
+else()
+    # Linux: Use system-installed Armadillo with its wrapper library
+    find_package(Armadillo REQUIRED)
+    target_include_directories(Armadillo_DemoApp PRIVATE ${ARMADILLO_INCLUDE_DIRS})
+    target_link_libraries(Armadillo_DemoApp PRIVATE ${ARMADILLO_LIBRARIES})
+    
+    # Linux: Let Armadillo use its wrapper (default behavior)
+    target_compile_definitions(Armadillo_DemoApp PRIVATE 
+        ARMA_USE_LAPACK
+        ARMA_USE_BLAS
+    )
+endif()
