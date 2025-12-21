@@ -21,7 +21,7 @@ void print_header() {
 ║                                                                               ║
 ║                  C++ Math Library Speed Comparison Tool                       ║
 ║                                                                               ║
-║    Libraries: MML • Eigen • GSL • Boost uBLAS • Armadillo • Blaze            ║
+║    Libraries: MML • Eigen • GSL • Boost uBLAS • Armadillo • Blaze             ║
 ║                                                                               ║
 ╚═══════════════════════════════════════════════════════════════════════════════╝
 )" << std::endl;
