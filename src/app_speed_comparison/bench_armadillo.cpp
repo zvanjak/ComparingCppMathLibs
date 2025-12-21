@@ -132,6 +132,73 @@ void run_armadillo_benchmarks(BenchmarkSuite& suite) {
         suite.add_result(BenchCategory::VECMAT, "Armadillo", "MatExp", time);
     }
     
+    // Test: N-Body Gravity Simulation
+    {
+        const int NB = BenchmarkConfig::NBODY_PARTICLES;
+        const int STEPS = BenchmarkConfig::NBODY_TIMESTEPS;
+        const double dt = BenchmarkConfig::NBODY_DT;
+        const double G = BenchmarkConfig::NBODY_G;
+        const double SOFT = BenchmarkConfig::NBODY_SOFTENING;
+        
+        // Use arma::vec3 for positions, velocities, accelerations
+        std::vector<arma::vec3> pos(NB), vel(NB), acc(NB);
+        std::vector<double> mass(NB);
+        
+        std::srand(42);
+        auto rnd = []() { return (double)std::rand() / RAND_MAX; };
+        
+        for (int i = 0; i < NB; ++i) {
+            double r = rnd() * 10.0;
+            double theta = rnd() * 3.14159265358979;
+            double phi = rnd() * 2.0 * 3.14159265358979;
+            pos[i] = {r * std::sin(theta) * std::cos(phi),
+                      r * std::sin(theta) * std::sin(phi),
+                      r * std::cos(theta)};
+            vel[i] = {(rnd() - 0.5) * 0.1, (rnd() - 0.5) * 0.1, (rnd() - 0.5) * 0.1};
+            acc[i].zeros();
+            mass[i] = 0.1 + rnd() * 0.9;
+        }
+        
+        double time = benchmark([&]() {
+            // Compute initial accelerations
+            for (int i = 0; i < NB; ++i) {
+                acc[i].zeros();
+                for (int j = 0; j < NB; ++j) {
+                    if (i == j) continue;
+                    arma::vec3 r_ij = pos[j] - pos[i];
+                    double dist_sq = arma::dot(r_ij, r_ij) + SOFT * SOFT;
+                    double dist_cubed = dist_sq * std::sqrt(dist_sq);
+                    acc[i] += r_ij * (G * mass[j] / dist_cubed);
+                }
+            }
+            
+            // Velocity Verlet integration
+            for (int step = 0; step < STEPS; ++step) {
+                for (int i = 0; i < NB; ++i) {
+                    pos[i] += vel[i] * dt + acc[i] * (0.5 * dt * dt);
+                }
+                
+                std::vector<arma::vec3> old_acc = acc;
+                for (int i = 0; i < NB; ++i) {
+                    acc[i].zeros();
+                    for (int j = 0; j < NB; ++j) {
+                        if (i == j) continue;
+                        arma::vec3 r_ij = pos[j] - pos[i];
+                        double dist_sq = arma::dot(r_ij, r_ij) + SOFT * SOFT;
+                        double dist_cubed = dist_sq * std::sqrt(dist_sq);
+                        acc[i] += r_ij * (G * mass[j] / dist_cubed);
+                    }
+                }
+                
+                for (int i = 0; i < NB; ++i) {
+                    vel[i] += (old_acc[i] + acc[i]) * (0.5 * dt);
+                }
+            }
+        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
+        
+        suite.add_result(BenchCategory::VECMAT, "Armadillo", "NBody", time);
+    }
+    
     // =========================================================================
     //                           SOLVERS CATEGORY
     // =========================================================================

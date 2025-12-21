@@ -307,6 +307,13 @@ struct BenchmarkConfig {
     // Eigenvalue solver sizes
     static constexpr int EIGEN_SIZE = 200;      // Eigenvalue problem size
     
+    // N-body simulation
+    static constexpr int NBODY_PARTICLES = 300; // Number of particles
+    static constexpr int NBODY_TIMESTEPS = 50;  // Number of simulation steps
+    static constexpr double NBODY_DT = 0.001;   // Time step
+    static constexpr double NBODY_G = 1.0;      // Gravitational constant
+    static constexpr double NBODY_SOFTENING = 0.01; // Softening parameter
+    
     // Timing parameters
     static constexpr int WARMUP_RUNS = 2;
     static constexpr int TIMED_RUNS = 5;

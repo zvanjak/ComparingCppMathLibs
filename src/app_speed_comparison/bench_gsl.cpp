@@ -204,6 +204,101 @@ void run_gsl_benchmarks(BenchmarkSuite& suite) {
         suite.add_result(BenchCategory::VECMAT, "GSL", "MatExp", time);
     }
     
+    // Test: N-Body Gravity Simulation
+    {
+        const int NB = BenchmarkConfig::NBODY_PARTICLES;
+        const int STEPS = BenchmarkConfig::NBODY_TIMESTEPS;
+        const double dt = BenchmarkConfig::NBODY_DT;
+        const double G = BenchmarkConfig::NBODY_G;
+        const double SOFT = BenchmarkConfig::NBODY_SOFTENING;
+        
+        // Use GSL vectors for positions, velocities, accelerations (3 components each)
+        std::vector<VectorPtr> pos(NB), vel(NB), acc(NB);
+        std::vector<double> mass(NB);
+        
+        std::srand(42);
+        auto rnd = []() { return (double)std::rand() / RAND_MAX; };
+        
+        for (int i = 0; i < NB; ++i) {
+            pos[i] = VectorPtr(gsl_vector_alloc(3));
+            vel[i] = VectorPtr(gsl_vector_alloc(3));
+            acc[i] = VectorPtr(gsl_vector_alloc(3));
+            
+            double r = rnd() * 10.0;
+            double theta = rnd() * 3.14159265358979;
+            double phi = rnd() * 2.0 * 3.14159265358979;
+            gsl_vector_set(pos[i].get(), 0, r * std::sin(theta) * std::cos(phi));
+            gsl_vector_set(pos[i].get(), 1, r * std::sin(theta) * std::sin(phi));
+            gsl_vector_set(pos[i].get(), 2, r * std::cos(theta));
+            
+            gsl_vector_set(vel[i].get(), 0, (rnd() - 0.5) * 0.1);
+            gsl_vector_set(vel[i].get(), 1, (rnd() - 0.5) * 0.1);
+            gsl_vector_set(vel[i].get(), 2, (rnd() - 0.5) * 0.1);
+            
+            gsl_vector_set_zero(acc[i].get());
+            mass[i] = 0.1 + rnd() * 0.9;
+        }
+        
+        double time = benchmark([&]() {
+            VectorPtr r_ij(gsl_vector_alloc(3));
+            
+            // Compute initial accelerations
+            for (int i = 0; i < NB; ++i) {
+                gsl_vector_set_zero(acc[i].get());
+                for (int j = 0; j < NB; ++j) {
+                    if (i == j) continue;
+                    gsl_vector_memcpy(r_ij.get(), pos[j].get());
+                    gsl_vector_sub(r_ij.get(), pos[i].get());
+                    double dist_sq = 0;
+                    gsl_blas_ddot(r_ij.get(), r_ij.get(), &dist_sq);
+                    dist_sq += SOFT * SOFT;
+                    double dist_cubed = dist_sq * std::sqrt(dist_sq);
+                    gsl_blas_daxpy(G * mass[j] / dist_cubed, r_ij.get(), acc[i].get());
+                }
+            }
+            
+            // Velocity Verlet integration
+            std::vector<VectorPtr> old_acc(NB);
+            for (int i = 0; i < NB; ++i)
+                old_acc[i] = VectorPtr(gsl_vector_alloc(3));
+            
+            for (int step = 0; step < STEPS; ++step) {
+                // Update positions
+                for (int i = 0; i < NB; ++i) {
+                    gsl_blas_daxpy(dt, vel[i].get(), pos[i].get());
+                    gsl_blas_daxpy(0.5 * dt * dt, acc[i].get(), pos[i].get());
+                }
+                
+                // Store old accelerations
+                for (int i = 0; i < NB; ++i)
+                    gsl_vector_memcpy(old_acc[i].get(), acc[i].get());
+                
+                // Compute new accelerations
+                for (int i = 0; i < NB; ++i) {
+                    gsl_vector_set_zero(acc[i].get());
+                    for (int j = 0; j < NB; ++j) {
+                        if (i == j) continue;
+                        gsl_vector_memcpy(r_ij.get(), pos[j].get());
+                        gsl_vector_sub(r_ij.get(), pos[i].get());
+                        double dist_sq = 0;
+                        gsl_blas_ddot(r_ij.get(), r_ij.get(), &dist_sq);
+                        dist_sq += SOFT * SOFT;
+                        double dist_cubed = dist_sq * std::sqrt(dist_sq);
+                        gsl_blas_daxpy(G * mass[j] / dist_cubed, r_ij.get(), acc[i].get());
+                    }
+                }
+                
+                // Update velocities
+                for (int i = 0; i < NB; ++i) {
+                    gsl_blas_daxpy(0.5 * dt, old_acc[i].get(), vel[i].get());
+                    gsl_blas_daxpy(0.5 * dt, acc[i].get(), vel[i].get());
+                }
+            }
+        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
+        
+        suite.add_result(BenchCategory::VECMAT, "GSL", "NBody", time);
+    }
+    
     // =========================================================================
     //                           SOLVERS CATEGORY
     // =========================================================================

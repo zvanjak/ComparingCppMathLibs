@@ -179,6 +179,81 @@ void run_boost_benchmarks(BenchmarkSuite& suite) {
         suite.add_result(BenchCategory::VECMAT, "Boost", "MatExp", time);
     }
     
+    // Test: N-Body Gravity Simulation
+    {
+        const int NB = BenchmarkConfig::NBODY_PARTICLES;
+        const int STEPS = BenchmarkConfig::NBODY_TIMESTEPS;
+        const double dt = BenchmarkConfig::NBODY_DT;
+        const double G = BenchmarkConfig::NBODY_G;
+        const double SOFT = BenchmarkConfig::NBODY_SOFTENING;
+        
+        // Use ublas::vector<double>(3) for positions, velocities, accelerations
+        std::vector<ublas::vector<double>> pos(NB), vel(NB), acc(NB);
+        std::vector<double> mass(NB);
+        
+        std::srand(42);
+        auto rnd = []() { return (double)std::rand() / RAND_MAX; };
+        
+        for (int i = 0; i < NB; ++i) {
+            pos[i].resize(3);
+            vel[i].resize(3);
+            acc[i].resize(3);
+            
+            double r = rnd() * 10.0;
+            double theta = rnd() * 3.14159265358979;
+            double phi = rnd() * 2.0 * 3.14159265358979;
+            pos[i](0) = r * std::sin(theta) * std::cos(phi);
+            pos[i](1) = r * std::sin(theta) * std::sin(phi);
+            pos[i](2) = r * std::cos(theta);
+            
+            vel[i](0) = (rnd() - 0.5) * 0.1;
+            vel[i](1) = (rnd() - 0.5) * 0.1;
+            vel[i](2) = (rnd() - 0.5) * 0.1;
+            
+            acc[i](0) = acc[i](1) = acc[i](2) = 0.0;
+            mass[i] = 0.1 + rnd() * 0.9;
+        }
+        
+        double time = benchmark([&]() {
+            // Compute initial accelerations
+            for (int i = 0; i < NB; ++i) {
+                acc[i](0) = acc[i](1) = acc[i](2) = 0.0;
+                for (int j = 0; j < NB; ++j) {
+                    if (i == j) continue;
+                    ublas::vector<double> r_ij = pos[j] - pos[i];
+                    double dist_sq = ublas::inner_prod(r_ij, r_ij) + SOFT * SOFT;
+                    double dist_cubed = dist_sq * std::sqrt(dist_sq);
+                    acc[i] += r_ij * (G * mass[j] / dist_cubed);
+                }
+            }
+            
+            // Velocity Verlet integration
+            for (int step = 0; step < STEPS; ++step) {
+                for (int i = 0; i < NB; ++i) {
+                    pos[i] += vel[i] * dt + acc[i] * (0.5 * dt * dt);
+                }
+                
+                std::vector<ublas::vector<double>> old_acc = acc;
+                for (int i = 0; i < NB; ++i) {
+                    acc[i](0) = acc[i](1) = acc[i](2) = 0.0;
+                    for (int j = 0; j < NB; ++j) {
+                        if (i == j) continue;
+                        ublas::vector<double> r_ij = pos[j] - pos[i];
+                        double dist_sq = ublas::inner_prod(r_ij, r_ij) + SOFT * SOFT;
+                        double dist_cubed = dist_sq * std::sqrt(dist_sq);
+                        acc[i] += r_ij * (G * mass[j] / dist_cubed);
+                    }
+                }
+                
+                for (int i = 0; i < NB; ++i) {
+                    vel[i] += (old_acc[i] + acc[i]) * (0.5 * dt);
+                }
+            }
+        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
+        
+        suite.add_result(BenchCategory::VECMAT, "Boost", "NBody", time);
+    }
+    
     // =========================================================================
     //                           SOLVERS CATEGORY
     // =========================================================================
