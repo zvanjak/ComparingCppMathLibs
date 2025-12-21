@@ -9,6 +9,7 @@ A project comparing various C++ mathematical libraries through demo applications
 - **GSL** - GNU Scientific Library 
 - **Armadillo** - Armadillo linear algebra 
 - **Blaze** - Blaze high-performance math 
+- **MFEM** - MFEM finite element methods
 - **MML** - Minimal Math Library
 
 ### Library Overviews
@@ -22,6 +23,8 @@ A project comparing various C++ mathematical libraries through demo applications
 **[Armadillo](https://arma.sourceforge.net/)** ([GitLab](https://gitlab.com/conradsnicta/armadillo-code)) - A high-quality C++ library for linear algebra with a MATLAB-like syntax. Provides fast matrix operations through optional integration with LAPACK/BLAS. Great for rapid prototyping.
 
 **[Blaze](https://bitbucket.org/blaze-lib/blaze)** - An open-source, high-performance C++ math library using smart expression templates for optimal performance. Designed for HPC applications with SIMD vectorization and parallelization support.
+
+**[MFEM](https://mfem.org/)** ([GitHub](https://github.com/mfem/mfem)) - A free, lightweight, scalable C++ library for finite element methods. Developed at Lawrence Livermore National Laboratory, MFEM supports a wide variety of finite element spaces (H1, L2, H(div), H(curl)), high-order methods, adaptive mesh refinement, and efficient GPU parallelization. BSD-3 license.
 
 **[MML](libs/MML/)** - My Math Library, a comprehensive C++ math library designed to be simple and easy to use. Unlike specialized numerical libraries, MML aims to cover the full spectrum of mathematical computing: linear algebra, calculus, differential equations, coordinate systems, curves, surfaces, and geometry - all in one cohesive, educational package.
 
@@ -52,9 +55,10 @@ Supported math types:
 | **GSL** | ✅ | ✅ | ❌ | ❌ | ❌ | ✅ | ✅ | ❌ | ❌ |
 | **Armadillo** | ✅ | ✅ | ❌ | ✅⁵ | ❌ | ❌ | ❌ | ❌ | ❌ |
 | **Blaze** | ✅ | ✅ | ❌ | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ |
+| **MFEM** | ✅ | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅⁶ |
 | **MML** | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 
-¹ Via Boost.Qvm  ² Via Boost.MultiArray  ³ Via Boost.Geometry  ⁴ Via unsupported/Tensor module  ⁵ Via Cube class
+¹ Via Boost.Qvm  ² Via Boost.MultiArray  ³ Via Boost.Geometry  ⁴ Via unsupported/Tensor module  ⁵ Via Cube class  ⁶ Mesh operations for FEM
 
 Algorithms:
 - Linear Algebra (Solvers, Eigenvalue problems, Matrix Analysis)
@@ -64,19 +68,21 @@ Algorithms:
 - Interpolation
 - Root Finding
 - Optimization
+- PDE Solvers (Finite Element Methods)
 
 ### Algorithm Support
 
-| Library | Linear Algebra | Derivation | Integration | ODE Solvers | Interpolation | Root Finding | Optimization |
-|---------|:--------------:|:----------:|:-----------:|:-----------:|:-------------:|:------------:|:------------:|
-| **Boost** | ✅¹ | ✅² | ✅³ | ✅⁴ | ✅⁵ | ✅⁶ | ✅⁷ |
-| **Eigen** | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅⁸ |
-| **GSL** | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| **Armadillo** | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅⁹ |
-| **Blaze** | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
-| **MML** | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Library | Linear Algebra | Derivation | Integration | ODE Solvers | PDE/FEM | Interpolation | Root Finding | Optimization |
+|---------|:--------------:|:----------:|:-----------:|:-----------:|:-------:|:-------------:|:------------:|:------------:|
+| **Boost** | ✅¹ | ✅² | ✅³ | ✅⁴ | ❌ | ✅⁵ | ✅⁶ | ✅⁷ |
+| **Eigen** | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅⁸ |
+| **GSL** | ✅ | ✅ | ✅ | ✅ | ❌ | ✅ | ✅ | ✅ |
+| **Armadillo** | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅⁹ |
+| **Blaze** | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
+| **MFEM** | ✅ | ❌ | ❌ | ❌ | ✅¹⁰ | ❌ | ❌ | ❌ |
+| **MML** | ✅ | ✅ | ✅ | ✅ | ❌ | ✅ | ✅ | ✅ |
 
-¹ Via Boost.uBLAS  ² Boost.Math: finite differences, automatic differentiation  ³ Boost.Math: Gauss-Kronrod, tanh-sinh, Monte Carlo  ⁴ Via Boost.Odeint  ⁵ Boost.Math: B-splines, barycentric rational  ⁶ Boost.Math: Newton-Raphson, Halley, Brent, bisection  ⁷ Boost.Math: Brent minimization  ⁸ Via unsupported/NonLinearOptimization  ⁹ Basic optimization via `arma::fminunc`
+¹ Via Boost.uBLAS  ² Boost.Math: finite differences, automatic differentiation  ³ Boost.Math: Gauss-Kronrod, tanh-sinh, Monte Carlo  ⁴ Via Boost.Odeint  ⁵ Boost.Math: B-splines, barycentric rational  ⁶ Boost.Math: Newton-Raphson, Halley, Brent, bisection  ⁷ Boost.Math: Brent minimization  ⁸ Via unsupported/NonLinearOptimization  ⁹ Basic optimization via `arma::fminunc`  ¹⁰ H1, L2, H(div), H(curl) elements, AMR, Poisson, Heat equation
 
 
 ## Prerequisites
@@ -90,6 +96,7 @@ Algorithms:
 | GSL | vcpkg | `sudo apt install libgsl-dev` |
 | Armadillo (header-only) | Included in `libs/` | `sudo apt install libarmadillo-dev` |
 | Blaze (header-only) | Included in `libs/` | Header-only, included in `libs/` |
+| MFEM | Included in `libs/` | Included in `libs/`, built as subdirectory |
 | LAPACK (for Armadillo) | vcpkg | `sudo apt install liblapack-dev` |
 | OpenBLAS (optional) | vcpkg | `sudo apt install libopenblas-dev` |
 | Intel oneMKL | Intel oneAPI installer | Intel APT repository |
