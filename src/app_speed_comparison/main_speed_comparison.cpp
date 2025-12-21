@@ -21,7 +21,7 @@ void print_header() {
 ║                                                                               ║
 ║                  C++ Math Library Speed Comparison Tool                       ║
 ║                                                                               ║
-║    Libraries: MML • Eigen • GSL • Boost uBLAS • Armadillo • Blaze             ║
+║  Libraries: MML • Eigen • GSL • Boost uBLAS • Armadillo • Blaze • MKL        ║
 ║                                                                               ║
 ╚═══════════════════════════════════════════════════════════════════════════════╝
 )" << std::endl;
@@ -50,23 +50,26 @@ int main(int argc, char* argv[]) {
     
     BenchmarkSuite suite;
     
-    std::cout << "\n[1/6] Running MML benchmarks..." << std::endl;
+    std::cout << "\n[1/7] Running MML benchmarks..." << std::endl;
     run_mml_benchmarks(suite);
     
-    std::cout << "[2/6] Running Eigen benchmarks..." << std::endl;
+    std::cout << "[2/7] Running Eigen benchmarks..." << std::endl;
     run_eigen_benchmarks(suite);
     
-    std::cout << "[3/6] Running GSL benchmarks..." << std::endl;
+    std::cout << "[3/7] Running GSL benchmarks..." << std::endl;
     run_gsl_benchmarks(suite);
     
-    std::cout << "[4/6] Running Boost uBLAS benchmarks..." << std::endl;
+    std::cout << "[4/7] Running Boost uBLAS benchmarks..." << std::endl;
     run_boost_benchmarks(suite);
     
-    std::cout << "[5/6] Running Armadillo benchmarks..." << std::endl;
+    std::cout << "[5/7] Running Armadillo benchmarks..." << std::endl;
     run_armadillo_benchmarks(suite);
     
-    std::cout << "[6/6] Running Blaze benchmarks..." << std::endl;
+    std::cout << "[6/7] Running Blaze benchmarks..." << std::endl;
     run_blaze_benchmarks(suite);
+    
+    std::cout << "[7/7] Running Intel MKL benchmarks..." << std::endl;
+    run_mkl_benchmarks(suite);
     
     std::cout << "\nAll benchmarks complete!" << std::endl;
     

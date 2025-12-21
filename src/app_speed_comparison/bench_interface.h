@@ -37,4 +37,9 @@ void run_armadillo_benchmarks(BenchmarkSuite& suite);
 // =========================================================================
 void run_blaze_benchmarks(BenchmarkSuite& suite);
 
+// =========================================================================
+// Intel MKL Benchmarks
+// =========================================================================
+void run_mkl_benchmarks(BenchmarkSuite& suite);
+
 #endif // BENCH_INTERFACE_H

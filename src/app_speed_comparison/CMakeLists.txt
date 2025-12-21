@@ -15,6 +15,7 @@ add_executable(SpeedComparison
     bench_boost.cpp
     bench_armadillo.cpp
     bench_blaze.cpp
+    bench_mkl.cpp
 )
 
 # C++17 standard
@@ -93,3 +94,28 @@ target_include_directories(SpeedComparison PRIVATE
     ${CMAKE_SOURCE_DIR}/libs/blaze
 )
 target_compile_definitions(SpeedComparison PRIVATE BLAZE_BLAS_MODE=1)
+
+# ==========================================================================
+# Intel MKL
+# ==========================================================================
+set(MKL_ROOT "C:/Program Files (x86)/Intel/oneAPI/mkl/latest")
+set(MKL_INCLUDE_DIR "${MKL_ROOT}/include")
+set(MKL_LIB_DIR "${MKL_ROOT}/lib")
+
+target_include_directories(SpeedComparison PRIVATE ${MKL_INCLUDE_DIR})
+target_link_libraries(SpeedComparison PRIVATE 
+    "${MKL_LIB_DIR}/mkl_intel_lp64.lib"
+    "${MKL_LIB_DIR}/mkl_sequential.lib"
+    "${MKL_LIB_DIR}/mkl_core.lib"
+)
+
+# Copy MKL DLLs to output directory
+set(MKL_BIN_DIR "C:/Program Files (x86)/Intel/oneAPI/mkl/latest/bin")
+add_custom_command(TARGET SpeedComparison POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different
+        "${MKL_BIN_DIR}/mkl_intel_thread.2.dll"
+        "${MKL_BIN_DIR}/mkl_core.2.dll"
+        "${MKL_BIN_DIR}/mkl_sequential.2.dll"
+        $<TARGET_FILE_DIR:SpeedComparison>
+    COMMAND_EXPAND_LISTS
+)
