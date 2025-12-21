@@ -135,9 +135,23 @@ cd C:\Dev\vcpkg
 **Note:** Armadillo requires LAPACK with Fortran naming conventions (trailing underscores like `dgetrf_`). The `lapack-reference` package provides this, while `openblas` alone does not on Windows.
 
 #### 5. Install Intel oneMKL (Windows)
-Download and install from: https://www.intel.com/content/www/us/en/developer/tools/oneapi/onemkl-download.html
 
-Default installation path: `C:\Program Files (x86)\Intel\oneAPI\mkl\latest`
+Intel oneAPI Math Kernel Library (oneMKL) provides highly optimized math routines for science, engineering, and financial applications.
+
+**Option A: Online Installer (Recommended)**
+1. Download from: https://www.intel.com/content/www/us/en/developer/tools/oneapi/onemkl-download.html
+2. Run the installer and select "Intel oneAPI Math Kernel Library"
+3. Default installation path: `C:\Program Files (x86)\Intel\oneAPI\mkl\latest`
+
+**Option B: Standalone offline installer**
+1. Download the standalone MKL installer from Intel's website
+2. Run and follow the installation wizard
+
+**Verify Installation:**
+```powershell
+# Check if MKL is installed
+dir "C:\Program Files (x86)\Intel\oneAPI\mkl\latest\include\mkl.h"
+```
 
 #### 6. Build the Project (Windows)
 ```powershell
@@ -159,22 +173,42 @@ sudo apt install libarmadillo-dev liblapack-dev libopenblas-dev
 ```
 
 #### 2. Install Intel oneMKL (Linux)
-Add Intel's APT repository and install MKL:
+
+Intel oneAPI Math Kernel Library (oneMKL) provides highly optimized BLAS, LAPACK, FFT, and vector math routines.
+
+**Step 1: Add Intel's APT repository**
 ```bash
-# Add Intel GPG key
+# Download and install the Intel GPG key
 wget -O- https://apt.repos.intel.com/intel-gpg-keys/GPG-PUB-KEY-INTEL-SW-PRODUCTS.PUB \
     | gpg --dearmor | sudo tee /usr/share/keyrings/oneapi-archive-keyring.gpg > /dev/null
 
-# Add Intel APT repository
+# Add the Intel oneAPI repository to your sources
 echo "deb [signed-by=/usr/share/keyrings/oneapi-archive-keyring.gpg] https://apt.repos.intel.com/oneapi all main" \
     | sudo tee /etc/apt/sources.list.d/oneAPI.list
+```
 
-# Update and install MKL
+**Step 2: Install MKL**
+```bash
 sudo apt update
 sudo apt install intel-oneapi-mkl-devel
 ```
 
-**Note:** MKL libraries are installed to `/opt/intel/oneapi/mkl/latest/`
+This installs approximately 4GB of libraries including headers, static and shared libraries.
+
+**Verify Installation:**
+```bash
+# Check installation path
+ls /opt/intel/oneapi/mkl/latest/include/mkl.h
+
+# Check library files
+ls /opt/intel/oneapi/mkl/latest/lib/intel64/libmkl_core.so
+```
+
+**Installation Path:** `/opt/intel/oneapi/mkl/latest/`
+- Headers: `/opt/intel/oneapi/mkl/latest/include/`
+- Libraries: `/opt/intel/oneapi/mkl/latest/lib/intel64/`
+
+**Note:** The CMakeLists.txt is already configured to find MKL at this standard location.
 
 #### 3. Build the Project (Linux)
 ```bash
