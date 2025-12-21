@@ -48,7 +48,63 @@ void run_armadillo_benchmarks(BenchmarkSuite& suite) {
     gen.seed(42);
     
     // =========================================================================
-    //                           VECMAT CATEGORY
+    //                        VECMAT BASIC CATEGORY
+    // =========================================================================
+    
+    // Test: Matrix Addition
+    {
+        arma::mat A = random_matrix(LARGE_N, LARGE_N);
+        arma::mat B = random_matrix(LARGE_N, LARGE_N);
+        arma::mat C;
+        
+        double time = benchmark([&]() {
+            C = A + B;
+        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
+        
+        suite.add_result(BenchCategory::VECMAT_BASIC, "Armadillo", "Add", time);
+    }
+    
+    // Test: Dot Product
+    {
+        const int VEC_N = BenchmarkConfig::VEC_SIZE;
+        arma::vec a(VEC_N, arma::fill::randu);
+        arma::vec b(VEC_N, arma::fill::randu);
+        double result;
+        
+        double time = benchmark([&]() {
+            result = arma::dot(a, b);
+        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
+        
+        suite.add_result(BenchCategory::VECMAT_BASIC, "Armadillo", "DotProd", time);
+    }
+    
+    // Test: Matrix Transpose
+    {
+        arma::mat A = random_matrix(LARGE_N, LARGE_N);
+        arma::mat AT;
+        
+        double time = benchmark([&]() {
+            AT = A.t();
+        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
+        
+        suite.add_result(BenchCategory::VECMAT_BASIC, "Armadillo", "Transpose", time);
+    }
+    
+    // Test: Vector Norm (L2)
+    {
+        const int VEC_N = BenchmarkConfig::VEC_SIZE;
+        arma::vec v(VEC_N, arma::fill::randu);
+        double result;
+        
+        double time = benchmark([&]() {
+            result = arma::norm(v, 2);
+        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
+        
+        suite.add_result(BenchCategory::VECMAT_BASIC, "Armadillo", "VecNorm", time);
+    }
+    
+    // =========================================================================
+    //                        VECMAT ADVANCED CATEGORY
     // =========================================================================
     
     // Test: Matrix Chain (A * B * C)
@@ -63,59 +119,7 @@ void run_armadillo_benchmarks(BenchmarkSuite& suite) {
             result = temp * C;
         }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
         
-        suite.add_result(BenchCategory::VECMAT, "Armadillo", "MatChain", time);
-    }
-    
-    // Test: Matrix Transpose
-    {
-        arma::mat A = random_matrix(LARGE_N, LARGE_N);
-        arma::mat AT;
-        
-        double time = benchmark([&]() {
-            AT = A.t();
-        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
-        
-        suite.add_result(BenchCategory::VECMAT, "Armadillo", "Transpose", time);
-    }
-    
-    // Test: Matrix Addition
-    {
-        arma::mat A = random_matrix(LARGE_N, LARGE_N);
-        arma::mat B = random_matrix(LARGE_N, LARGE_N);
-        arma::mat C;
-        
-        double time = benchmark([&]() {
-            C = A + B;
-        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
-        
-        suite.add_result(BenchCategory::VECMAT, "Armadillo", "Add", time);
-    }
-    
-    // Test: Dot Product
-    {
-        const int VEC_N = BenchmarkConfig::VEC_SIZE;
-        arma::vec a(VEC_N, arma::fill::randu);
-        arma::vec b(VEC_N, arma::fill::randu);
-        double result;
-        
-        double time = benchmark([&]() {
-            result = arma::dot(a, b);
-        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
-        
-        suite.add_result(BenchCategory::VECMAT, "Armadillo", "DotProd", time);
-    }
-    
-    // Test: Vector Norm (L2)
-    {
-        const int VEC_N = BenchmarkConfig::VEC_SIZE;
-        arma::vec v(VEC_N, arma::fill::randu);
-        double result;
-        
-        double time = benchmark([&]() {
-            result = arma::norm(v, 2);
-        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
-        
-        suite.add_result(BenchCategory::VECMAT, "Armadillo", "VecNorm", time);
+        suite.add_result(BenchCategory::VECMAT_ADV, "Armadillo", "MatChain", time);
     }
     
     // Test: Matrix Exponential (native)
@@ -129,7 +133,7 @@ void run_armadillo_benchmarks(BenchmarkSuite& suite) {
             result = arma::expmat(A);
         }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
         
-        suite.add_result(BenchCategory::VECMAT, "Armadillo", "MatExp", time);
+        suite.add_result(BenchCategory::VECMAT_ADV, "Armadillo", "MatExp", time);
     }
     
     // Test: N-Body Gravity Simulation
@@ -196,7 +200,7 @@ void run_armadillo_benchmarks(BenchmarkSuite& suite) {
             }
         }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
         
-        suite.add_result(BenchCategory::VECMAT, "Armadillo", "NBody", time);
+        suite.add_result(BenchCategory::VECMAT_ADV, "Armadillo", "NBody", time);
     }
     
     // Test: K-Means Clustering
@@ -244,7 +248,7 @@ void run_armadillo_benchmarks(BenchmarkSuite& suite) {
             }
         }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
         
-        suite.add_result(BenchCategory::VECMAT, "Armadillo", "KMeans", time);
+        suite.add_result(BenchCategory::VECMAT_ADV, "Armadillo", "KMeans", time);
     }
     
     // Test: Ray-Triangle Intersection (Möller-Trumbore)
@@ -300,7 +304,7 @@ void run_armadillo_benchmarks(BenchmarkSuite& suite) {
             }
         }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
         
-        suite.add_result(BenchCategory::VECMAT, "Armadillo", "RayTri", time);
+        suite.add_result(BenchCategory::VECMAT_ADV, "Armadillo", "RayTri", time);
     }
     
     // =========================================================================

@@ -45,34 +45,8 @@ void run_blaze_benchmarks(BenchmarkSuite& suite) {
     gen.seed(42);
     
     // =========================================================================
-    //                           VECMAT CATEGORY
+    //                        VECMAT BASIC CATEGORY
     // =========================================================================
-    
-    // Test: Matrix Chain
-    {
-        blaze::DynamicMatrix<double> A = random_matrix(N, N);
-        blaze::DynamicMatrix<double> B = random_matrix(N, N);
-        blaze::DynamicMatrix<double> C = random_matrix(N, N);
-        blaze::DynamicMatrix<double> result;
-        
-        double time = benchmark([&]() {
-            result = A * B * C;
-        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
-        
-        suite.add_result(BenchCategory::VECMAT, "Blaze", "MatChain", time);
-    }
-    
-    // Test: Matrix Transpose
-    {
-        blaze::DynamicMatrix<double> A = random_matrix(LARGE_N, LARGE_N);
-        blaze::DynamicMatrix<double> AT;
-        
-        double time = benchmark([&]() {
-            AT = blaze::trans(A);
-        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
-        
-        suite.add_result(BenchCategory::VECMAT, "Blaze", "Transpose", time);
-    }
     
     // Test: Matrix Addition
     {
@@ -84,7 +58,7 @@ void run_blaze_benchmarks(BenchmarkSuite& suite) {
             C = A + B;
         }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
         
-        suite.add_result(BenchCategory::VECMAT, "Blaze", "Add", time);
+        suite.add_result(BenchCategory::VECMAT_BASIC, "Blaze", "Add", time);
     }
     
     // Test: Dot Product
@@ -101,7 +75,19 @@ void run_blaze_benchmarks(BenchmarkSuite& suite) {
             result = blaze::dot(a, b);
         }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
         
-        suite.add_result(BenchCategory::VECMAT, "Blaze", "DotProd", time);
+        suite.add_result(BenchCategory::VECMAT_BASIC, "Blaze", "DotProd", time);
+    }
+    
+    // Test: Matrix Transpose
+    {
+        blaze::DynamicMatrix<double> A = random_matrix(LARGE_N, LARGE_N);
+        blaze::DynamicMatrix<double> AT;
+        
+        double time = benchmark([&]() {
+            AT = blaze::trans(A);
+        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
+        
+        suite.add_result(BenchCategory::VECMAT_BASIC, "Blaze", "Transpose", time);
     }
     
     // Test: Vector Norm (L2)
@@ -117,7 +103,25 @@ void run_blaze_benchmarks(BenchmarkSuite& suite) {
             result = blaze::norm(v);
         }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
         
-        suite.add_result(BenchCategory::VECMAT, "Blaze", "VecNorm", time);
+        suite.add_result(BenchCategory::VECMAT_BASIC, "Blaze", "VecNorm", time);
+    }
+    
+    // =========================================================================
+    //                        VECMAT ADVANCED CATEGORY
+    // =========================================================================
+    
+    // Test: Matrix Chain
+    {
+        blaze::DynamicMatrix<double> A = random_matrix(N, N);
+        blaze::DynamicMatrix<double> B = random_matrix(N, N);
+        blaze::DynamicMatrix<double> C = random_matrix(N, N);
+        blaze::DynamicMatrix<double> result;
+        
+        double time = benchmark([&]() {
+            result = A * B * C;
+        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
+        
+        suite.add_result(BenchCategory::VECMAT_ADV, "Blaze", "MatChain", time);
     }
     
     // Test: Matrix Exponential (Taylor series)
@@ -143,7 +147,7 @@ void run_blaze_benchmarks(BenchmarkSuite& suite) {
             result = expA;
         }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
         
-        suite.add_result(BenchCategory::VECMAT, "Blaze", "MatExp", time);
+        suite.add_result(BenchCategory::VECMAT_ADV, "Blaze", "MatExp", time);
     }
     
     // Test: N-Body Gravity Simulation
@@ -210,7 +214,7 @@ void run_blaze_benchmarks(BenchmarkSuite& suite) {
             }
         }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
         
-        suite.add_result(BenchCategory::VECMAT, "Blaze", "NBody", time);
+        suite.add_result(BenchCategory::VECMAT_ADV, "Blaze", "NBody", time);
     }
     
     // Test: K-Means Clustering
@@ -257,7 +261,7 @@ void run_blaze_benchmarks(BenchmarkSuite& suite) {
             }
         }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
         
-        suite.add_result(BenchCategory::VECMAT, "Blaze", "KMeans", time);
+        suite.add_result(BenchCategory::VECMAT_ADV, "Blaze", "KMeans", time);
     }
     
     // Test: Ray-Triangle Intersection (Möller-Trumbore)
@@ -322,7 +326,7 @@ void run_blaze_benchmarks(BenchmarkSuite& suite) {
             }
         }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
         
-        suite.add_result(BenchCategory::VECMAT, "Blaze", "RayTri", time);
+        suite.add_result(BenchCategory::VECMAT_ADV, "Blaze", "RayTri", time);
     }
     
     // =========================================================================

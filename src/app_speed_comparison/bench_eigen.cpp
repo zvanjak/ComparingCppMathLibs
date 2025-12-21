@@ -45,34 +45,8 @@ void run_eigen_benchmarks(BenchmarkSuite& suite) {
     gen.seed(42);
     
     // =========================================================================
-    //                           VECMAT CATEGORY
+    //                        VECMAT BASIC CATEGORY
     // =========================================================================
-    
-    // Test: Matrix Chain
-    {
-        Eigen::MatrixXd A = random_matrix(N, N);
-        Eigen::MatrixXd B = random_matrix(N, N);
-        Eigen::MatrixXd C = random_matrix(N, N);
-        Eigen::MatrixXd result;
-        
-        double time = benchmark([&]() {
-            result = A * B * C;
-        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
-        
-        suite.add_result(BenchCategory::VECMAT, "Eigen", "MatChain", time);
-    }
-    
-    // Test: Matrix Transpose
-    {
-        Eigen::MatrixXd A = random_matrix(LARGE_N, LARGE_N);
-        Eigen::MatrixXd AT;
-        
-        double time = benchmark([&]() {
-            AT = A.transpose().eval();
-        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
-        
-        suite.add_result(BenchCategory::VECMAT, "Eigen", "Transpose", time);
-    }
     
     // Test: Matrix Addition
     {
@@ -84,7 +58,7 @@ void run_eigen_benchmarks(BenchmarkSuite& suite) {
             C = A + B;
         }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
         
-        suite.add_result(BenchCategory::VECMAT, "Eigen", "Add", time);
+        suite.add_result(BenchCategory::VECMAT_BASIC, "Eigen", "Add", time);
     }
     
     // Test: Dot Product (large vectors)
@@ -98,7 +72,19 @@ void run_eigen_benchmarks(BenchmarkSuite& suite) {
             result = a.dot(b);
         }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
         
-        suite.add_result(BenchCategory::VECMAT, "Eigen", "DotProd", time);
+        suite.add_result(BenchCategory::VECMAT_BASIC, "Eigen", "DotProd", time);
+    }
+    
+    // Test: Matrix Transpose
+    {
+        Eigen::MatrixXd A = random_matrix(LARGE_N, LARGE_N);
+        Eigen::MatrixXd AT;
+        
+        double time = benchmark([&]() {
+            AT = A.transpose().eval();
+        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
+        
+        suite.add_result(BenchCategory::VECMAT_BASIC, "Eigen", "Transpose", time);
     }
     
     // Test: Vector Norm (L2)
@@ -111,7 +97,25 @@ void run_eigen_benchmarks(BenchmarkSuite& suite) {
             result = v.norm();
         }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
         
-        suite.add_result(BenchCategory::VECMAT, "Eigen", "VecNorm", time);
+        suite.add_result(BenchCategory::VECMAT_BASIC, "Eigen", "VecNorm", time);
+    }
+    
+    // =========================================================================
+    //                        VECMAT ADVANCED CATEGORY
+    // =========================================================================
+    
+    // Test: Matrix Chain
+    {
+        Eigen::MatrixXd A = random_matrix(N, N);
+        Eigen::MatrixXd B = random_matrix(N, N);
+        Eigen::MatrixXd C = random_matrix(N, N);
+        Eigen::MatrixXd result;
+        
+        double time = benchmark([&]() {
+            result = A * B * C;
+        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
+        
+        suite.add_result(BenchCategory::VECMAT_ADV, "Eigen", "MatChain", time);
     }
     
     // Test: Matrix Exponential (Taylor series)
@@ -131,7 +135,7 @@ void run_eigen_benchmarks(BenchmarkSuite& suite) {
             }
         }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
         
-        suite.add_result(BenchCategory::VECMAT, "Eigen", "MatExp", time);
+        suite.add_result(BenchCategory::VECMAT_ADV, "Eigen", "MatExp", time);
     }
     
     // Test: N-Body Gravity Simulation
@@ -197,7 +201,7 @@ void run_eigen_benchmarks(BenchmarkSuite& suite) {
             }
         }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
         
-        suite.add_result(BenchCategory::VECMAT, "Eigen", "NBody", time);
+        suite.add_result(BenchCategory::VECMAT_ADV, "Eigen", "NBody", time);
     }
     
     // Test: K-Means Clustering
@@ -246,7 +250,7 @@ void run_eigen_benchmarks(BenchmarkSuite& suite) {
             }
         }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
         
-        suite.add_result(BenchCategory::VECMAT, "Eigen", "KMeans", time);
+        suite.add_result(BenchCategory::VECMAT_ADV, "Eigen", "KMeans", time);
     }
     
     // Test: Ray-Triangle Intersection (Möller-Trumbore)
@@ -302,7 +306,7 @@ void run_eigen_benchmarks(BenchmarkSuite& suite) {
             }
         }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
         
-        suite.add_result(BenchCategory::VECMAT, "Eigen", "RayTri", time);
+        suite.add_result(BenchCategory::VECMAT_ADV, "Eigen", "RayTri", time);
     }
     
     // =========================================================================

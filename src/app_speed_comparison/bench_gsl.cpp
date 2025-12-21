@@ -100,36 +100,8 @@ void run_gsl_benchmarks(BenchmarkSuite& suite) {
     gen.seed(42);
     
     // =========================================================================
-    //                           VECMAT CATEGORY
+    //                        VECMAT BASIC CATEGORY
     // =========================================================================
-    
-    // Test: Matrix Chain (A * B * C)
-    {
-        MatrixPtr A = random_matrix(N, N);
-        MatrixPtr B = random_matrix(N, N);
-        MatrixPtr C = random_matrix(N, N);
-        MatrixPtr temp(gsl_matrix_alloc(N, N));
-        MatrixPtr result(gsl_matrix_alloc(N, N));
-        
-        double time = benchmark([&]() {
-            gsl_blas_dgemm(CblasNoTrans, CblasNoTrans, 1.0, A.get(), B.get(), 0.0, temp.get());
-            gsl_blas_dgemm(CblasNoTrans, CblasNoTrans, 1.0, temp.get(), C.get(), 0.0, result.get());
-        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
-        
-        suite.add_result(BenchCategory::VECMAT, "GSL", "MatChain", time);
-    }
-    
-    // Test: Matrix Transpose
-    {
-        MatrixPtr A = random_matrix(LARGE_N, LARGE_N);
-        MatrixPtr AT(gsl_matrix_alloc(LARGE_N, LARGE_N));
-        
-        double time = benchmark([&]() {
-            gsl_matrix_transpose_memcpy(AT.get(), A.get());
-        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
-        
-        suite.add_result(BenchCategory::VECMAT, "GSL", "Transpose", time);
-    }
     
     // Test: Matrix Addition
     {
@@ -142,7 +114,7 @@ void run_gsl_benchmarks(BenchmarkSuite& suite) {
             gsl_matrix_add(C.get(), B.get());
         }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
         
-        suite.add_result(BenchCategory::VECMAT, "GSL", "Add", time);
+        suite.add_result(BenchCategory::VECMAT_BASIC, "GSL", "Add", time);
     }
     
     // Test: Dot Product (large vectors)
@@ -160,7 +132,19 @@ void run_gsl_benchmarks(BenchmarkSuite& suite) {
             gsl_blas_ddot(a.get(), b.get(), &result);
         }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
         
-        suite.add_result(BenchCategory::VECMAT, "GSL", "DotProd", time);
+        suite.add_result(BenchCategory::VECMAT_BASIC, "GSL", "DotProd", time);
+    }
+    
+    // Test: Matrix Transpose
+    {
+        MatrixPtr A = random_matrix(LARGE_N, LARGE_N);
+        MatrixPtr AT(gsl_matrix_alloc(LARGE_N, LARGE_N));
+        
+        double time = benchmark([&]() {
+            gsl_matrix_transpose_memcpy(AT.get(), A.get());
+        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
+        
+        suite.add_result(BenchCategory::VECMAT_BASIC, "GSL", "Transpose", time);
     }
     
     // Test: Vector Norm (L2)
@@ -175,7 +159,27 @@ void run_gsl_benchmarks(BenchmarkSuite& suite) {
             result = gsl_blas_dnrm2(v.get());
         }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
         
-        suite.add_result(BenchCategory::VECMAT, "GSL", "VecNorm", time);
+        suite.add_result(BenchCategory::VECMAT_BASIC, "GSL", "VecNorm", time);
+    }
+    
+    // =========================================================================
+    //                        VECMAT ADVANCED CATEGORY
+    // =========================================================================
+    
+    // Test: Matrix Chain (A * B * C)
+    {
+        MatrixPtr A = random_matrix(N, N);
+        MatrixPtr B = random_matrix(N, N);
+        MatrixPtr C = random_matrix(N, N);
+        MatrixPtr temp(gsl_matrix_alloc(N, N));
+        MatrixPtr result(gsl_matrix_alloc(N, N));
+        
+        double time = benchmark([&]() {
+            gsl_blas_dgemm(CblasNoTrans, CblasNoTrans, 1.0, A.get(), B.get(), 0.0, temp.get());
+            gsl_blas_dgemm(CblasNoTrans, CblasNoTrans, 1.0, temp.get(), C.get(), 0.0, result.get());
+        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
+        
+        suite.add_result(BenchCategory::VECMAT_ADV, "GSL", "MatChain", time);
     }
     
     // Test: Matrix Exponential (Taylor series)
@@ -201,7 +205,7 @@ void run_gsl_benchmarks(BenchmarkSuite& suite) {
             }
         }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
         
-        suite.add_result(BenchCategory::VECMAT, "GSL", "MatExp", time);
+        suite.add_result(BenchCategory::VECMAT_ADV, "GSL", "MatExp", time);
     }
     
     // Test: N-Body Gravity Simulation
@@ -296,7 +300,7 @@ void run_gsl_benchmarks(BenchmarkSuite& suite) {
             }
         }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
         
-        suite.add_result(BenchCategory::VECMAT, "GSL", "NBody", time);
+        suite.add_result(BenchCategory::VECMAT_ADV, "GSL", "NBody", time);
     }
     
     // Test: K-Means Clustering
@@ -358,7 +362,7 @@ void run_gsl_benchmarks(BenchmarkSuite& suite) {
             }
         }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
         
-        suite.add_result(BenchCategory::VECMAT, "GSL", "KMeans", time);
+        suite.add_result(BenchCategory::VECMAT_ADV, "GSL", "KMeans", time);
     }
     
     // Test: Ray-Triangle Intersection (Möller-Trumbore)
@@ -436,7 +440,7 @@ void run_gsl_benchmarks(BenchmarkSuite& suite) {
             }
         }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
         
-        suite.add_result(BenchCategory::VECMAT, "GSL", "RayTri", time);
+        suite.add_result(BenchCategory::VECMAT_ADV, "GSL", "RayTri", time);
     }
     
     // =========================================================================

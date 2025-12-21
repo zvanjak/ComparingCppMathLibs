@@ -21,9 +21,10 @@
 // Extensible category system - add new categories as needed
 namespace BenchCategory {
     // Core categories
-    constexpr const char* VECMAT = "VecMat";           // Vector/Matrix operations
-    constexpr const char* SOLVERS = "Solvers";         // Linear algebra solvers
-    constexpr const char* EIGEN = "EigenSolvers";      // Eigenvalue problems
+    constexpr const char* VECMAT_BASIC = "VecMatBasic";     // Basic vector/matrix ops
+    constexpr const char* VECMAT_ADV = "VecMatAdvanced";    // Advanced vector/matrix algorithms
+    constexpr const char* SOLVERS = "Solvers";              // Linear algebra solvers
+    constexpr const char* EIGEN = "EigenSolvers";           // Eigenvalue problems
     
     // Future categories (placeholder names)
     constexpr const char* INTEGRATION = "Integration"; // Numerical integration

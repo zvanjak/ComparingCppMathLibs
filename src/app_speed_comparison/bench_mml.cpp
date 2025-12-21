@@ -68,34 +68,8 @@ void run_mml_benchmarks(BenchmarkSuite& suite) {
     gen.seed(42);
     
     // =========================================================================
-    //                           VECMAT CATEGORY
+    //                        VECMAT BASIC CATEGORY
     // =========================================================================
-    
-    // Test: Matrix Chain Multiplication (A * B * C)
-    {
-        Matrix<double> A = random_matrix(N, N);
-        Matrix<double> B = random_matrix(N, N);
-        Matrix<double> C = random_matrix(N, N);
-        Matrix<double> result;
-        
-        double time = benchmark([&]() {
-            result = A * B * C;
-        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
-        
-        suite.add_result(BenchCategory::VECMAT, "MML", "MatChain", time);
-    }
-    
-    // Test: Matrix Transpose
-    {
-        Matrix<double> A = random_matrix(LARGE_N, LARGE_N);
-        Matrix<double> AT;
-        
-        double time = benchmark([&]() {
-            AT = A.GetTranspose();
-        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
-        
-        suite.add_result(BenchCategory::VECMAT, "MML", "Transpose", time);
-    }
     
     // Test: Matrix Addition
     {
@@ -107,7 +81,7 @@ void run_mml_benchmarks(BenchmarkSuite& suite) {
             C = A + B;
         }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
         
-        suite.add_result(BenchCategory::VECMAT, "MML", "Add", time);
+        suite.add_result(BenchCategory::VECMAT_BASIC, "MML", "Add", time);
     }
     
     // Test: Dot Product (large vectors)
@@ -121,7 +95,19 @@ void run_mml_benchmarks(BenchmarkSuite& suite) {
             result = Utils::ScalarProduct(a, b);
         }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
         
-        suite.add_result(BenchCategory::VECMAT, "MML", "DotProd", time);
+        suite.add_result(BenchCategory::VECMAT_BASIC, "MML", "DotProd", time);
+    }
+    
+    // Test: Matrix Transpose
+    {
+        Matrix<double> A = random_matrix(LARGE_N, LARGE_N);
+        Matrix<double> AT;
+        
+        double time = benchmark([&]() {
+            AT = A.GetTranspose();
+        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
+        
+        suite.add_result(BenchCategory::VECMAT_BASIC, "MML", "Transpose", time);
     }
     
     // Test: Vector Norm (L2)
@@ -134,7 +120,25 @@ void run_mml_benchmarks(BenchmarkSuite& suite) {
             result = v.NormL2();
         }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
         
-        suite.add_result(BenchCategory::VECMAT, "MML", "VecNorm", time);
+        suite.add_result(BenchCategory::VECMAT_BASIC, "MML", "VecNorm", time);
+    }
+    
+    // =========================================================================
+    //                        VECMAT ADVANCED CATEGORY
+    // =========================================================================
+    
+    // Test: Matrix Chain Multiplication (A * B * C)
+    {
+        Matrix<double> A = random_matrix(N, N);
+        Matrix<double> B = random_matrix(N, N);
+        Matrix<double> C = random_matrix(N, N);
+        Matrix<double> result;
+        
+        double time = benchmark([&]() {
+            result = A * B * C;
+        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
+        
+        suite.add_result(BenchCategory::VECMAT_ADV, "MML", "MatChain", time);
     }
     
     // Test: Matrix Exponential (Taylor series)
@@ -160,7 +164,7 @@ void run_mml_benchmarks(BenchmarkSuite& suite) {
             }
         }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
         
-        suite.add_result(BenchCategory::VECMAT, "MML", "MatExp", time);
+        suite.add_result(BenchCategory::VECMAT_ADV, "MML", "MatExp", time);
     }
     
     // Test: N-Body Gravity Simulation
@@ -226,7 +230,7 @@ void run_mml_benchmarks(BenchmarkSuite& suite) {
             }
         }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
         
-        suite.add_result(BenchCategory::VECMAT, "MML", "NBody", time);
+        suite.add_result(BenchCategory::VECMAT_ADV, "MML", "NBody", time);
     }
     
     // Test: K-Means Clustering
@@ -280,7 +284,7 @@ void run_mml_benchmarks(BenchmarkSuite& suite) {
             }
         }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
         
-        suite.add_result(BenchCategory::VECMAT, "MML", "KMeans", time);
+        suite.add_result(BenchCategory::VECMAT_ADV, "MML", "KMeans", time);
     }
     
     // Test: Ray-Triangle Intersection (Möller-Trumbore)
@@ -336,7 +340,7 @@ void run_mml_benchmarks(BenchmarkSuite& suite) {
             }
         }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
         
-        suite.add_result(BenchCategory::VECMAT, "MML", "RayTri", time);
+        suite.add_result(BenchCategory::VECMAT_ADV, "MML", "RayTri", time);
     }
     
     // =========================================================================
