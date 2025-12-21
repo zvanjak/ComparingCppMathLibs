@@ -15,6 +15,7 @@ declare -A demos=(
     ["boost"]="app_boost/Boost_DemoApp"
     ["eigen"]="app_eigen/Eigen_DemoApp"
     ["gsl"]="app_gsl/GSL_DemoApp"
+    ["mkl"]="app_mkl/MKL_DemoApp"
     ["mml"]="app_mml/MML_DemoApp"
 )
 

@@ -15,6 +15,7 @@ $demos = @{
     "boost"     = "app_boost\Release\Boost_DemoApp.exe"
     "eigen"     = "app_eigen\Release\Eigen_DemoApp.exe"
     "gsl"       = "app_gsl\Release\GSL_DemoApp.exe"
+    "mkl"       = "app_mkl\Release\MKL_DemoApp.exe"
     "mml"       = "app_mml\Release\MML_DemoApp.exe"
 }
 
