@@ -229,6 +229,116 @@ void run_mml_benchmarks(BenchmarkSuite& suite) {
         suite.add_result(BenchCategory::VECMAT, "MML", "NBody", time);
     }
     
+    // Test: K-Means Clustering
+    {
+        const int N = BenchmarkConfig::KMEANS_POINTS;
+        const int K = BenchmarkConfig::KMEANS_K;
+        const int ITERS = BenchmarkConfig::KMEANS_ITERATIONS;
+        
+        std::srand(456);
+        auto rnd = []() { return (double)std::rand() / RAND_MAX; };
+        
+        // Generate points in K natural clusters
+        std::vector<Vec3Cart> points(N);
+        std::vector<Vec3Cart> true_centers(K);
+        for (int i = 0; i < K; ++i)
+            true_centers[i] = Vec3Cart{rnd() * 100.0, rnd() * 100.0, rnd() * 100.0};
+        for (int i = 0; i < N; ++i) {
+            int c = i % K;
+            points[i] = Vec3Cart{true_centers[c].X() + (rnd() - 0.5) * 10.0,
+                                 true_centers[c].Y() + (rnd() - 0.5) * 10.0,
+                                 true_centers[c].Z() + (rnd() - 0.5) * 10.0};
+        }
+        
+        std::vector<Vec3Cart> centroids(K);
+        std::vector<int> assignments(N);
+        
+        double time = benchmark([&]() {
+            // Initialize centroids
+            for (int i = 0; i < K; ++i)
+                centroids[i] = points[std::rand() % N];
+            
+            for (int iter = 0; iter < ITERS; ++iter) {
+                // Assignment step
+                for (int i = 0; i < N; ++i) {
+                    double min_dist = 1e30;
+                    for (int j = 0; j < K; ++j) {
+                        Vec3Cart diff = points[i] - centroids[j];
+                        double d = diff * diff;
+                        if (d < min_dist) { min_dist = d; assignments[i] = j; }
+                    }
+                }
+                // Update step
+                std::vector<Vec3Cart> sums(K, Vec3Cart{0,0,0});
+                std::vector<int> counts(K, 0);
+                for (int i = 0; i < N; ++i) {
+                    sums[assignments[i]] = sums[assignments[i]] + points[i];
+                    counts[assignments[i]]++;
+                }
+                for (int j = 0; j < K; ++j)
+                    if (counts[j] > 0) centroids[j] = sums[j] / (double)counts[j];
+            }
+        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
+        
+        suite.add_result(BenchCategory::VECMAT, "MML", "KMeans", time);
+    }
+    
+    // Test: Ray-Triangle Intersection (Möller-Trumbore)
+    {
+        const int NT = BenchmarkConfig::RAYTRI_TRIANGLES;
+        const int NR = BenchmarkConfig::RAYTRI_RAYS;
+        const double EPS = 1e-9;
+        
+        std::srand(789);
+        auto rnd = []() { return (double)std::rand() / RAND_MAX; };
+        
+        struct Triangle { Vec3Cart v0, v1, v2; };
+        struct Ray { Vec3Cart origin, dir; };
+        
+        std::vector<Triangle> tris(NT);
+        for (int i = 0; i < NT; ++i) {
+            Vec3Cart c{rnd()*100-50, rnd()*100-50, rnd()*100-50};
+            double s = 1.0 + rnd() * 5.0;
+            tris[i].v0 = c + Vec3Cart{rnd()*s, rnd()*s, rnd()*s};
+            tris[i].v1 = c + Vec3Cart{rnd()*s, rnd()*s, rnd()*s};
+            tris[i].v2 = c + Vec3Cart{rnd()*s, rnd()*s, rnd()*s};
+        }
+        
+        std::vector<Ray> rays(NR);
+        for (int i = 0; i < NR; ++i) {
+            rays[i].origin = Vec3Cart{rnd()*200-100, rnd()*200-100, rnd()*200-100};
+            Vec3Cart d{rnd()-0.5, rnd()-0.5, rnd()-0.5};
+            rays[i].dir = d.GetAsUnitVector();
+        }
+        
+        long long hits = 0;
+        double time = benchmark([&]() {
+            hits = 0;
+            for (int r = 0; r < NR; ++r) {
+                const Vec3Cart& ro = rays[r].origin;
+                const Vec3Cart& rd = rays[r].dir;
+                for (int t = 0; t < NT; ++t) {
+                    Vec3Cart e1 = tris[t].v1 - tris[t].v0;
+                    Vec3Cart e2 = tris[t].v2 - tris[t].v0;
+                    Vec3Cart h = VectorProduct(rd, e2);
+                    double a = e1 * h;
+                    if (std::abs(a) < EPS) continue;
+                    double f = 1.0 / a;
+                    Vec3Cart s = ro - tris[t].v0;
+                    double u = f * (s * h);
+                    if (u < 0.0 || u > 1.0) continue;
+                    Vec3Cart q = VectorProduct(s, e1);
+                    double v = f * (rd * q);
+                    if (v < 0.0 || u + v > 1.0) continue;
+                    double th = f * (e2 * q);
+                    if (th > EPS) hits++;
+                }
+            }
+        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
+        
+        suite.add_result(BenchCategory::VECMAT, "MML", "RayTri", time);
+    }
+    
     // =========================================================================
     //                           SOLVERS CATEGORY
     // =========================================================================

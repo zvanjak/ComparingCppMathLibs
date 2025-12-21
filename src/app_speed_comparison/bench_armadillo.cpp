@@ -199,6 +199,110 @@ void run_armadillo_benchmarks(BenchmarkSuite& suite) {
         suite.add_result(BenchCategory::VECMAT, "Armadillo", "NBody", time);
     }
     
+    // Test: K-Means Clustering
+    {
+        const int N = BenchmarkConfig::KMEANS_POINTS;
+        const int K = BenchmarkConfig::KMEANS_K;
+        const int ITERS = BenchmarkConfig::KMEANS_ITERATIONS;
+        
+        std::srand(456);
+        auto rnd = []() { return (double)std::rand() / RAND_MAX; };
+        
+        std::vector<arma::vec3> points(N), centroids(K), true_centers(K);
+        for (int i = 0; i < K; ++i)
+            true_centers[i] = {rnd() * 100.0, rnd() * 100.0, rnd() * 100.0};
+        for (int i = 0; i < N; ++i) {
+            int c = i % K;
+            points[i] = {true_centers[c](0) + (rnd() - 0.5) * 10.0,
+                         true_centers[c](1) + (rnd() - 0.5) * 10.0,
+                         true_centers[c](2) + (rnd() - 0.5) * 10.0};
+        }
+        std::vector<int> assignments(N);
+        
+        double time = benchmark([&]() {
+            for (int i = 0; i < K; ++i)
+                centroids[i] = points[std::rand() % N];
+            
+            for (int iter = 0; iter < ITERS; ++iter) {
+                for (int i = 0; i < N; ++i) {
+                    double min_dist = 1e30;
+                    for (int j = 0; j < K; ++j) {
+                        arma::vec3 diff = points[i] - centroids[j];
+                        double d = arma::dot(diff, diff);
+                        if (d < min_dist) { min_dist = d; assignments[i] = j; }
+                    }
+                }
+                std::vector<arma::vec3> sums(K);
+                for (int j = 0; j < K; ++j) sums[j].zeros();
+                std::vector<int> counts(K, 0);
+                for (int i = 0; i < N; ++i) {
+                    sums[assignments[i]] += points[i];
+                    counts[assignments[i]]++;
+                }
+                for (int j = 0; j < K; ++j)
+                    if (counts[j] > 0) centroids[j] = sums[j] / (double)counts[j];
+            }
+        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
+        
+        suite.add_result(BenchCategory::VECMAT, "Armadillo", "KMeans", time);
+    }
+    
+    // Test: Ray-Triangle Intersection (Möller-Trumbore)
+    {
+        const int NT = BenchmarkConfig::RAYTRI_TRIANGLES;
+        const int NR = BenchmarkConfig::RAYTRI_RAYS;
+        const double EPS = 1e-9;
+        
+        std::srand(789);
+        auto rnd = []() { return (double)std::rand() / RAND_MAX; };
+        
+        struct Triangle { arma::vec3 v0, v1, v2; };
+        struct Ray { arma::vec3 origin, dir; };
+        
+        std::vector<Triangle> tris(NT);
+        for (int i = 0; i < NT; ++i) {
+            arma::vec3 c = {rnd()*100-50, rnd()*100-50, rnd()*100-50};
+            double s = 1.0 + rnd() * 5.0;
+            tris[i].v0 = c + arma::vec3{rnd()*s, rnd()*s, rnd()*s};
+            tris[i].v1 = c + arma::vec3{rnd()*s, rnd()*s, rnd()*s};
+            tris[i].v2 = c + arma::vec3{rnd()*s, rnd()*s, rnd()*s};
+        }
+        
+        std::vector<Ray> rays(NR);
+        for (int i = 0; i < NR; ++i) {
+            rays[i].origin = {rnd()*200-100, rnd()*200-100, rnd()*200-100};
+            arma::vec3 d = {rnd()-0.5, rnd()-0.5, rnd()-0.5};
+            rays[i].dir = arma::normalise(d);
+        }
+        
+        long long hits = 0;
+        double time = benchmark([&]() {
+            hits = 0;
+            for (int r = 0; r < NR; ++r) {
+                const arma::vec3& ro = rays[r].origin;
+                const arma::vec3& rd = rays[r].dir;
+                for (int t = 0; t < NT; ++t) {
+                    arma::vec3 e1 = tris[t].v1 - tris[t].v0;
+                    arma::vec3 e2 = tris[t].v2 - tris[t].v0;
+                    arma::vec3 h = arma::cross(rd, e2);
+                    double a = arma::dot(e1, h);
+                    if (std::abs(a) < EPS) continue;
+                    double f = 1.0 / a;
+                    arma::vec3 sv = ro - tris[t].v0;
+                    double u = f * arma::dot(sv, h);
+                    if (u < 0.0 || u > 1.0) continue;
+                    arma::vec3 q = arma::cross(sv, e1);
+                    double v = f * arma::dot(rd, q);
+                    if (v < 0.0 || u + v > 1.0) continue;
+                    double th = f * arma::dot(e2, q);
+                    if (th > EPS) hits++;
+                }
+            }
+        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
+        
+        suite.add_result(BenchCategory::VECMAT, "Armadillo", "RayTri", time);
+    }
+    
     // =========================================================================
     //                           SOLVERS CATEGORY
     // =========================================================================

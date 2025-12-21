@@ -200,6 +200,111 @@ void run_eigen_benchmarks(BenchmarkSuite& suite) {
         suite.add_result(BenchCategory::VECMAT, "Eigen", "NBody", time);
     }
     
+    // Test: K-Means Clustering
+    {
+        const int N = BenchmarkConfig::KMEANS_POINTS;
+        const int K = BenchmarkConfig::KMEANS_K;
+        const int ITERS = BenchmarkConfig::KMEANS_ITERATIONS;
+        
+        std::srand(456);
+        auto rnd = []() { return (double)std::rand() / RAND_MAX; };
+        
+        std::vector<Eigen::Vector3d> points(N);
+        std::vector<Eigen::Vector3d> true_centers(K);
+        for (int i = 0; i < K; ++i)
+            true_centers[i] = Eigen::Vector3d(rnd() * 100.0, rnd() * 100.0, rnd() * 100.0);
+        for (int i = 0; i < N; ++i) {
+            int c = i % K;
+            points[i] = Eigen::Vector3d(true_centers[c](0) + (rnd() - 0.5) * 10.0,
+                                        true_centers[c](1) + (rnd() - 0.5) * 10.0,
+                                        true_centers[c](2) + (rnd() - 0.5) * 10.0);
+        }
+        
+        std::vector<Eigen::Vector3d> centroids(K);
+        std::vector<int> assignments(N);
+        
+        double time = benchmark([&]() {
+            for (int i = 0; i < K; ++i)
+                centroids[i] = points[std::rand() % N];
+            
+            for (int iter = 0; iter < ITERS; ++iter) {
+                for (int i = 0; i < N; ++i) {
+                    double min_dist = 1e30;
+                    for (int j = 0; j < K; ++j) {
+                        double d = (points[i] - centroids[j]).squaredNorm();
+                        if (d < min_dist) { min_dist = d; assignments[i] = j; }
+                    }
+                }
+                std::vector<Eigen::Vector3d> sums(K, Eigen::Vector3d::Zero());
+                std::vector<int> counts(K, 0);
+                for (int i = 0; i < N; ++i) {
+                    sums[assignments[i]] += points[i];
+                    counts[assignments[i]]++;
+                }
+                for (int j = 0; j < K; ++j)
+                    if (counts[j] > 0) centroids[j] = sums[j] / (double)counts[j];
+            }
+        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
+        
+        suite.add_result(BenchCategory::VECMAT, "Eigen", "KMeans", time);
+    }
+    
+    // Test: Ray-Triangle Intersection (Möller-Trumbore)
+    {
+        const int NT = BenchmarkConfig::RAYTRI_TRIANGLES;
+        const int NR = BenchmarkConfig::RAYTRI_RAYS;
+        const double EPS = 1e-9;
+        
+        std::srand(789);
+        auto rnd = []() { return (double)std::rand() / RAND_MAX; };
+        
+        struct Triangle { Eigen::Vector3d v0, v1, v2; };
+        struct Ray { Eigen::Vector3d origin, dir; };
+        
+        std::vector<Triangle> tris(NT);
+        for (int i = 0; i < NT; ++i) {
+            Eigen::Vector3d c(rnd()*100-50, rnd()*100-50, rnd()*100-50);
+            double s = 1.0 + rnd() * 5.0;
+            tris[i].v0 = c + Eigen::Vector3d(rnd()*s, rnd()*s, rnd()*s);
+            tris[i].v1 = c + Eigen::Vector3d(rnd()*s, rnd()*s, rnd()*s);
+            tris[i].v2 = c + Eigen::Vector3d(rnd()*s, rnd()*s, rnd()*s);
+        }
+        
+        std::vector<Ray> rays(NR);
+        for (int i = 0; i < NR; ++i) {
+            rays[i].origin = Eigen::Vector3d(rnd()*200-100, rnd()*200-100, rnd()*200-100);
+            Eigen::Vector3d d(rnd()-0.5, rnd()-0.5, rnd()-0.5);
+            rays[i].dir = d.normalized();
+        }
+        
+        long long hits = 0;
+        double time = benchmark([&]() {
+            hits = 0;
+            for (int r = 0; r < NR; ++r) {
+                const Eigen::Vector3d& ro = rays[r].origin;
+                const Eigen::Vector3d& rd = rays[r].dir;
+                for (int t = 0; t < NT; ++t) {
+                    Eigen::Vector3d e1 = tris[t].v1 - tris[t].v0;
+                    Eigen::Vector3d e2 = tris[t].v2 - tris[t].v0;
+                    Eigen::Vector3d h = rd.cross(e2);
+                    double a = e1.dot(h);
+                    if (std::abs(a) < EPS) continue;
+                    double f = 1.0 / a;
+                    Eigen::Vector3d sv = ro - tris[t].v0;
+                    double u = f * sv.dot(h);
+                    if (u < 0.0 || u > 1.0) continue;
+                    Eigen::Vector3d q = sv.cross(e1);
+                    double v = f * rd.dot(q);
+                    if (v < 0.0 || u + v > 1.0) continue;
+                    double th = f * e2.dot(q);
+                    if (th > EPS) hits++;
+                }
+            }
+        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
+        
+        suite.add_result(BenchCategory::VECMAT, "Eigen", "RayTri", time);
+    }
+    
     // =========================================================================
     //                           SOLVERS CATEGORY
     // =========================================================================

@@ -314,6 +314,15 @@ struct BenchmarkConfig {
     static constexpr double NBODY_G = 1.0;      // Gravitational constant
     static constexpr double NBODY_SOFTENING = 0.01; // Softening parameter
     
+    // K-Means clustering
+    static constexpr int KMEANS_POINTS = 10000; // Number of data points
+    static constexpr int KMEANS_K = 15;         // Number of clusters
+    static constexpr int KMEANS_ITERATIONS = 20; // Fixed iterations (for consistent timing)
+    
+    // Ray-Triangle intersection
+    static constexpr int RAYTRI_TRIANGLES = 5000; // Number of triangles
+    static constexpr int RAYTRI_RAYS = 5000;      // Number of rays
+    
     // Timing parameters
     static constexpr int WARMUP_RUNS = 2;
     static constexpr int TIMED_RUNS = 5;

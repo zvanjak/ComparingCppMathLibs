@@ -299,6 +299,146 @@ void run_gsl_benchmarks(BenchmarkSuite& suite) {
         suite.add_result(BenchCategory::VECMAT, "GSL", "NBody", time);
     }
     
+    // Test: K-Means Clustering
+    {
+        const int N = BenchmarkConfig::KMEANS_POINTS;
+        const int K = BenchmarkConfig::KMEANS_K;
+        const int ITERS = BenchmarkConfig::KMEANS_ITERATIONS;
+        
+        std::srand(456);
+        auto rnd = []() { return (double)std::rand() / RAND_MAX; };
+        
+        std::vector<VectorPtr> points(N), centroids(K), true_centers(K);
+        for (int i = 0; i < K; ++i) {
+            true_centers[i] = VectorPtr(gsl_vector_alloc(3));
+            gsl_vector_set(true_centers[i].get(), 0, rnd() * 100.0);
+            gsl_vector_set(true_centers[i].get(), 1, rnd() * 100.0);
+            gsl_vector_set(true_centers[i].get(), 2, rnd() * 100.0);
+        }
+        for (int i = 0; i < N; ++i) {
+            points[i] = VectorPtr(gsl_vector_alloc(3));
+            int c = i % K;
+            gsl_vector_set(points[i].get(), 0, gsl_vector_get(true_centers[c].get(), 0) + (rnd() - 0.5) * 10.0);
+            gsl_vector_set(points[i].get(), 1, gsl_vector_get(true_centers[c].get(), 1) + (rnd() - 0.5) * 10.0);
+            gsl_vector_set(points[i].get(), 2, gsl_vector_get(true_centers[c].get(), 2) + (rnd() - 0.5) * 10.0);
+        }
+        for (int i = 0; i < K; ++i)
+            centroids[i] = VectorPtr(gsl_vector_alloc(3));
+        std::vector<int> assignments(N);
+        
+        double time = benchmark([&]() {
+            for (int i = 0; i < K; ++i)
+                gsl_vector_memcpy(centroids[i].get(), points[std::rand() % N].get());
+            
+            VectorPtr diff(gsl_vector_alloc(3));
+            for (int iter = 0; iter < ITERS; ++iter) {
+                for (int i = 0; i < N; ++i) {
+                    double min_dist = 1e30;
+                    for (int j = 0; j < K; ++j) {
+                        gsl_vector_memcpy(diff.get(), points[i].get());
+                        gsl_vector_sub(diff.get(), centroids[j].get());
+                        double d = 0;
+                        gsl_blas_ddot(diff.get(), diff.get(), &d);
+                        if (d < min_dist) { min_dist = d; assignments[i] = j; }
+                    }
+                }
+                std::vector<VectorPtr> sums(K);
+                for (int j = 0; j < K; ++j) {
+                    sums[j] = VectorPtr(gsl_vector_calloc(3));
+                }
+                std::vector<int> counts(K, 0);
+                for (int i = 0; i < N; ++i) {
+                    gsl_vector_add(sums[assignments[i]].get(), points[i].get());
+                    counts[assignments[i]]++;
+                }
+                for (int j = 0; j < K; ++j)
+                    if (counts[j] > 0) gsl_vector_scale(sums[j].get(), 1.0 / counts[j]);
+                for (int j = 0; j < K; ++j)
+                    gsl_vector_memcpy(centroids[j].get(), sums[j].get());
+            }
+        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
+        
+        suite.add_result(BenchCategory::VECMAT, "GSL", "KMeans", time);
+    }
+    
+    // Test: Ray-Triangle Intersection (Möller-Trumbore)
+    {
+        const int NT = BenchmarkConfig::RAYTRI_TRIANGLES;
+        const int NR = BenchmarkConfig::RAYTRI_RAYS;
+        const double EPS = 1e-9;
+        
+        std::srand(789);
+        auto rnd = []() { return (double)std::rand() / RAND_MAX; };
+        
+        // Helper for cross product (GSL doesn't have one for 3D)
+        auto cross3 = [](gsl_vector* a, gsl_vector* b, gsl_vector* result) {
+            double a0 = gsl_vector_get(a, 0), a1 = gsl_vector_get(a, 1), a2 = gsl_vector_get(a, 2);
+            double b0 = gsl_vector_get(b, 0), b1 = gsl_vector_get(b, 1), b2 = gsl_vector_get(b, 2);
+            gsl_vector_set(result, 0, a1*b2 - a2*b1);
+            gsl_vector_set(result, 1, a2*b0 - a0*b2);
+            gsl_vector_set(result, 2, a0*b1 - a1*b0);
+        };
+        
+        struct Triangle { VectorPtr v0, v1, v2; };
+        struct Ray { VectorPtr origin, dir; };
+        
+        std::vector<Triangle> tris(NT);
+        for (int i = 0; i < NT; ++i) {
+            double cx = rnd()*100-50, cy = rnd()*100-50, cz = rnd()*100-50;
+            double s = 1.0 + rnd() * 5.0;
+            tris[i].v0 = VectorPtr(gsl_vector_alloc(3));
+            tris[i].v1 = VectorPtr(gsl_vector_alloc(3));
+            tris[i].v2 = VectorPtr(gsl_vector_alloc(3));
+            gsl_vector_set(tris[i].v0.get(), 0, cx + rnd()*s); gsl_vector_set(tris[i].v0.get(), 1, cy + rnd()*s); gsl_vector_set(tris[i].v0.get(), 2, cz + rnd()*s);
+            gsl_vector_set(tris[i].v1.get(), 0, cx + rnd()*s); gsl_vector_set(tris[i].v1.get(), 1, cy + rnd()*s); gsl_vector_set(tris[i].v1.get(), 2, cz + rnd()*s);
+            gsl_vector_set(tris[i].v2.get(), 0, cx + rnd()*s); gsl_vector_set(tris[i].v2.get(), 1, cy + rnd()*s); gsl_vector_set(tris[i].v2.get(), 2, cz + rnd()*s);
+        }
+        
+        std::vector<Ray> rays(NR);
+        for (int i = 0; i < NR; ++i) {
+            rays[i].origin = VectorPtr(gsl_vector_alloc(3));
+            rays[i].dir = VectorPtr(gsl_vector_alloc(3));
+            gsl_vector_set(rays[i].origin.get(), 0, rnd()*200-100);
+            gsl_vector_set(rays[i].origin.get(), 1, rnd()*200-100);
+            gsl_vector_set(rays[i].origin.get(), 2, rnd()*200-100);
+            double dx = rnd()-0.5, dy = rnd()-0.5, dz = rnd()-0.5;
+            double len = std::sqrt(dx*dx + dy*dy + dz*dz);
+            gsl_vector_set(rays[i].dir.get(), 0, dx/len);
+            gsl_vector_set(rays[i].dir.get(), 1, dy/len);
+            gsl_vector_set(rays[i].dir.get(), 2, dz/len);
+        }
+        
+        long long hits = 0;
+        double time = benchmark([&]() {
+            hits = 0;
+            VectorPtr e1(gsl_vector_alloc(3)), e2(gsl_vector_alloc(3)), h(gsl_vector_alloc(3));
+            VectorPtr sv(gsl_vector_alloc(3)), q(gsl_vector_alloc(3));
+            
+            for (int r = 0; r < NR; ++r) {
+                gsl_vector* ro = rays[r].origin.get();
+                gsl_vector* rd = rays[r].dir.get();
+                for (int t = 0; t < NT; ++t) {
+                    gsl_vector_memcpy(e1.get(), tris[t].v1.get()); gsl_vector_sub(e1.get(), tris[t].v0.get());
+                    gsl_vector_memcpy(e2.get(), tris[t].v2.get()); gsl_vector_sub(e2.get(), tris[t].v0.get());
+                    cross3(rd, e2.get(), h.get());
+                    double a = 0; gsl_blas_ddot(e1.get(), h.get(), &a);
+                    if (std::abs(a) < EPS) continue;
+                    double f = 1.0 / a;
+                    gsl_vector_memcpy(sv.get(), ro); gsl_vector_sub(sv.get(), tris[t].v0.get());
+                    double u = 0; gsl_blas_ddot(sv.get(), h.get(), &u); u *= f;
+                    if (u < 0.0 || u > 1.0) continue;
+                    cross3(sv.get(), e1.get(), q.get());
+                    double v = 0; gsl_blas_ddot(rd, q.get(), &v); v *= f;
+                    if (v < 0.0 || u + v > 1.0) continue;
+                    double th = 0; gsl_blas_ddot(e2.get(), q.get(), &th); th *= f;
+                    if (th > EPS) hits++;
+                }
+            }
+        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
+        
+        suite.add_result(BenchCategory::VECMAT, "GSL", "RayTri", time);
+    }
+    
     // =========================================================================
     //                           SOLVERS CATEGORY
     // =========================================================================

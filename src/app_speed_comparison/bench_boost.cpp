@@ -254,6 +254,129 @@ void run_boost_benchmarks(BenchmarkSuite& suite) {
         suite.add_result(BenchCategory::VECMAT, "Boost", "NBody", time);
     }
     
+    // Test: K-Means Clustering
+    {
+        const int N = BenchmarkConfig::KMEANS_POINTS;
+        const int K = BenchmarkConfig::KMEANS_K;
+        const int ITERS = BenchmarkConfig::KMEANS_ITERATIONS;
+        
+        std::srand(456);
+        auto rnd = []() { return (double)std::rand() / RAND_MAX; };
+        
+        std::vector<ublas::vector<double>> points(N), centroids(K), true_centers(K);
+        for (int i = 0; i < K; ++i) {
+            true_centers[i].resize(3);
+            true_centers[i](0) = rnd() * 100.0;
+            true_centers[i](1) = rnd() * 100.0;
+            true_centers[i](2) = rnd() * 100.0;
+        }
+        for (int i = 0; i < N; ++i) {
+            points[i].resize(3);
+            int c = i % K;
+            points[i](0) = true_centers[c](0) + (rnd() - 0.5) * 10.0;
+            points[i](1) = true_centers[c](1) + (rnd() - 0.5) * 10.0;
+            points[i](2) = true_centers[c](2) + (rnd() - 0.5) * 10.0;
+        }
+        for (int i = 0; i < K; ++i)
+            centroids[i].resize(3);
+        std::vector<int> assignments(N);
+        
+        double time = benchmark([&]() {
+            for (int i = 0; i < K; ++i)
+                centroids[i] = points[std::rand() % N];
+            
+            for (int iter = 0; iter < ITERS; ++iter) {
+                for (int i = 0; i < N; ++i) {
+                    double min_dist = 1e30;
+                    for (int j = 0; j < K; ++j) {
+                        ublas::vector<double> diff = points[i] - centroids[j];
+                        double d = ublas::inner_prod(diff, diff);
+                        if (d < min_dist) { min_dist = d; assignments[i] = j; }
+                    }
+                }
+                std::vector<ublas::vector<double>> sums(K);
+                for (int j = 0; j < K; ++j) { sums[j].resize(3); sums[j](0) = sums[j](1) = sums[j](2) = 0; }
+                std::vector<int> counts(K, 0);
+                for (int i = 0; i < N; ++i) {
+                    sums[assignments[i]] += points[i];
+                    counts[assignments[i]]++;
+                }
+                for (int j = 0; j < K; ++j)
+                    if (counts[j] > 0) centroids[j] = sums[j] / (double)counts[j];
+            }
+        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
+        
+        suite.add_result(BenchCategory::VECMAT, "Boost", "KMeans", time);
+    }
+    
+    // Test: Ray-Triangle Intersection (Möller-Trumbore)
+    {
+        const int NT = BenchmarkConfig::RAYTRI_TRIANGLES;
+        const int NR = BenchmarkConfig::RAYTRI_RAYS;
+        const double EPS = 1e-9;
+        
+        std::srand(789);
+        auto rnd = []() { return (double)std::rand() / RAND_MAX; };
+        
+        // Cross product helper for ublas 3-vectors
+        auto cross3 = [](const ublas::vector<double>& a, const ublas::vector<double>& b) {
+            ublas::vector<double> r(3);
+            r(0) = a(1)*b(2) - a(2)*b(1);
+            r(1) = a(2)*b(0) - a(0)*b(2);
+            r(2) = a(0)*b(1) - a(1)*b(0);
+            return r;
+        };
+        
+        struct Triangle { ublas::vector<double> v0, v1, v2; };
+        struct Ray { ublas::vector<double> origin, dir; };
+        
+        std::vector<Triangle> tris(NT);
+        for (int i = 0; i < NT; ++i) {
+            double cx = rnd()*100-50, cy = rnd()*100-50, cz = rnd()*100-50;
+            double s = 1.0 + rnd() * 5.0;
+            tris[i].v0.resize(3); tris[i].v1.resize(3); tris[i].v2.resize(3);
+            tris[i].v0(0) = cx + rnd()*s; tris[i].v0(1) = cy + rnd()*s; tris[i].v0(2) = cz + rnd()*s;
+            tris[i].v1(0) = cx + rnd()*s; tris[i].v1(1) = cy + rnd()*s; tris[i].v1(2) = cz + rnd()*s;
+            tris[i].v2(0) = cx + rnd()*s; tris[i].v2(1) = cy + rnd()*s; tris[i].v2(2) = cz + rnd()*s;
+        }
+        
+        std::vector<Ray> rays(NR);
+        for (int i = 0; i < NR; ++i) {
+            rays[i].origin.resize(3); rays[i].dir.resize(3);
+            rays[i].origin(0) = rnd()*200-100; rays[i].origin(1) = rnd()*200-100; rays[i].origin(2) = rnd()*200-100;
+            double dx = rnd()-0.5, dy = rnd()-0.5, dz = rnd()-0.5;
+            double len = std::sqrt(dx*dx + dy*dy + dz*dz);
+            rays[i].dir(0) = dx/len; rays[i].dir(1) = dy/len; rays[i].dir(2) = dz/len;
+        }
+        
+        long long hits = 0;
+        double time = benchmark([&]() {
+            hits = 0;
+            for (int r = 0; r < NR; ++r) {
+                const ublas::vector<double>& ro = rays[r].origin;
+                const ublas::vector<double>& rd = rays[r].dir;
+                for (int t = 0; t < NT; ++t) {
+                    ublas::vector<double> e1 = tris[t].v1 - tris[t].v0;
+                    ublas::vector<double> e2 = tris[t].v2 - tris[t].v0;
+                    ublas::vector<double> h = cross3(rd, e2);
+                    double a = ublas::inner_prod(e1, h);
+                    if (std::abs(a) < EPS) continue;
+                    double f = 1.0 / a;
+                    ublas::vector<double> sv = ro - tris[t].v0;
+                    double u = f * ublas::inner_prod(sv, h);
+                    if (u < 0.0 || u > 1.0) continue;
+                    ublas::vector<double> q = cross3(sv, e1);
+                    double v = f * ublas::inner_prod(rd, q);
+                    if (v < 0.0 || u + v > 1.0) continue;
+                    double th = f * ublas::inner_prod(e2, q);
+                    if (th > EPS) hits++;
+                }
+            }
+        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
+        
+        suite.add_result(BenchCategory::VECMAT, "Boost", "RayTri", time);
+    }
+    
     // =========================================================================
     //                           SOLVERS CATEGORY
     // =========================================================================

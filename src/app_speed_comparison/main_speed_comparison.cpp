@@ -36,6 +36,8 @@ void print_config() {
     std::cout << "  - Large Matrix Ops:     " << BenchmarkConfig::LARGE_SIZE << "x" << BenchmarkConfig::LARGE_SIZE << std::endl;
     std::cout << "  - Eigen Problem Size:   " << BenchmarkConfig::EIGEN_SIZE << "x" << BenchmarkConfig::EIGEN_SIZE << std::endl;
     std::cout << "  - N-Body Simulation:    " << BenchmarkConfig::NBODY_PARTICLES << " particles, " << BenchmarkConfig::NBODY_TIMESTEPS << " steps" << std::endl;
+    std::cout << "  - K-Means Clustering:   " << BenchmarkConfig::KMEANS_POINTS << " points, " << BenchmarkConfig::KMEANS_K << " clusters" << std::endl;
+    std::cout << "  - Ray-Triangle Tests:   " << BenchmarkConfig::RAYTRI_RAYS << " rays x " << BenchmarkConfig::RAYTRI_TRIANGLES << " triangles" << std::endl;
     std::cout << "  - Vector Size:          " << BenchmarkConfig::VEC_SIZE << " elements" << std::endl;
     std::cout << "  - Warmup Runs:          " << BenchmarkConfig::WARMUP_RUNS << std::endl;
     std::cout << "  - Timed Runs:           " << BenchmarkConfig::TIMED_RUNS << std::endl;
