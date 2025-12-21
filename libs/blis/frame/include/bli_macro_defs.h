@@ -6,6 +6,7 @@
 
    Copyright (C) 2014, The University of Texas at Austin
    Copyright (C) 2018 - 2019, Advanced Micro Devices, Inc.
+   Copyright (C) 2024, Southern Methodist University
 
    Redistribution and use in source and binary forms, with or without
    modification, are permitted provided that the following conditions are
@@ -97,6 +98,7 @@
 #include "bli_gentconf_macro_defs.h"
 
 #include "bli_misc_macro_defs.h"
+#include "bli_cast_macro_defs.h"
 #include "bli_edge_case_macro_defs.h"
 #include "bli_param_macro_defs.h"
 #include "bli_complex_macro_defs.h"

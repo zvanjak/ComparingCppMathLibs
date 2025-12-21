@@ -7,6 +7,10 @@ The BLIS framework was originally authored by
 
   Field Van Zee            @fgvanzee                  (The University of Texas at Austin)
 
+and is currently maintained by
+
+  Devin Matthews           @devinamatthews            (Southern Methodist University)
+
 but many others have contributed code, ideas, and feedback, including
 
   Sameer Agarwal           @sandwichmaker             (Google)
@@ -19,7 +23,6 @@ but many others have contributed code, ideas, and feedback, including
   Abhishek Bagusetty       @abagusetty                (Argonne National Laboratory)
   Satish Balay             @balay                     (Argonne National Laboratory)
   Kihiro Bando             @bandokihiro
-  Timo Betcke              @tbetcke                   (University College London)
   Matthew Brett            @matthew-brett             (University of Birmingham)
   Jérémie du Boisberranger @jeremiedbb
   Jed Brown                @jedbrown                  (Argonne National Laboratory)
@@ -53,6 +56,7 @@ but many others have contributed code, ideas, and feedback, including
   Jean-Michel Hautbois     @jhautbois
   Ian Henriksen            @insertinterestingnamehere (The University of Texas at Austin)
   Greg Henry                                          (Intel)
+  Christopher Hillenbrand  @chillenb
   Minh Quan Ho             @hominhquan
   Matthew Honnibal         @honnibal
   Stefan Husmann           @stefanhusmann
@@ -78,8 +82,8 @@ but many others have contributed code, ideas, and feedback, including
   Giorgos Margaritis
   Bryan Marker             @bamarker                  (The University of Texas at Austin)
   Simon Lukas Märtens      @ACSimon33                 (RWTH Aachen University)
+  Hernan Martinez          @hmartinez82
   John Mather              @jmather-sesi              (SideFX Software)
-  Devin Matthews           @devinamatthews            (The University of Texas at Austin)
   Stefanos Mavros          @smavros
   Mithun Mohan             @MithunMohanKadavil        (AMD)
                            @moon-chilled
@@ -103,8 +107,10 @@ but many others have contributed code, ideas, and feedback, including
                            @qnerd
   Michael Rader            @mrader1248
   Pradeep Rao              @pradeeptrgit              (AMD)
+                           @rmast
   Aleksei Rechinskii
   Leick Robinson           @LeickR                    (Oracle)
+  Melven Roehrig-Zoellner  @melven
   Karl Rupp                @karlrupp
   Martin Schatz                                       (The University of Texas at Austin)
   Nico Schlömer            @nschloe
@@ -123,6 +129,7 @@ but many others have contributed code, ideas, and feedback, including
   Vladimir Sukarev
   Harihara Sudhan S        @ihariharasudhan           (AMD)
   Chengguo Sun             @chengguosun
+  Atsushi Tatsuma          @yoshoku
   Christopher Taylor       @ct-clmsn                  (Tactical Computing Labs)
   Santanu Thangaraj                                   (AMD)
   Nicholai Tukanov         @nicholaiTukanov           (The University of Texas at Austin)

@@ -5,6 +5,7 @@
    libraries.
 
    Copyright (C) 2021, The University of Texas at Austin
+   Copyright (C) 2024, Southern Methodist University
 
    Redistribution and use in source and binary forms, with or without
    modification, are permitted provided that the following conditions are
@@ -139,7 +140,7 @@ void bls_packm_var1
 			//  			ctype* cli = c_cast + (l  )*ldc + (i  )*incc;
 			//  			ctype* pli = p_cast + (l  )*ldp + (i  )*1;
 			//
-			//  			PASTEMAC(ch,axpyjs)( kappa_cast, *cli, *pli );
+			//  			bli_taxpyjs( ch,ch,ch,ch, kappa_cast, *cli, *pli );
 			//  		}
 			//  	}
 			//  }
@@ -152,7 +153,7 @@ void bls_packm_var1
 			//  			ctype* cli = c_cast + (l  )*ldc + (i  )*incc;
 			//  			ctype* pli = p_cast + (l  )*ldp + (i  )*1;
 			//
-			//  			PASTEMAC(ch,axpys)( kappa_cast, *cli, *pli );
+			//  			bli_taxpys( ch,ch,ch,ch, kappa_cast, *cli, *pli );
 			//  		}
 			//  	}
 			//  }

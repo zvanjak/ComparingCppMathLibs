@@ -28,6 +28,7 @@ The goal is to highlight additional libraries worth knowing about, grouped by do
 ### BLIS
 - Modern BLAS framework from the FLAME project.
 - Clean architecture, useful for understanding BLAS kernel design.
+- **Status**: Source code (v2.0) available in `libs/blis/`, but requires Unix build tools (bash/make) - no native Windows/MSVC support.
 
 ### cuBLAS / cuSOLVER (NVIDIA)
 - GPU-accelerated BLAS and solvers.

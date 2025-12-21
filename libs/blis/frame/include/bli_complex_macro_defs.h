@@ -5,6 +5,7 @@
    libraries.
 
    Copyright (C) 2014, The University of Texas at Austin
+   Copyright (C) 2023, Southern Methodist University
 
    Redistribution and use in source and binary forms, with or without
    modification, are permitted provided that the following conditions are
@@ -43,6 +44,8 @@
 #define bli_simag( x )  ( 0.0F )
 #define bli_dreal( x )  ( x )
 #define bli_dimag( x )  ( 0.0 )
+#define bli_ireal( x )  ( x )
+#define bli_iimag( x )  ( 0 )
 
 
 #if defined(__cplusplus) && defined(BLIS_ENABLE_STD_COMPLEX)

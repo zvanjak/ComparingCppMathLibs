@@ -5,6 +5,7 @@
    libraries.
 
    Copyright (C) 2014, The University of Texas at Austin
+   Copyright (C) 2022-2025, Southern Methodist University
 
    Redistribution and use in source and binary forms, with or without
    modification, are permitted provided that the following conditions are
@@ -43,11 +44,7 @@ do \
 	{ \
 		pragma \
 		for ( dim_t mn = 0; mn < cdim; mn++ ) \
-		{ \
-			ctypep kappa_pi; \
-			PASTEMAC(chp,op)( *kappa_cast, *(pi1 + mn*dfac), kappa_pi ); \
-			PASTEMAC(chp,cha,copys)( kappa_pi, *(alpha1 + mn*inca) ); \
-		} \
+			PASTEMAC(t,op)( chp,chp,cha,chp, *kappa_cast, *(pi1 + mn*dfac), *(alpha1 + mn*inca) ); \
 \
 		alpha1 += lda; \
 		pi1    += ldp; \

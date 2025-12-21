@@ -144,50 +144,6 @@ print_usage()
                  library. If the shared library build is disabled, the
                  static library build must remain enabled.
 
-   --omit-symbols=LIST
-
-                 Omit a custom set of compatibility symbols when building
-                 BLIS. When given, LIST is parsed as a comma-separated
-                 list of symbol names (excluding any trailing underscore).
-                 This option is useful when (1) the user is planning to
-                 link BLIS with another library that provides conflicting
-                 symbols, and (2) the user wishes the symbols in this
-                 other library to prevail at link time without relying on
-                 weak/strong symbol semantics. Note that currently ONLY
-                 the following symbols are supported for omission:
-
-                           crot    zrot    lsame
-                           csymv   zsymv   xerbla
-                           csyr    zsyr    xerbla_array
-                           csyr2   zsyr2
-
-   --enable-lapack-compat, --disable-lapack-compat
-
-                 Enable strict compatibility with LAPACK. This option
-                 causes BLIS to be built without some routines that we
-                 consider to be BLAS compatibility routines but that
-                 also happen to be provided by LAPACK. This option is
-                 equivalent to using the --omit-symbols=LIST option
-                 where LIST contains the following symbols:
-
-                           crot    zrot    lsame
-                           csymv   zsymv   xerbla
-                           csyr    zsyr    xerbla_array
-                           csyr2   zsyr2
-
-   --enable-scalapack-compat, --disable-scalapack-compat
-
-                 Enable strict compatibility with ScaLAPACK. This option
-                 causes BLIS to be built without some routines that we
-                 consider to be BLAS compatibility routines but that
-                 also happen to be provided by ScaLAPACK. This option is
-                 equivalent to using the --omit-symbols=LIST option
-                 where LIST contains the following symbols:
-
-                           csymv   zsymv
-                           csyr    zsyr
-                           csyr2   zsyr2
-
    --enable-rpath, --disable-rpath
 
                  Enable (disabled by default) setting an install_name for
@@ -346,6 +302,12 @@ print_usage()
                  option is NOT to be confused with enabling AMD *kernels*,
                  which are determined by the BLIS subconfiguration used at
                  runtime.) By default, these customized files are disabled.
+
+   --enable-scalapack-compat, --disable-scalapack-compat
+
+                 Enable strict compatibility with ScaLAPACK, which may
+                 requiring disabling certain conflicting functionality
+                 available through the BLAS and/or CBLAS interfaces.
 
    -a NAME --enable-addon=NAME
 
@@ -1772,7 +1734,7 @@ check_compiler()
 	# Specific:
 	#
 	#   skx: icc 15.0.1+, gcc 6.0+, clang 3.9+
-	#   knl: icc 14.0.1+, gcc 5.0+, clang 3.9+
+	#   knl: icc 14.0.1+, gcc 5.0-14, clang 3.9+
 	#   haswell: any
 	#   sandybridge: any
 	#   penryn: any
@@ -1824,7 +1786,7 @@ check_compiler()
 				blacklistcc_add "zen"
 			fi
 		fi
-		if [[ ${cc_major} -lt 5 ]]; then
+		if [[ ${cc_major} -lt 5 ]] || [[ ${cc_major} -gt 14 ]]; then
 			blacklistcc_add "knl"
 		fi
 		if [[ ${cc_major} -lt 6 ]]; then
@@ -2142,7 +2104,7 @@ check_assembler()
 
 check_os()
 {
-	if [[ "$(uname -s)" == "Darwin" && "$(uname -m)" == "arm64" ]]; then
+	if [[ ( "$(uname -s)" == "Darwin" || "$is_win" == "yes" ) && "$(uname -m)" == "arm64" ]]; then
 		blacklistos_add "armsve"
 	fi
 }
@@ -2194,7 +2156,7 @@ set_default_version()
 
 		echo "${script_name}: found '${gitdir}' directory; assuming git clone."
 
-		echo "${script_name}: executing: git describe --tags."
+		echo "${script_name}: executing: git describe --tags --abbrev=0."
 
 		gd_stderr="git_describe_stderr.txt"
 
@@ -2202,7 +2164,7 @@ set_default_version()
 		# followed by a number signifying how many commits have transpired
 		# since the tag, followed by a 'g' and a shortened hash tab. Capture
 		# stderr to a file.
-		git_describe_str=$(git -C "${dist_path}" describe --tags 2> "${gd_stderr}")
+		git_describe_str=$(git -C "${dist_path}" describe --tags --abbrev=0 2> "${gd_stderr}")
 
 		# Pull in whatever error message was generated, if any, and delete
 		# the file.
@@ -2668,26 +2630,28 @@ build_and_check_configurations()
 		fi
 	done
 
+	if [ ! "${script_name}" = "configure-plugin" ]; then
 
-	echo "${script_name}: checking sub-configurations' requisite kernels:"
+		echo "${script_name}: checking sub-configurations' requisite kernels:"
 
-	# Also, let's verify that the requisite kernel sets associated with
-	# the config name all correspond to directories that exist.
-	for kernel in ${kernel_list}; do
+		# Also, let's verify that the requisite kernel sets associated with
+		# the config name all correspond to directories that exist.
+		for kernel in ${kernel_list}; do
 
-		echo -n "${script_name}:   '${kernel}' kernels..."
+			echo -n "${script_name}:   '${kernel}' kernels..."
 
-		# Confirm that the current kernel sub-directory exists.
-		if [ ! -d "${kernels_dirpath}/${kernel}" ]; then
-			echo "do NOT exist!"
-			echo "${script_name}: "
-			echo "${script_name}: *** Cannot continue with nonexistent kernel '${kernel}'. ***"
-			echo "${script_name}: "
-			exit 1;
-		else
-			echo "exist."
-		fi
-	done
+			# Confirm that the current kernel sub-directory exists.
+			if [ ! -d "${kernels_dirpath}/${kernel}" ]; then
+				echo "do NOT exist!"
+				echo "${script_name}: "
+				echo "${script_name}: *** Cannot continue with nonexistent kernel '${kernel}'. ***"
+				echo "${script_name}: "
+				exit 1;
+			else
+				echo "exist."
+			fi
+		done
+	fi
 }
 
 check_build_tools()
@@ -2737,7 +2701,7 @@ check_build_tools()
 	                  "C compiler" "yes" found_cc
 
 	# Also check the compiler to see if we are (cross-)compiling for Windows
-	if "${found_cc}" -dM -E - < /dev/null 2> /dev/null | grep -q _WIN32; then
+	if "${found_cc}" -dM -E - < /dev/null 2> /dev/null | grep -qE "#define\s+_WIN32"; then
 		is_win=yes
 	fi
 	is_msvc=no
@@ -3053,13 +3017,9 @@ blis_main()
 	enable_amd_frame_tweaks='no'
 	enable_memkind='' # The default memkind value is determined later on.
 	enable_trsm_preinversion='yes'
-	enable_lapack_compat='no'
 	enable_scalapack_compat='no'
 	force_version='no'
 	complex_return='default'
-
-	# The symbol omission list.
-	omit_symbol_list=''
 
 	# The addon flag and names.
 	addon_flag=''
@@ -3197,10 +3157,6 @@ blis_main()
 							enable_shared='no'
 							;;
 
-						omit-symbols=*)
-							omit_symbol_list=${OPTARG#*=}
-							;;
-
 						enable-rpath)
 							enable_rpath='yes'
 							;;
@@ -3316,13 +3272,6 @@ blis_main()
 							;;
 						disable-amd-frame-tweaks)
 							enable_amd_frame_tweaks='no'
-							;;
-
-						enable-lapack-compat)
-							enable_lapack_compat='yes'
-							;;
-						disable-lapack-compat)
-							enable_lapack_compat='no'
 							;;
 
 						enable-scalapack-compat)
@@ -3728,54 +3677,6 @@ blis_main()
 		exit 1
 	fi
 
-	# Check for the LAPACK compatibility option before the option for symbol
-	# omission since the former can imply/augment the latter.
-	if [[ ${enable_lapack_compat} = yes ]]; then
-		echo "${script_name}: LAPACK compatibility is enabled."
-		enable_lapack_compat_01=1
-		problematic_symbols="crot,zrot,csymv,zsymv,csyr,zsyr,csyr2,zsyr2,lsame,xerbla,xerbla_array"
-		omit_symbol_list="${omit_symbol_list},${problematic_symbols}"
-	else
-		echo "${script_name}: LAPACK compatibility is disabled."
-		enable_lapack_compat_01=0
-	fi
-
-	# Check for the ScaLAPACK compatibility option before the option for symbol
-	# omission since the former can imply/augment the latter.
-	if [[ ${enable_scalapack_compat} = yes ]]; then
-		echo "${script_name}: ScaLAPACK compatibility is enabled."
-		enable_scalapack_compat_01=1
-		problematic_symbols="csymv,zsymv,csyr,zsyr,csyr2,zsyr2"
-		omit_symbol_list="${omit_symbol_list},${problematic_symbols}"
-	else
-		echo "${script_name}: ScaLAPACK compatibility is disabled."
-		enable_scalapack_compat_01=0
-	fi
-
-	# Check if we are omitting any symbols.
-	if [[ ${omit_symbol_list} != "" ]]; then
-
-		# Create a list of #defines, one for each symbol the user requested
-		# that we omit. Note that first we convert the list's commas into
-		# spaces.
-
-		# Start by changing the comma-separated list to a space-separated list.
-		omit_symbol_list=$(echo "${omit_symbol_list}" | sed -e "s/,/ /g")
-
-		# Remove duplicates.
-		#omit_symbol_list=$(rm_duplicate_words_simple "${omit_symbol_list}")
-
-		# Sort the list, removing duplicates (via -u).
-		omit_symbol_list=$(echo "${omit_symbol_list}" | xargs -n1 | sort -u)
-
-		echo "${script_name}: omitting the following symbols from BLIS:"
-		for omit_symbol_name in ${omit_symbol_list}; do
-			echo "${script_name}:   ${omit_symbol_name}"
-		done
-	else
-		echo "${script_name}: no symbols will be omitted."
-	fi
-
 	# Check if we are building with or without operating system support.
 	if [[ ${enable_system} = yes ]]; then
 		echo "${script_name}: enabling operating system support."
@@ -4047,6 +3948,13 @@ blis_main()
 	else
 		echo "${script_name}: memory tracing output is disabled."
 		enable_mem_tracing_01=0
+	fi
+	if [[ ${enable_scalapack_compat} = yes ]]; then
+		echo "${script_name}: ScaLAPACK compatibility is enabled."
+		enable_scalapack_compat_01=1
+	else
+		echo "${script_name}: ScaLAPACK compatibility is disabled."
+		enable_scalapack_compat_01=0
 	fi
 	if [[ ${has_memkind} = yes ]]; then
 		if [[ -z ${enable_memkind} ]]; then
@@ -4336,28 +4244,6 @@ blis_main()
 		addon_list_includes="${addon_list_includes}#include ${addon_header}\n"
 	done
 
-	# Make sure that omit_symbol_list only contains lowercase letters, digits,
-	# underscores, and commas.
-	omit_symbol_list_check=$(echo "${omit_symbol_list}" | sed -e "s/[a-z0-9_, ]//g")
-
-	if [[ "${omit_symbol_list_check}" != "" ]]; then
-		echo "${script_name}: --omit-symbol=LIST option contains unexpected characters: ${omit_symbol_list_check}"
-		exit 1
-	fi
-
-	# Create a list of #defines, one for each symbol the user requested that we
-	# omit. Note that first we convert the list's commas into spaces.
-	omit_symbol_list=$(echo "${omit_symbol_list}" | sed -e "s/,/ /g")
-	for sym in ${omit_symbol_list}; do
-
-		# Convert the current config name to uppercase.
-		sym=$(echo "${sym}" | tr '[:lower:]' '[:upper:]')
-
-		# Create a #define and add it to the running list.
-		omit_define="BLIS_DISABLE_${sym}"
-		omit_symbol_list_defines="${omit_symbol_list_defines}#define ${omit_define}\n"
-	done
-
 
 	# -- Determine whether we are performing an out-of-tree build --------------
 
@@ -4385,9 +4271,20 @@ blis_main()
 	fi
 
 
+	# -- Parse the BLIS version into major, minor, and revision ----------------
+
+	version_major=$(echo "${version}" | cut -d. -f1)
+	version_minor=$(echo "${version}" | cut -d. -f2)
+	version_revision=$(echo "${version}" | cut -d. -f3)
+	version_revision=${version_revision:-0}
+
+
 	# -- Instantiate configuration files from templates ------------------------
 
 	add_config_var version
+	add_config_var version_major
+	add_config_var version_minor
+	add_config_var version_revision
 	add_config_var so_version_major
 	add_config_var so_version_minorbuild
 	add_config_var config_name
@@ -4452,7 +4349,6 @@ blis_main()
 	add_config_var config_name_define
 	add_config_var config_list_defines
 	add_config_var kernel_list_defines
-	add_config_var omit_symbol_list_defines
 	add_config_var enable_tls                enable_tls_01
 	add_config_var enable_openmp             enable_openmp_01
 	add_config_var enable_openmp_as_def      enable_openmp_as_def_01

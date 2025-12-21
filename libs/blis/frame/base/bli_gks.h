@@ -5,6 +5,7 @@
    libraries.
 
    Copyright (C) 2014, The University of Texas at Austin
+   Copyright (C) 2024, Southern Methodist University
 
    Redistribution and use in source and binary forms, with or without
    modification, are permitted provided that the following conditions are
@@ -57,13 +58,13 @@ BLIS_EXPORT_BLIS kimpl_t       bli_gks_l3_ukr_impl_type( ukr_t ukr, ind_t method
 
 //char*                          bli_gks_l3_ukr_avail_impl_string( ukr_t ukr, num_t dt );
 
-BLIS_EXPORT_BLIS err_t bli_gks_register_blksz( siz_t* bs_id );
+BLIS_EXPORT_BLIS err_t bli_gks_register_blksz( kerid_t* bs_id );
 
-BLIS_EXPORT_BLIS err_t bli_gks_register_ukr( siz_t* ukr_id );
+BLIS_EXPORT_BLIS err_t bli_gks_register_ukr( kerid_t* ukr_id );
 
-BLIS_EXPORT_BLIS err_t bli_gks_register_ukr2( siz_t* ukr_id );
+BLIS_EXPORT_BLIS err_t bli_gks_register_ukr2( kerid_t* ukr_id );
 
-BLIS_EXPORT_BLIS err_t bli_gks_register_ukr_pref( siz_t* ukr_pref_id );
+BLIS_EXPORT_BLIS err_t bli_gks_register_ukr_pref( kerid_t* ukr_pref_id );
 
 #endif
 

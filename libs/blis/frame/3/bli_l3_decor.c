@@ -5,6 +5,7 @@
    libraries.
 
    Copyright (C) 2022, The University of Texas at Austin
+   Copyright (C) 2023, Southern Methodist University
 
    Redistribution and use in source and binary forms, with or without
    modification, are permitted provided that the following conditions are
@@ -33,6 +34,10 @@
 */
 
 #include "blis.h"
+
+#ifdef BLIS_ENABLE_OPENMP
+#include <omp.h>
+#endif
 
 struct l3_decor_params_s
 {

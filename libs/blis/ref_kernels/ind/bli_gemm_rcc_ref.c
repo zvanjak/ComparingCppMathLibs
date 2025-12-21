@@ -4,7 +4,7 @@
    An object-based framework for developing high-performance BLAS-like
    libraries.
 
-   Copyright (C) 2014, The University of Texas at Austin
+   Copyright (C) 2024, Southern Methodist University
 
    Redistribution and use in source and binary forms, with or without
    modification, are permitted provided that the following conditions are
@@ -99,8 +99,9 @@ void PASTEMAC(chab,chc,opname,arch,suf) \
 		  cntx  \
 		); \
 \
-		PASTEMAC(chab,chc,chc,xpbys_mxn) \
+		bli_txpbys_mxn \
 		( \
+		  chab,chc,chc,chc, \
 		  m, n, \
 		  ct, rs_ct, cs_ct, \
 		  beta, \

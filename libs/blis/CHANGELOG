@@ -1,10 +1,675 @@
-commit c2af113c7ba6d0dcc128ba36ec6e140d89180cf3 (HEAD -> master)
+commit 894b0955a250682da0d2d3f074f910aaaf88c168
+Author: Devin Matthews <damatthews@smu.edu>
+Date:   Tue Jun 24 23:39:05 2025 -0500
+
+    Update ReleaseNotes.md.
+
+commit e10e526b3ed0271cf4c42cd36815e182aacabe4b
+Author: Jeff Hammond <jeff.science@gmail.com>
+Date:   Fri Nov 29 02:16:48 2024 +0200
+
+    Add complex return detection for nvfortran (#765)
+    
+    Details:
+    - Search for Intel ifx and NVIDIA/PGI Fortran compilers.
+    - Correctly determine the Fortran compiler vendor for Intel ifx and NVIDIA/PGI compilers.
+    - Determine the compiler version and correct Fortran complex return type for NVIDIA/PGI.
+    
+    (cherry picked from commit 12f2efa7dfe11a684d62af02592499d91b7e344b)
+
+commit 9a5c0290b8996bffe1a48511255c7055b777713c
+Author: Dave Love <dave.love@manchester.ac.uk>
+Date:   Fri Jan 24 21:44:32 2025 +0000
+
+    Blacklist KNL with GCC 15+ (#844)
+    
+    Details:
+    - GCC 15 drops support for Xeon Phi architectures such as KNL.
+    - This PR blacklists the `knl` configuration for GCC 15+.
+    
+    (cherry picked from commit 7e8a5891902312a281bce37037eaa06d7d501639)
+
+commit 154f9fcd9cf24b85451685c7e91e34a836375aed
+Author: Devin Matthews <damatthews@smu.edu>
+Date:   Tue Jun 24 17:14:58 2025 -0500
+
+    CHANGELOG update (2.0)
+
+commit 200c795373e8ddeffee8d957dcadd05f7e10ab7f
+Author: Devin Matthews <damatthews@smu.edu>
+Date:   Tue Jun 24 17:13:42 2025 -0500
+
+    Update ReleaseNotes.md.
+
+commit 11b276fb3b3848cc40cc5ceb87317f885fa90547
+Author: Devin Matthews <damatthews@smu.edu>
+Date:   Tue Jun 24 17:08:09 2025 -0500
+
+    Add refined version macros.
+    
+    Details:
+    - The `BLIS_VERSION` macro currently provides a string literal version of the BLIS version.
+    - Add `BLIS_VERSION_{MAJOR,MINOR,REVISION}` macros which provide integer literals useful for programmatically comparing versions from `blis.h` alone.
+    
+    (cherry picked from commit 290af2ea8f06a84bc4792a3e64b99f539bb347a7)
+
+commit cfbb94d7b8165f0a94c671320bace59f82626cd0
+Author: Devin Matthews <damatthews@smu.edu>
+Date:   Tue Jun 24 16:46:23 2025 -0500
+
+    Remove unnecessary OpenMP include. (#875)
+    
+    Details:
+    - Previously, `<omp.h>` was included in `bli_thrcomm_openmp.h` so that the framework
+      could access the necessary OpenMP functions.
+    - As @melven reported (#873), this causes issues when `blis.h` is included in C++ code since
+      the `<omp.h>` include happens with `extern "C"`.
+    - Move the include from the header to the necessary .c files so that it does not "pollute" `blis.h`.
+    
+    (cherry picked from commit 843a5e8d394d126ed370da523d2c09d7e12b582d)
+
+commit 05094eaba978fe14c573ccd37dac3379251e6c59
+Author: Devin Matthews <damatthews@smu.edu>
+Date:   Tue Jun 24 15:38:15 2025 -0500
+
+    Apply temporary fix for gcc 15. (#874)
+    
+    Details:
+    - As reported in #845, gcc 15 fails to build the haswell
+      gemmsup kernels due to the use of rbp.
+    - As a temporary fix, disable slp-tree-vectorization in just
+      the affected files.
+    - Thanks @loveshack for reporting and @chillenb for the suggested
+      fix.
+    - Eventually, the kernels should be rewritten to avoid using rbp.
+    
+    (cherry picked from commit 36effd70b6a323856d98b17dda9cc3afd181b658)
+
+commit 1a6809e4e5320e5f52dda768cc6c6e2faa44dbf1
+Author: Devin Matthews <damatthews@smu.edu>
+Date:   Tue Jun 24 14:55:38 2025 -0500
+
+    Update ReleaseNotes.md.
+
+commit 650b450b988fb0a467ebacdf8dede2b6cc6eb3ab
+Author: Devin Matthews <damatthews@smu.edu>
+Date:   Mon Jun 23 17:41:01 2025 -0500
+
+    CHANGELOG update (2.0)
+
+commit b6a0372e016d69294493b381921357efbdf89674
+Author: Devin Matthews <damatthews@smu.edu>
+Date:   Mon Jun 23 17:41:00 2025 -0500
+
+    Version file update (2.0)
+
+commit abc38a9ca341069bfe224bd190fa9ea712c32e54
+Author: Devin Matthews <damatthews@smu.edu>
+Date:   Mon Jun 23 17:40:12 2025 -0500
+
+    Update ReleaseNotes.md.
+
+commit 17ffb7212bebae92991e090f40ddb7e3c8cc1354
+Author: Devin Matthews <damatthews@smu.edu>
+Date:   Sat Jun 21 20:00:21 2025 -0500
+
+    Update license and related info.
+    
+    (cherry picked from commit cb0da3e6e851c0c6b1896812a6e986f4a6a11f4a)
+
+commit bf7a93fa3389372fb0a1611b573a68ffb96a5786
+Author: Devin Matthews <damatthews@smu.edu>
+Date:   Fri Jun 20 18:04:46 2025 -0500
+
+    Fix an issue with 1m and negative strides. (#871)
+    
+    Details:
+    - In the reference `gemm1m` kernel, the code checks if the matrix
+      is "preferentially stored", meaning columns (rows) are contiguous
+      if the real-domain microkernel is column- (row-)preferential.
+    - However, `bli_is_preferentially_stored` checks for contiguity
+      based on the *absolute value* of the row and column strides,
+      such that a row or column stride of -1 is indicated as
+      preferentially stored.
+    - Passing the stride of -1 to the real-domain kernel then essentially
+      causes elements along each row or column to be written in opposite
+      order. This causes problems for 1m because a) imaginary elements
+      are written before real elements, and b) the provided pointer
+      points to the last *complex* element, which is one real element
+      too low and can then cause an out-of-bounds error when the last
+      real-domain element is written to an address preceding the row
+      or column storage.
+    - This commit adds a check for positivity of `rs_c` and `cs_c`
+      in `bli_gemm1m_ref` and `bli_gemm_ccr_ref` in order to pass
+      through directly to the real-domain microkernel. Technically,
+      only a -1 stride along the preferential storage direction will
+      lead to the errors noted above, but who know what other bad
+      things might happen for other negative strides (and god forbid
+      you put in a stride of 0...).
+    
+    (cherry picked from commit 028c5172be2994cf2dc9daf31b20c46455d4c36e)
+
+commit 965c667b2b7c7b229c5591a3e60b7ef51b21e6d1
+Author: Devin Matthews <damatthews@smu.edu>
+Date:   Wed Jun 11 12:36:49 2025 -0500
+
+    Allow runtime configuration selection by name. (#870)
+    
+    Allow runtime configuration selection by name.
+    
+    Details:
+    - The `BLIS_ARCH_TYPE` environment variable currently only allows
+      numerical values, which requires reading the source to select the
+      appropriate value (and these values can change over time).
+    - Implement selection by name (case insensitive), based on the names
+      returned by `blis_arch_string` (typically the same as the folder name
+      in the `config` directory).
+    
+    (cherry picked from commit 5718de15ead2c3fdc5df63fb3159c0c6bb63b3eb)
+
+commit b33cf051f5c65738f898bc68b5ce007d038c823d
+Author: Devin Matthews <damatthews@smu.edu>
+Date:   Mon Jun 9 14:26:34 2025 -0500
+
+    Fix the thread info node used in packing.
+    
+    Details:
+    - Previously, the packing kernel used the wrong thread info
+      node for packing, specifically, it used the node intended for
+      the GEMM kernel. Normally this is OK since there is no additional
+      thread partitioning between packing and the kernel. However,
+      for some external applications, additional data needed to be
+      allocated on the GEMM thread info node which conflicted with
+      the packing buffer.
+    - This commit uses the correct (parent) thread info node
+      during packing.
+    
+    (cherry picked from commit 3e3355a4cffeccc17c5fbedb1e2144d6ad22e24d)
+
+commit 9c941be53db3ae5e6cc3257e43f4e939220086f2
+Author: Devin Matthews <damatthews@smu.edu>
+Date:   Sat Jun 7 14:13:18 2025 -0500
+
+    CHANGELOG update (2.0-rc1)
+
+commit 43c8b0085459c86b9bf7614dae399429e1865475
+Author: Devin Matthews <damatthews@smu.edu>
+Date:   Sat Jun 7 14:13:18 2025 -0500
+
+    Version file update (2.0-rc1)
+
+commit 4e2f8f9071681a51abe7438ef06c884afeca59ec
+Author: Devin Matthews <damatthews@smu.edu>
+Date:   Fri Jan 17 13:54:40 2025 -0600
+
+    Update release instructions. (#837)
+    
+    Details:
+    - Rename `RELEASING` to `RELEASING.md`.
+    - Add additional structure and Markdown notation to `RELEASING.md`.
+    - Add a section on the overall release and branching strategy.
+    - Clarify and tweak instructions for making release candidates and releases.
+    - Add instructions for making point releaases and back-porting bug fixes.
+    - Rename `build/start-new-rc.sh` to `build/do-release.sh`.
+    - Tweak `do-release.sh` to do only common tasks for rcs, major releases, and point releases.
+    - Add `-b` option to `do-release.sh` which does a "bare" release without a new branch or tag (for "dev releases" on master).
+    - Update the version file on `master` to `3.0-dev` to reflect the new guidelines.
+    
+    (cherry picked from commit fb7ba1da524efa47011d95cfd8a9fee86018fcf0)
+
+commit ac3e46f54c5c4a784644e12481b0a77894415005
+Author: Devin Matthews <damatthews@smu.edu>
+Date:   Sat Jun 7 14:09:52 2025 -0500
+
+    Update CREDITS and ReleaseNotes.md.
+
+commit 60d8a4a499be9f9a7cacec375a28bf5a8bec7a30
+Author: Devin Matthews <damatthews@smu.edu>
+Date:   Sat Jun 7 13:17:15 2025 -0500
+
+    Fix arch definitions in CI.
+
+commit af5de5bfd199c0ea8f369d81401ee823733c708c
+Author: Devin Matthews <damatthews@smu.edu>
+Date:   Sat Jun 7 12:33:41 2025 -0500
+
+    Turn on CI testing for release tracking branches.
+    
+    (cherry picked from commit 09e77a43651ba2673c3abac23093a595f1b3a920)
+
+commit 1a281e0f8791a0e5c86bfae6afccebe6bd378d3b
+Author: Devin Matthews <damatthews@smu.edu>
+Date:   Thu May 1 10:11:59 2025 -0500
+
+    Update CREDITS
+    
+    [ci skip]
+    
+    (cherry picked from commit 5097c599b58aecb7f990cc7bd7a5dad688a48df8)
+
+commit a8f3d7efad027d06471a639db6ad85cba47f473c
+Author: Atsushi Tatsuma <yoshoku@outlook.com>
+Date:   Fri May 2 00:09:31 2025 +0900
+
+    Fix to prevent is_win flag setting with clang on macOS (#867)
+    
+    Details:
+    - In some cases, macOS was improperly detected as Windows due to a builtin preprocessor definition `#define TARGET_OS_WINDOWS 0`.
+    - Update the detection to specifically look for `#define _WIN32` which more robustly detects Windows.
+    
+    (cherry picked from commit ec5b57289feaea755ff2eb4ab39511f3dd5879d6)
+
+commit 97a441ada10e2dc9044616cccbc365cac0524062
+Author: Minh Quan Ho <1337056+hominhquan@users.noreply.github.com>
+Date:   Mon Apr 7 21:21:45 2025 +0200
+
+    Examples: replace all 4.1f printm format by 4.3f (#865)
+    
+    Details:
+    - This avoids possible misinterpretation of computation results printed on stdout (thanks Mason McBride for reporting it in #864).
+    - Also force space for positive numbers to help with alignment.
+    
+    (cherry picked from commit 5d9e110a2aa58b6e5d131db9131bae0143f22f9f)
+
+commit c3497ed3645284fcd61fda719a47167173767fbd
+Author: Devin Matthews <damatthews@smu.edu>
+Date:   Wed Apr 2 12:03:43 2025 -0500
+
+    Fix for plugins without explicit optimized kernels.
+    
+    (cherry picked from commit 53d21cb478801d8e978082da2889e5e67d4221c9)
+
+commit c90ecfb26c6cae4e3f288d74d4ac8d99283f081c
+Author: Devin Matthews <damatthews@smu.edu>
+Date:   Sun Mar 2 09:08:35 2025 -0600
+
+    Adjust CI testing (#860)
+    
+    Details:
+    - Add tests for the `generic` config, including forcing broadcast-A,B which uses a different reference kernel. This uncovered a number of bugs, especially in `trsm`/`gemmtrsm` reference kernels, as well as diagonal packing.
+    - Move threaded builds into main build and run `make check` once for each enabled backend.
+    - Fix unused variable warnings in level-0 macros.
+    - Fix `bli_tbastbbs_mxn` and add `bli_tcompressbbs_mxn`. The latter was missing from the reference `gemmtrsm` microkernel and is needed since the B11 block is accumulated to but, for complex datatypes, the effective imaginary stride is non-unit if B is broadcast packed.
+    - Run all BLAS tests single-threaded.
+    
+    (cherry picked from commit 50054a6a7c0561d22720254ab6a9be1199ac10ab)
+
+commit 92bbb13b934558b9cace3a9734a028b117983f63
+Author: Devin Matthews <damatthews@smu.edu>
+Date:   Sun Mar 2 08:56:54 2025 -0600
+
+    Fix check for SVE instructions which caused problems on Windows. (#859)
+    
+    * Fix check for SVE instructions which caused problems on Windows.
+    
+    Details:
+    - The context intialization for `armsve` was using the HWCAP functionality of Linux to check if SVE instructions are actually available, since these are used to determine the register blocksizes. Naturally, this causes problems on Windows.
+    - Instead, use functions from `bli_cpuid.c` to check for SVE. On Windows, no check is actually done and SVE is never detected.
+    - In the case that the user specifically requests the `armsve` config on Windows, only enable this check for the whole `arm64` family and just assume SVE is available otherwise.
+    
+    * Blacklist armsve on Windows.
+    
+    (cherry picked from commit 37e52a613a6fec3fe1cde0ca018498a16b28a5dc)
+
+commit 4715e59ebdc4fc710b5f53df4c1bc66374654046
+Author: Devin Matthews <damatthews@smu.edu>
+Date:   Sun Mar 2 08:50:37 2025 -0600
+
+    Fix problem in `bli_obj_imag_part`. (#861)
+    
+    Details:
+    - When adjusting the buffer to point to the first imaginary element, the function `bli_obj_buffer_at_off` was used which includes and currently set offsets, but then `bli_obj_set_buffer` was used which is the offset *before* applying offsets.
+    - Now a matching `bli_obj_buffer` call is used to avoid any offsets.
+    
+    (cherry picked from commit 97084c75acd0ed104efc5da4dac0fb38a4a044f1)
+
+commit d3fa776b2d374a072403e8796d5e4570461e683b
+Author: Devin Matthews <damatthews@smu.edu>
+Date:   Thu Feb 27 13:48:17 2025 -0600
+
+    Add new level-0 macro layer. (#830)
+    
+    Details:
+    - Developed by @fgvanzee and @devinamatthews.
+    - Level-0 scalar macros have moved from a named-based system (e.g. `bli_dcopys( ... )`) to a macro argument-based system (`bli_tcopys( d,d, ... )`).
+    - All macros are explicitly mixed-type.
+    - All input and output operands can have a distinct type (precision and/or domain). Unnecessary computations and spurious NaN/Inf propagation are avoided in mixed-domain cases.
+    - All macros which do math (i.e. not copy/set/etc.) take an additional computational precision.
+    - Tile-level macros, 1m, broadcast-B, and other extensions are also included.
+    - All macros should correctly handle aliasing of input and output operands (this needs to be rigorously checked).
+    - The macros work generically over the defined types -- new types only need limited support (primarily conversion to other types and basic math).
+    - For code outside of core BLIS (optimized kernels, sandboxes, etc.), a selection of legacy macros have been added which translate to the new level-0 macros. Behavior is unchanged.
+    - A standalone, templated C++ testsuite for the level-0 macros has been added. It is currently included as part of the CircleCI tests.
+    - Const-correctness of level-0 macros is also checked.
+    
+    (cherry picked from commit a014a08189d05f45752f7ac23d8d42a24536fb93)
+
+commit 60119e7d9a85b8f14c45d049e5abd7a7c143e85c
+Author: Devin Matthews <damatthews@smu.edu>
+Date:   Wed Feb 19 13:53:39 2025 -0600
+
+    Update README.md
+    
+    Details:
+    - Add status badge for CircleCI.
+    - [ci skip]
+    
+    (cherry picked from commit 3c71737e426f8d567f1324b82609b4a61db670f8)
+
+commit 584a936d6bb4d148304de805e34d9e8f1e50854d
+Author: Devin Matthews <damatthews@smu.edu>
+Date:   Wed Feb 19 13:31:19 2025 -0600
+
+    Do not use symbol aliases on macOS. (#856)
+    
+    Details:
+    - The BLAS/CBLAS function `?gemmtr` is currently implemented as a symbol alias of the already-existing `?gemmt`. This does not work on macOS/Darwin.
+    - Instead, use a minimal wrapper function which calls the appropriate existing BLAS/CBLAS function.
+    - Also clean up the CBLAS prototypes a bit.
+    
+    (cherry picked from commit 14047f62d1fc746cbabe112197cfc1afe526a82a)
+
+commit e5400a74c3e681357031d27eb375b1eef7cae2f6
+Author: Devin Matthews <damatthews@smu.edu>
+Date:   Sat Feb 8 13:47:08 2025 -0600
+
+    Add CircleCI (#855)
+    
+    Details:
+    - This PR adds CircleCI testing in addition to TravisCI and Appveyor.
+    - All of the same tests as on Travis are run, except that different hardware typically ends up being used (usually Zen on Travis, Xeon Platinum on Circle). This has actually exposed a couple of bugs (see #850 and #852).
+    - The `travis` directory has been renamed to `ci` as it is now shared.
+    - Running SDE on CircleCI is a bit problematic because glibc changed how CPUID detection is done. This requires running some architectures with different hardware definition files and forcing a config via `BLIS_ARCH_TYPE`.
+    
+    (cherry picked from commit 40a52dc0289f27f74a43e886ae14bf11738db169)
+
+commit dffdaae41531ea2160cb21ae172d117dd896f3c4
+Author: Devin Matthews <damatthews@smu.edu>
+Date:   Thu Feb 6 23:22:24 2025 -0600
+
+    Fix problem with clang-14.0.0 and reference `gemm` ukr. (#854)
+    
+    Details:
+    - clang 14.0.0 apparently makes some invalid assumptions about whether
+      or not the AB microtile is initialized in the `gemm` reference
+      microkernel. This leads to the "scale by alpha" part doing something
+      strange (all sorts of random and even NaN values pop up). I do not
+      know why this only manifested for `ztrsm` on `skx` (in
+      `zgemm_skx_ref` via `zgemmtrsm_skx_ref`). See #852.
+    - Aliasing the AB microtile (in the proper datatype) as a pointer to
+      a raw character array, and then initializing the character array
+      with `= { 0 }` convinces the compiler to do the right thing.
+    - The problem did not occur in 14.0.6 or 15.0.7. It may only be a narrow
+      band of versions which are problematic.
+    - This commit adds the char array workaround and fixes #852.
+    
+    (cherry picked from commit 028be422e306986674f7b1d96b99153bf2a6477e)
+    (cherry picked from commit a0d7f26ba37689d351963c276711e4f51bf99e3e)
+
+commit c091c25d116179619ffd61d9824cba55372b6e52
+Author: Devin Matthews <damatthews@smu.edu>
+Date:   Wed Feb 5 16:10:37 2025 -0600
+
+    Increase the max size for stack buffers. (#851)
+    
+    Details:
+    - See #850 for details on the problem.
+    - This is a temporary fix which should work for sdcz data types.
+    - Altra architectures may still not fully work for MP/MD as the stack buffer size is hard-coded.
+    
+    (cherry picked from commit 5ad37a860b191f905a7ed895280a8057573ae909)
+
+commit 84e2ed773972276426ecf25b2037ec642d1ac15f
+Author: M. Zhou <cdluminate@gmail.com>
+Date:   Wed Feb 5 14:07:01 2025 -0800
+
+    Alias *gemmt_ as *gemmtr_ to fix lapack 3.12.1 compatibility. (#849)
+    
+    Details:
+    - Alias `?gemmt_` as `?gemmtr_` to fix lapack 3.12.1 compatibility. (Fixes #848)
+    - Add the `?gemmtr_ `and `cblas_?gemmtr` aliases to symbol list.
+    - Also alias `cblas_?gemmt` as `cblas_?gemmtr` for lapack 3.12.1 compatibility.
+    
+    (cherry picked from commit a6f2ce9dd53fbe099650d322fa69b21a3be10fb0)
+
+commit 9e96bcda6a126ff6bcba381bc2add2849cb792aa
+Author: Devin Matthews <damatthews@smu.edu>
+Date:   Thu Jan 16 17:07:44 2025 -0600
+
+    Create a new type to represent IDs for all kernels, blocksizes, etc.
+    
+    Details:
+    - Currently, all enums used to represent built-in kernel IDs, blocksizes, preferences, and operation IDs have a special member equal to `BLIS_VA_END`, which in turn is `(siz_t)-1`. In principle, this would force the underlying type used to represent the enum values to be as wide as `siz_t`, particularly when passed to the variadic function `bli_cntx_set_ukrs` and friends. User-registered kernels IDs and such are of type `siz_t` explicitly. However, gcc (12 and older), clang, and icx pass literal enum constants (e.g. `BLIS_MR`) that are small enough as `int` when 32-bit mode is used (`-m32`). This causes a misalignment of the parameters on the stack and ultimately a segfault. The problem also exists in 64-bit mode with clang and icx and on aarch64 with clang, as parameters far enough down the list to go on the stack do not get the upper 4 bytes initialized.
+    - This commit introduces a new type `kerid_t` which is always `uint32_t`. This type is used for all kernel, blocksize, preference, and operation IDs (including user-registered ones). It is also used for `BLIS_VA_END`.
+    - Now all enum values are always passed as 32-bit ints on all architectures.
+    - Fixes #839.
+    - [cherry-picked from 32cc0ae3]
+
+commit 19573faaba3baca0a58663eec4ad8716846bc811
+Author: Devin Matthews <damatthews@smu.edu>
+Date:   Tue Jan 14 18:18:59 2025 -0600
+
+    CHANGELOG update (2.0-rc0)
+
+commit 215b76cfd82ce78fdbbd6786a3743ef6ae444f9a
+Author: Devin Matthews <damatthews@smu.edu>
+Date:   Tue Jan 14 18:18:58 2025 -0600
+
+    Version file update (2.0-rc0)
+
+commit 790b995f8f351d0147d3c9d781c3dab549317af1
+Author: Devin Matthews <damatthews@smu.edu>
+Date:   Tue Jan 14 18:15:40 2025 -0600
+
+    ReleaseNotes.md update.
+
+commit 0ef4580a5d459270af6e9ee2971c14bb91315fb8
+Author: Devin Matthews <damatthews@smu.edu>
+Date:   Tue Jan 14 17:17:36 2025 -0600
+
+    Add documentation for plugins (#820)
+    
+    Add documentation for the plugin system and for modifying the control tree to make custom operations.
+    
+    Details:
+    - `docs/PluginHowTo.md` describes in a "tutorial style" how to implement a custom BLAS-like operation by creating a plugin and then modifying the `gemm` control tree to achieve the desired effect.
+    - Briefly, plugins allow users to add new kernels and associated block sizes/preferences to BLIS without modifying the BLIS source code. User-provided kernels are compiled using the BLIS build system for configured architectures and selected at runtime based on the actual hardware.
+    - To implement custom operations, users can combine their own kernels (and/or existing BLIS kernels) with a customized control tree, which represents the specific algorithmic steps. Users can customize the kernels to be used for packing and for computation, extra information passed to kernels (e.g. additional parameters or data), block sizes, etc. An API is provided for modifying the default `gemm` control tree (also used for other level-3 operations, except `trsm`).
+    - [cherry-picked from 5cb70d8e]
+
+commit 1426d6fe5ffb5a90514cf3cf0b248322e1d172bd
+Author: Devin Matthews <damatthews@smu.edu>
+Date:   Tue Jan 14 17:05:06 2025 -0600
+
+    CREDITS file update.
+
+commit b36bc95693091d1777b74eeb14d29ac8e76760a3
+Author: Devin Matthews <damatthews@smu.edu>
+Date:   Thu Oct 10 14:48:45 2024 -0500
+
+    Fix some aspects of the control tre/plugin infrastructure (#827)
+    
+    Details:
+    - Use configure-time variable substitution rather than the PNAME macro
+      to generate symbol names in plugins. This makes it much easier for
+      uses to see what names their symbols will have (and to change them
+      if desired).
+    - Use 'siz_t' rather than 'ukr_t' for anything dealing with kernel IDs
+      (and similar for blocksizes and kernel preferences). Because users
+      can now register new kernels, the values of the IDs for their custom
+      kernels are no longer enumerated in 'ukr_t', which causes type
+      conversion problems. This requires also being careful about the type
+      of BLIS_VA_END and forcing existing enumerations like 'ukr_t' to be
+      represented using integers of the same width as 'siz_t'.
+    - Modify the gemm control tree initialization function to indicate
+      whether or not the operation as a whole was transposed. This is
+      needed if users have to treat the initial A and B differently in the
+      control tree, for example in a tensor times matrix operation (if
+      transposed to matrix times tensor, we need to know which "matrix"
+      object is now the tensor).
+
+commit 8d9be878b1a59aba401fd0d7b1b24c34526f0e81
+Author: Field G. Van Zee <fgvanzee@gmail.com>
+Date:   Thu Aug 8 14:41:30 2024 -0500
+
+    Flatten cblas.h immediately after blis.h. (#819)
+    
+    Details:
+    - Previously, if the user enabled CBLAS via 'configure --enable-cblas'
+      and then ran 'make', the flattened blis.h header file would be created
+      immediately, but the flattened cblas.h header file would not be
+      created until 'make install' was run. This was happening because
+      nothing in the BLIS build process (except installation) depended on
+      the flattened cblas.h (whereas *everything* depends on the flattened
+      blis.h, and therefore it was being created first). This behavior can
+      be confusing to application developers who could reasonably expect
+      that the flattened cblas.h header would be available (to inspect or
+      use) prior to running 'make install'.
+    - This commit fixes the aforementioned issue by (1) adding cblas.h (if
+      CBLAS is enabled) as a dependency to all of the build rules for core
+      framework object files, and (2) making the flattened blis.h a
+      prerequisite for flattening cblas.h. The upshot is that (1) ensures
+      that the flattened cblas.h is created around the the same time that
+      the flattened blis.h is created, and (2) ensures that the two headers
+      are flattened sequentially (first blis.h and then cblas.h) even when
+      using 'make -j[n]', which ensures that the output of the two processes
+      do not comingle.
+    - Thanks to Jeff Diamond for reporting this issue.
+
+commit a822cb2e22b7ac0c6aec4d477f93301ccf65a296
+Author: Field G. Van Zee <fgvanzee@gmail.com>
+Date:   Thu Aug 8 13:34:37 2024 -0500
+
+    Fixed out-of-bounds read bug in sup haswell ukr. (#824)
+    
+    Details:
+    - Fixed a bug in the bli_sgemmsup_rd_haswell_asm_1x16n() millikernel.
+      The kernel was erroneously performing an out-of-bounds read whenever
+      the singleton edge case loop executed (that is, whenever the k
+      dimension of the millikernel problem was not a multiple of 8). This
+      OOB error was the result of a copy-paste bug; when developing the
+      s1x16n function, I started from a copy of the s2x16n function, but
+      then failed to delete the instruction that reads the second element
+      of A in the code that handles the PR loop's edge case. Thanks to
+      @j-bm for reporting this bug in Issue #821 and helping narrow down
+      the cause to the rax register.
+    - CREDITS file update.
+
+commit 8820f8f91efd32e38e2995e73323656ef767bbd8
+Author: Field G. Van Zee <fgvanzee@gmail.com>
+Date:   Tue Jun 25 22:56:23 2024 -0500
+
+    Fixed typo in 4158930; variable renames. (#815)
+    
+    Details:
+    - Fixed a typo in the "./configure --help" output for the ScaLAPACK
+      compatibility option implemented in 4158930.
+    - Trivial variable renames.
+
+commit 31ecf820b9eb3368ad907ae6b192bf7397ebc92c
+Author: Devin Matthews <damatthews@smu.edu>
+Date:   Thu Jun 20 18:23:23 2024 -0500
+
+    Fix a bug in the piledriver microkernels. (#814)
+    
+    Details:
+    - At some point, the piledriver (and bulldozer and excavator)
+      microkernel tests via SDE had been removed from Travis CI testing.
+      This PR re-enables them.
+    - A bug in the piledriver complex gemm microkernels has also been
+      fixed. The `beta*C` product was not being correctly added to the `A*B`
+      product before writing back out to memory.
+    - Fixes #811.
+
+commit 415893066e966159799d96166cadcf9bb5535b1c
+Author: Devin Matthews <damatthews@smu.edu>
+Date:   Tue Jun 18 22:03:32 2024 -0500
+
+    Add ScaLAPACK compatibility mode. (#813)
+    
+    Details:
+    - Add configure options `--enable-scalapack-compat` and `--disabled-scalapack-compat`
+      (default disabled).
+    - Add a macro `BLIS_{ENABLE,DISABLE}_SCALAPACK_COMPAT` to bli_config.h.
+    - This option and macro control any changes to the API necessary to maintain
+      compatibility with ScaLAPACK. Currently, this only means disabling the complex
+      versions of `syr`, `syr2`, and `symv`. In the future, other changes could be
+      controlled by the same flag.
+    - Complex `syr2` wasn't enabled at the same time that complex `syr` and `symv` were.
+      This is now corrected.
+
+commit 5cbec6503de335b3b63fa5d4f388fddd3aff2b61
+Author: Devin Matthews <damatthews@smu.edu>
+Date:   Tue Jun 4 11:30:22 2024 -0500
+
+    Update CREDITS
+
+commit 729c57c15aa50030145ff702626c31839ded3502
+Author: AngryLoki <AngryLoki@users.noreply.github.com>
+Date:   Wed Jun 5 00:28:41 2024 +0800
+
+    Fix SyntaxWarning messages from python 3.12 (#809)
+    
+    Details:
+    - When using regexes in Python, certain characters need backslash escaping, e.g.:
+      ```python
+      regex = re.compile( '^[\s]*#include (["<])([\w\.\-/]*)([">])' )
+      ```
+      However, technically escape sequences like `\s` are not valid and should actually be double-escaped: `\\s`.
+      Python 3.12 now warns about such escape sequences, and in a later version these warning will be promoted
+      to errors. See also: https://docs.python.org/dev/whatsnew/3.12.html#other-language-changes. The fix here
+      is to use Python's "raw strings" to avoid double-escaping. This issue can be checked for all files in the current
+      directory with the command `python -m compileall -d . -f -q .`
+    - Thanks to @AngryLoki for the fix.
+
+commit 6d0ab74f6975fdf4d19cee06d946b09b6ca89656
+Author: Field G. Van Zee <fgvanzee@gmail.com>
+Date:   Mon May 6 16:02:03 2024 -0500
+
+    Updates to README.md section on downloading.
+    
+    Details:
+    - Updated the text in README.md in the "How to Download BLIS" section.
+      The new text no longer recommends that the reader use the 'master'
+      branch over official releases, as the previous text did. The text was
+      tweaked since (a) the 'master' branch is now akin to a development
+      branch, and (b) the reader will no longer forgo bugfixes by sticking
+      to official releases since we will (going forward) publish bugfix
+      releases for the most recent version.
+
+commit 01e151a9658cbe07ee0cac8b03fa13fef26df19e
+Author: Field G. Van Zee <fgvanzee@gmail.com>
+Date:   Mon May 6 15:37:27 2024 -0500
+
+    Updated RELEASING file; fixes to ReleaseNotes.md.
+    
+    Details:
+    - Updated RELEASING file to reflect new release protocols, given the
+      more sophisticated policy of maintaining release candidate branches
+      separate from 'master' (which is now more akin to a development
+      branch). Further refinements to this file will likely follow.
+    - Fixed typos in ReleaseNotes.md. Thanks to Robert van de Geijn for
+      reporting these.
+
+commit 06dddf1e51ccff70d77ee8cb731c3217e70eb730
+Author: Field G. Van Zee <fgvanzee@gmail.com>
+Date:   Mon May 6 13:47:42 2024 -0500
+
+    ReleaseNotes.md update.
+
+commit a876918c8c79a1c3d3d95de1f283350b7249b8ae
+Author: Field G. Van Zee <fgvanzee@gmail.com>
+Date:   Mon May 6 13:37:48 2024 -0500
+
+    CHANGELOG update (1.0)
+
+commit c2af113c7ba6d0dcc128ba36ec6e140d89180cf3
 Author: Field G. Van Zee <fgvanzee@gmail.com>
 Date:   Mon May 6 13:37:47 2024 -0500
 
     Version file update (1.0)
 
-commit 5ab286f61525f8ead35ecc258305a5ccd4ee096b (origin/master, origin/HEAD)
+commit 5ab286f61525f8ead35ecc258305a5ccd4ee096b
 Author: Field G. Van Zee <fgvanzee@gmail.com>
 Date:   Mon May 6 13:14:52 2024 -0500
 
@@ -453,7 +1118,7 @@ Date:   Tue Nov 21 12:18:07 2023 -0600
       bli_creal()/bli_cimag() and bli_zreal()/bli_zimag() are no longer
       interchangeable.
 
-commit f7ce54a252028483e4c6af619015eb22063d5541 (origin/1.0-rc0)
+commit f7ce54a252028483e4c6af619015eb22063d5541
 Author: Field G. Van Zee <fgvanzee@gmail.com>
 Date:   Fri Nov 3 15:52:57 2023 -0500
 
@@ -481,7 +1146,7 @@ Date:   Fri Nov 3 13:30:31 2023 -0700
     - Special thanks to Lee Killough, Devin Matthews, and Angelika Schwarz
       for their engagement on this commit.
 
-commit 7a87e57b69d697a9b06231a5c0423c00fa375dc1 (origin/10.0-rc0)
+commit 7a87e57b69d697a9b06231a5c0423c00fa375dc1
 Author: Srinivas Yadav <43375352+srinivasyadav18@users.noreply.github.com>
 Date:   Sat Oct 14 02:05:41 2023 -0500
 
@@ -827,7 +1492,7 @@ Date:   Wed Jul 26 14:37:08 2023 -0500
       performance in BLIS.
     - Move RISC-V autodetect header files to build/detect/riscv/.
 
-commit a0b04e3c007f1207e5678bf20c07752906742fb7 (origin/aocl-blas, aocl-blas)
+commit a0b04e3c007f1207e5678bf20c07752906742fb7
 Author: Field G. Van Zee <field@cs.utexas.edu>
 Date:   Mon Jun 26 17:59:21 2023 -0500
 
@@ -1165,7 +1830,7 @@ Date:   Fri Mar 24 20:05:13 2023 -0500
       scheduled to be built. Thanks to Nick Knight for reporting this issue.
     - CREDITS file update.
 
-commit 72c37eb80f964b7840377076e5009aec5b29d320 (origin/riscv)
+commit 72c37eb80f964b7840377076e5009aec5b29d320
 Author: Lee Killough <15950023+leekillough@users.noreply.github.com>
 Date:   Thu Mar 23 16:01:55 2023 -0500
 
@@ -2956,7 +3621,7 @@ Date:   Wed Apr 13 15:59:06 2022 -0500
       initialization statements.
     - Whitespace changes.
 
-commit ae10d9495486f589ed0320f0151b2d195574f1cf (origin/amd)
+commit ae10d9495486f589ed0320f0151b2d195574f1cf
 Author: Devin Matthews <damatthews@smu.edu>
 Date:   Wed Apr 6 20:31:11 2022 -0500
 
@@ -3008,7 +3673,7 @@ Date:   Fri Apr 1 08:12:06 2022 -0500
 
     CHANGELOG update (0.9.0)
 
-commit 14c86f66b20901b60ee276da355c1b62642c18d2 (tag: 0.9.0)
+commit 14c86f66b20901b60ee276da355c1b62642c18d2
 Author: Field G. Van Zee <field@cs.utexas.edu>
 Date:   Fri Apr 1 08:12:06 2022 -0500
 
@@ -4066,7 +4731,7 @@ Date:   Thu Oct 7 13:47:22 2021 -0500
     
     ARMv8 PACKM and GEMMSUP Kernels + Apple Firestorm Subconfig
 
-commit 2329d99016fe1aeb86da4552295f497543cea311 (origin/1m_row_col_problem)
+commit 2329d99016fe1aeb86da4552295f497543cea311
 Author: Devin Matthews <damatthews@smu.edu>
 Date:   Thu Oct 7 12:37:58 2021 -0500
 
@@ -5886,7 +6551,7 @@ Date:   Mon Mar 22 17:42:33 2021 -0500
 
     CHANGELOG update (0.8.1)
 
-commit 8535b3e11d2297854991c4272932ce4974dda629 (tag: 0.8.1)
+commit 8535b3e11d2297854991c4272932ce4974dda629
 Author: Field G. Van Zee <field@cs.utexas.edu>
 Date:   Mon Mar 22 17:42:33 2021 -0500
 
@@ -6433,7 +7098,7 @@ Date:   Thu Nov 19 13:33:37 2020 -0600
 
     CHANGELOG update (0.8.0)
 
-commit 9b387f6d5a010969727ec583c0cdd067a5274ed8 (tag: 0.8.0)
+commit 9b387f6d5a010969727ec583c0cdd067a5274ed8
 Author: Field G. Van Zee <field@cs.utexas.edu>
 Date:   Thu Nov 19 13:33:37 2020 -0600
 
@@ -7613,7 +8278,7 @@ Date:   Tue Apr 7 14:41:45 2020 -0500
 
     CHANGELOG update (0.7.0)
 
-commit 68b88aca6692c75a9f686187e6c4a4e196ae60a9 (tag: 0.7.0)
+commit 68b88aca6692c75a9f686187e6c4a4e196ae60a9
 Author: Field G. Van Zee <field@cs.utexas.edu>
 Date:   Tue Apr 7 14:41:44 2020 -0500
 
@@ -7992,7 +8657,7 @@ Date:   Tue Jan 14 16:01:34 2020 -0600
 
     CHANGELOG update (0.6.1)
 
-commit 10949f528c5ffc5c3a2cad47fe16a802afb021be (tag: 0.6.1)
+commit 10949f528c5ffc5c3a2cad47fe16a802afb021be
 Author: Field G. Van Zee <field@cs.utexas.edu>
 Date:   Tue Jan 14 16:01:33 2020 -0600
 
@@ -9383,7 +10048,7 @@ Date:   Mon Jun 3 18:37:20 2019 -0500
 
     CHANGELOG update (0.6.0)
 
-commit 18c876b989fd0dcaa27becd14e4f16bdac7e89b3 (tag: 0.6.0)
+commit 18c876b989fd0dcaa27becd14e4f16bdac7e89b3
 Author: Field G. Van Zee <field@cs.utexas.edu>
 Date:   Mon Jun 3 18:37:19 2019 -0500
 
@@ -9471,7 +10136,7 @@ Date:   Fri May 31 12:22:44 2019 +0530
     
     Change-Id: I24fd0bf99216f315e49f1c74c44c3feaffd7078d
 
-commit abd8a9fa7df4569aa2711964c19888b8e248901f (origin/pfhp)
+commit abd8a9fa7df4569aa2711964c19888b8e248901f
 Author: Field G. Van Zee <field@cs.utexas.edu>
 Date:   Tue May 28 12:49:44 2019 -0500
 
@@ -10275,7 +10940,7 @@ Date:   Tue Mar 19 17:07:20 2019 -0500
 
     CHANGELOG update (0.5.2)
 
-commit 9204cd0cb0cc27790b8b5a2deb0233acd9edeb9b (tag: 0.5.2)
+commit 9204cd0cb0cc27790b8b5a2deb0233acd9edeb9b
 Author: Field G. Van Zee <field@cs.utexas.edu>
 Date:   Tue Mar 19 17:07:18 2019 -0500
 
@@ -11392,7 +12057,7 @@ Date:   Tue Dec 18 14:56:20 2018 -0600
 
     CHANGELOG update (0.5.1)
 
-commit e0408c3ca3d53bc8e6fedac46ea42c86e06c922d (tag: 0.5.1)
+commit e0408c3ca3d53bc8e6fedac46ea42c86e06c922d
 Author: Field G. Van Zee <field@cs.utexas.edu>
 Date:   Tue Dec 18 14:56:16 2018 -0600
 
@@ -12130,13 +12795,13 @@ Date:   Fri Oct 26 17:07:15 2018 -0500
       output.
     - Very minor edits to docs/MixedDatatypes.md.
 
-commit e90e7f309b3f2760a01e8e09a29bf702754fa2b5 (origin/win-pthreads)
+commit e90e7f309b3f2760a01e8e09a29bf702754fa2b5
 Author: Field G. Van Zee <field@cs.utexas.edu>
 Date:   Thu Oct 25 14:09:43 2018 -0500
 
     CHANGELOG update (0.5.0)
 
-commit be7c57819cfd48adb175d9a480cc9f37928645c1 (tag: 0.5.0)
+commit be7c57819cfd48adb175d9a480cc9f37928645c1
 Author: Field G. Van Zee <field@cs.utexas.edu>
 Date:   Thu Oct 25 14:09:40 2018 -0500
 
@@ -13446,7 +14111,7 @@ Date:   Thu Aug 30 15:14:02 2018 -0500
 
     CHANGELOG update (0.4.1)
 
-commit 10fd614031307c46db3d893528d4e5fc31f490b3 (tag: 0.4.1)
+commit 10fd614031307c46db3d893528d4e5fc31f490b3
 Author: Field G. Van Zee <field@cs.utexas.edu>
 Date:   Thu Aug 30 15:13:59 2018 -0500
 
@@ -14042,7 +14707,7 @@ Date:   Fri Jul 27 16:10:46 2018 -0500
 
     CHANGELOG update (0.4.0)
 
-commit 4ad61ce905d250dd3ef197f0d06a69ce6d99d309 (tag: 0.4.0)
+commit 4ad61ce905d250dd3ef197f0d06a69ce6d99d309
 Author: Field G. Van Zee <field@cs.utexas.edu>
 Date:   Fri Jul 27 16:10:43 2018 -0500
 
@@ -16233,7 +16898,7 @@ Date:   Sat Apr 28 14:07:34 2018 -0500
 
     CHANGELOG update (0.3.2)
 
-commit 2fb440876690bdcec0c11a30e2b33ad100bab529 (tag: 0.3.2)
+commit 2fb440876690bdcec0c11a30e2b33ad100bab529
 Author: Field G. Van Zee <field@cs.utexas.edu>
 Date:   Sat Apr 28 14:07:31 2018 -0500
 
@@ -16647,7 +17312,7 @@ Date:   Wed Apr 4 17:13:15 2018 -0500
 
     CHANGELOG update (0.3.1)
 
-commit 1f28d7c86e17730f05bd239c8e8d67e3e7510a4f (tag: 0.3.1)
+commit 1f28d7c86e17730f05bd239c8e8d67e3e7510a4f
 Author: Field G. Van Zee <field@cs.utexas.edu>
 Date:   Wed Apr 4 17:13:15 2018 -0500
 
@@ -17286,7 +17951,7 @@ Date:   Wed Feb 28 15:30:14 2018 -0600
       bli_cgemm_zen_asm_3x8() and bli_zgemm_zen_asm_3x4(), in
       bli_cntx_init_zen.c. This was actually intended for 1681333.
 
-commit 709f8361ebc90b96b02ebe5c5ffb6fc3b1b25e58 (tag: 0.3.0)
+commit 709f8361ebc90b96b02ebe5c5ffb6fc3b1b25e58
 Author: Field G. Van Zee <field@cs.utexas.edu>
 Date:   Fri Feb 23 17:42:48 2018 -0600
 
@@ -17334,7 +17999,7 @@ Date:   Fri Feb 23 16:33:32 2018 -0600
       contained. To remedy this situation, we now selectively use movss to
       load any element that could be the last element in the matrix.
 
-commit 5112e1859e7f8888f5555eb7bc02bd9fab9b4442 (origin/rt)
+commit 5112e1859e7f8888f5555eb7bc02bd9fab9b4442
 Author: Field G. Van Zee <field@cs.utexas.edu>
 Date:   Fri Feb 23 14:31:26 2018 -0600
 
@@ -17615,7 +18280,7 @@ Date:   Sat Dec 23 15:32:03 2017 -0600
       is used by the auto-detection script to printf() the name of the
       sub-configuration corresponding to the detected hardware.
 
-commit 9804adfd405056ec332bb8e13d68c7b52bd3a6c1 (origin/selfinit)
+commit 9804adfd405056ec332bb8e13d68c7b52bd3a6c1
 Author: Field G. Van Zee <field@cs.utexas.edu>
 Date:   Thu Dec 21 19:22:57 2017 -0600
 
@@ -17752,7 +18417,7 @@ Date:   Thu Dec 14 11:27:19 2017 -0600
 
     Merge branch 'master' into selfinit
 
-commit a32e8a47c022b6071302b2956af5728976c83ca9 (origin/travis)
+commit a32e8a47c022b6071302b2956af5728976c83ca9
 Author: Field G. Van Zee <field@cs.utexas.edu>
 Date:   Wed Dec 13 16:31:36 2017 -0600
 
@@ -20145,7 +20810,7 @@ Date:   Tue May 2 16:38:43 2017 -0500
 
     CHANGELOG update (0.2.2)
 
-commit 940a707ac78de975110e17c95765e65b89aa5e10 (tag: 0.2.2)
+commit 940a707ac78de975110e17c95765e65b89aa5e10
 Author: Field G. Van Zee <field@cs.utexas.edu>
 Date:   Tue May 2 16:38:42 2017 -0500
 
@@ -21165,7 +21830,7 @@ Date:   Wed Oct 5 14:41:35 2016 -0500
 
     CHANGELOG update (0.2.1)
 
-commit 866b2dde3f41760121115fb25f096d4344e8b4f9 (tag: 0.2.1)
+commit 866b2dde3f41760121115fb25f096d4344e8b4f9
 Author: Field G. Van Zee <field@cs.utexas.edu>
 Date:   Wed Oct 5 14:41:34 2016 -0500
 
@@ -21178,7 +21843,7 @@ Date:   Wed Oct 5 13:35:01 2016 -0500
 
     Merge branch 'compose'
 
-commit 6f71cd344951854e4cff9ea21bbdfe536e72611d (origin/compose)
+commit 6f71cd344951854e4cff9ea21bbdfe536e72611d
 Merge: c0630c40 8d55033c
 Author: Field G. Van Zee <field@cs.utexas.edu>
 Date:   Tue Oct 4 15:53:46 2016 -0500
@@ -22865,7 +23530,7 @@ Date:   Mon Apr 11 17:32:13 2016 -0500
 
     CHANGELOG update (0.2.0)
 
-commit 898614a555ea0aa7de4ca07bb3cb8f5708b6a002 (tag: 0.2.0)
+commit 898614a555ea0aa7de4ca07bb3cb8f5708b6a002
 Author: Field G. Van Zee <field@cs.utexas.edu>
 Date:   Mon Apr 11 17:32:09 2016 -0500
 
@@ -23678,7 +24343,7 @@ Date:   Wed Jul 29 13:31:12 2015 -0500
 
     CHANGELOG update (0.1.8)
 
-commit 47caa33485b91ea6f2a5e386e61210c90c5f489f (tag: 0.1.8)
+commit 47caa33485b91ea6f2a5e386e61210c90c5f489f
 Author: Field G. Van Zee <field@cs.utexas.edu>
 Date:   Wed Jul 29 13:31:09 2015 -0500
 
@@ -23726,7 +24391,7 @@ Date:   Fri Jun 19 12:01:50 2015 -0500
 
     CHANGELOG update (0.1.7)
 
-commit 267253de8a7be546ce87626443ee38701c1d411f (tag: 0.1.7)
+commit 267253de8a7be546ce87626443ee38701c1d411f
 Author: Field G. Van Zee <field@cs.utexas.edu>
 Date:   Fri Jun 19 12:01:49 2015 -0500
 
@@ -24541,7 +25206,7 @@ Date:   Thu Oct 23 11:35:48 2014 -0500
 
     CHANGELOG update (0.1.6)
 
-commit 38ea5022e4ed846112198c4e1672fcdaeb90dc71 (tag: 0.1.6)
+commit 38ea5022e4ed846112198c4e1672fcdaeb90dc71
 Author: Field G. Van Zee <field@cs.utexas.edu>
 Date:   Thu Oct 23 11:35:45 2014 -0500
 
@@ -25491,7 +26156,7 @@ Date:   Mon Aug 4 16:01:59 2014 -0500
 
     CHANGELOG update (0.1.5)
 
-commit bde56d0ecfd0ec20330fac290b91a6dca0cf94e9 (tag: 0.1.5)
+commit bde56d0ecfd0ec20330fac290b91a6dca0cf94e9
 Author: Field G. Van Zee <field@cs.utexas.edu>
 Date:   Mon Aug 4 16:01:58 2014 -0500
 
@@ -25640,7 +26305,7 @@ Date:   Sun Jul 27 18:20:13 2014 -0500
 
     CHANGELOG update (0.1.4)
 
-commit a7537071b152ecff671f8716595d37dc09e4fd51 (tag: 0.1.4)
+commit a7537071b152ecff671f8716595d37dc09e4fd51
 Author: Field G. Van Zee <field@cs.utexas.edu>
 Date:   Sun Jul 27 18:20:12 2014 -0500
 
@@ -26039,7 +26704,7 @@ Date:   Mon Jun 23 13:48:17 2014 -0500
 
     CHANGELOG update (0.1.3)
 
-commit 036cc634918463b1caa0fd89c9a211f2f5639af7 (tag: 0.1.3)
+commit 036cc634918463b1caa0fd89c9a211f2f5639af7
 Author: Field G. Van Zee <field@cs.utexas.edu>
 Date:   Mon Jun 23 13:48:17 2014 -0500
 
@@ -26172,7 +26837,7 @@ Date:   Thu Jun 5 10:54:16 2014 -0500
 
     CHANGELOG update (for 0.1.2).
 
-commit 00f232f8ed1f7c41619b12ebf779ebe2c3b2d3cd (tag: 0.1.2)
+commit 00f232f8ed1f7c41619b12ebf779ebe2c3b2d3cd
 Author: Tyler Smith <tms@cs.utexas.edu>
 Date:   Mon Jun 2 13:40:57 2014 -0500
 
@@ -26800,7 +27465,7 @@ Date:   Tue Feb 25 17:58:42 2014 -0600
 
     CHANGELOG update (for 0.1.1).
 
-commit fde5f1fdece19881f50b142e8611b772a647e6d2 (tag: 0.1.1)
+commit fde5f1fdece19881f50b142e8611b772a647e6d2
 Author: Field G. Van Zee <field@cs.utexas.edu>
 Date:   Tue Feb 25 13:34:56 2014 -0600
 
@@ -27714,7 +28379,7 @@ Date:   Mon Nov 11 10:15:40 2013 -0600
 
     CHANGELOG update (for 0.1.0).
 
-commit 089048d5895a30221b6b1976c9be93ad6443420d (tag: 0.1.0)
+commit 089048d5895a30221b6b1976c9be93ad6443420d
 Author: Field G. Van Zee <field@cs.utexas.edu>
 Date:   Sat Nov 9 17:18:00 2013 -0600
 
@@ -28429,7 +29094,7 @@ Date:   Fri Jul 19 17:15:03 2013 -0500
 
     CHANGELOG update (for 0.0.9).
 
-commit 0680916fdd532f7a4716b11a2515243b2c08d00f (tag: 0.0.9)
+commit 0680916fdd532f7a4716b11a2515243b2c08d00f
 Author: Field G. Van Zee <field@cs.utexas.edu>
 Date:   Thu Jul 18 18:04:34 2013 -0500
 
@@ -28667,7 +29332,7 @@ Date:   Wed Jun 12 16:40:04 2013 -0500
 
     CHANGELOG update.
 
-commit 5b641c3bab31eac6a1795b9f6e3f86c59651ca50 (tag: 0.0.8)
+commit 5b641c3bab31eac6a1795b9f6e3f86c59651ca50
 Author: Field G. Van Zee <field@cs.utexas.edu>
 Date:   Wed Jun 12 16:02:12 2013 -0500
 
@@ -28854,7 +29519,7 @@ Date:   Wed May 1 15:00:30 2013 -0500
 
     CHANGELOG update.
 
-commit 6bfa96f84887dec0b4cf8be5d38dd634c2f8951d (tag: 0.0.7)
+commit 6bfa96f84887dec0b4cf8be5d38dd634c2f8951d
 Author: Field G. Van Zee <field@cs.utexas.edu>
 Date:   Tue Apr 30 19:35:54 2013 -0500
 
@@ -29236,7 +29901,7 @@ Date:   Sat Apr 13 16:53:16 2013 -0500
 
     CHANGELOG update.
 
-commit ec16c52f2ecf419c749175ce0a297441c10f1c68 (tag: 0.0.6)
+commit ec16c52f2ecf419c749175ce0a297441c10f1c68
 Author: Field G. Van Zee <field@cs.utexas.edu>
 Date:   Sat Apr 13 16:41:16 2013 -0500
 
@@ -29546,7 +30211,7 @@ Date:   Sun Mar 24 20:18:12 2013 -0500
 
     CHANGELOG update.
 
-commit b65cdc57d9e51fa00e3c03539cfb7e045707d0f4 (tag: 0.0.5)
+commit b65cdc57d9e51fa00e3c03539cfb7e045707d0f4
 Author: Field G. Van Zee <field@cs.utexas.edu>
 Date:   Sun Mar 24 20:01:49 2013 -0500
 
@@ -29650,7 +30315,7 @@ Date:   Mon Mar 18 10:37:03 2013 -0500
 
     CHANGELOG update.
 
-commit e7d41229d3b1674e74f47d7f29fae004a745201a (tag: 0.0.4)
+commit e7d41229d3b1674e74f47d7f29fae004a745201a
 Author: Field G. Van Zee <field@cs.utexas.edu>
 Date:   Fri Mar 15 17:12:36 2013 -0500
 
@@ -29778,7 +30443,7 @@ Date:   Fri Feb 22 12:38:45 2013 -0600
       configuration directory (bl2_config.h, specifically) given that it can be
       expected to be tweaked by some developers.
 
-commit ede75693e5a36c6006087c4a7df834175b604504 (tag: 0.0.3)
+commit ede75693e5a36c6006087c4a7df834175b604504
 Author: Field G. Van Zee <field@cs.utexas.edu>
 Date:   Fri Feb 22 12:11:24 2013 -0600
 
@@ -29988,7 +30653,7 @@ Date:   Mon Feb 11 13:38:07 2013 -0600
 
     CHANGELOG update.
 
-commit 768fcebaa8be0eb936a6e7a02cd8a19438c79d99 (tag: 0.0.2)
+commit 768fcebaa8be0eb936a6e7a02cd8a19438c79d99
 Author: Field G. Van Zee <field@cs.utexas.edu>
 Date:   Mon Feb 11 13:20:44 2013 -0600
 
@@ -30230,7 +30895,7 @@ Date:   Mon Dec 10 17:23:32 2012 -0600
 
     Minor updates towards to 0.0.1.
 
-commit 7ad4ebef38b8e6eea9b6091844ba7294ec870271 (tag: 0.0.1)
+commit 7ad4ebef38b8e6eea9b6091844ba7294ec870271
 Author: Field G. Van Zee <field@cs.utexas.edu>
 Date:   Mon Dec 10 16:18:40 2012 -0600
 
@@ -30298,7 +30963,7 @@ Date:   Thu Dec 6 14:27:11 2012 -0600
 
     Wrote first draft of INSTALL file.
 
-commit bcbe81235a35ccfdbcc2f2319a0ca6e04f75a785 (tag: 0.0.0)
+commit bcbe81235a35ccfdbcc2f2319a0ca6e04f75a785
 Author: Field G. Van Zee <field@cs.utexas.edu>
 Date:   Thu Dec 6 12:42:35 2012 -0600
 
