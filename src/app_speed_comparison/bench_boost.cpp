@@ -422,6 +422,9 @@ void run_boost_benchmarks(BenchmarkSuite& suite) {
         suite.add_result(BenchCategory::SOLVERS, "Boost", "Inverse", time);
     }
     
+    // Note: Boost uBLAS does not provide built-in Cholesky, QR, SVD, or Least Squares decompositions
+    // These advanced solver categories are not available for Boost uBLAS
+    
     // Note: Boost uBLAS does not provide eigenvalue solvers
     // EigenSolvers category not available for Boost
     

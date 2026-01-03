@@ -496,6 +496,71 @@ void run_gsl_benchmarks(BenchmarkSuite& suite) {
         suite.add_result(BenchCategory::SOLVERS, "GSL", "Inverse", time);
     }
     
+    // Test: Cholesky Decomposition
+    {
+        MatrixPtr A = random_spd_matrix(SOLVE_N);
+        
+        double time = benchmark([&]() {
+            MatrixPtr L(gsl_matrix_alloc(SOLVE_N, SOLVE_N));
+            gsl_matrix_memcpy(L.get(), A.get());
+            gsl_linalg_cholesky_decomp1(L.get());
+        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
+        
+        suite.add_result(BenchCategory::SOLVERS, "GSL", "Cholesky", time);
+    }
+    
+    // Test: QR Decomposition
+    {
+        MatrixPtr A = random_matrix(SOLVE_N, SOLVE_N);
+        
+        double time = benchmark([&]() {
+            MatrixPtr QR(gsl_matrix_alloc(SOLVE_N, SOLVE_N));
+            gsl_matrix_memcpy(QR.get(), A.get());
+            VectorPtr tau(gsl_vector_alloc(SOLVE_N));
+            gsl_linalg_QR_decomp(QR.get(), tau.get());
+        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
+        
+        suite.add_result(BenchCategory::SOLVERS, "GSL", "QR", time);
+    }
+    
+    // Test: SVD
+    {
+        MatrixPtr A = random_matrix(SOLVE_N, SOLVE_N);
+        
+        double time = benchmark([&]() {
+            MatrixPtr Acopy(gsl_matrix_alloc(SOLVE_N, SOLVE_N));
+            gsl_matrix_memcpy(Acopy.get(), A.get());
+            MatrixPtr V(gsl_matrix_alloc(SOLVE_N, SOLVE_N));
+            VectorPtr S(gsl_vector_alloc(SOLVE_N));
+            VectorPtr work(gsl_vector_alloc(SOLVE_N));
+            gsl_linalg_SV_decomp(Acopy.get(), V.get(), S.get(), work.get());
+        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
+        
+        suite.add_result(BenchCategory::SOLVERS, "GSL", "SVD", time);
+    }
+    
+    // Test: Least Squares (via QR)
+    {
+        const int M = SOLVE_N;
+        const int NN = SOLVE_N / 2;
+        MatrixPtr A = random_matrix(M, NN);
+        VectorPtr b = random_vector(M);
+        
+        double time = benchmark([&]() {
+            MatrixPtr Acopy(gsl_matrix_alloc(M, NN));
+            gsl_matrix_memcpy(Acopy.get(), A.get());
+            VectorPtr bcopy(gsl_vector_alloc(M));
+            gsl_vector_memcpy(bcopy.get(), b.get());
+            VectorPtr x(gsl_vector_alloc(NN));
+            VectorPtr residual(gsl_vector_alloc(M));
+            VectorPtr tau(gsl_vector_alloc(NN));
+            gsl_linalg_QR_decomp(Acopy.get(), tau.get());
+            gsl_linalg_QR_lssolve(Acopy.get(), tau.get(), bcopy.get(), x.get(), residual.get());
+        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
+        
+        suite.add_result(BenchCategory::SOLVERS, "GSL", "LstSq", time);
+    }
+    
     // =========================================================================
     //                         EIGENSOLVERS CATEGORY
     // =========================================================================

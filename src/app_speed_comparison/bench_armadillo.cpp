@@ -348,6 +348,58 @@ void run_armadillo_benchmarks(BenchmarkSuite& suite) {
         suite.add_result(BenchCategory::SOLVERS, "Armadillo", "Inverse", time);
     }
     
+    // Test: Cholesky Decomposition
+    {
+        arma::mat A = random_spd_matrix(SOLVE_N);
+        arma::mat L;
+        
+        double time = benchmark([&]() {
+            L = arma::chol(A, "lower");
+        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
+        
+        suite.add_result(BenchCategory::SOLVERS, "Armadillo", "Cholesky", time);
+    }
+    
+    // Test: QR Decomposition
+    {
+        arma::mat A = random_matrix(SOLVE_N, SOLVE_N);
+        arma::mat Q, R;
+        
+        double time = benchmark([&]() {
+            arma::qr(Q, R, A);
+        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
+        
+        suite.add_result(BenchCategory::SOLVERS, "Armadillo", "QR", time);
+    }
+    
+    // Test: SVD
+    {
+        arma::mat A = random_matrix(SOLVE_N, SOLVE_N);
+        arma::mat U, V;
+        arma::vec s;
+        
+        double time = benchmark([&]() {
+            arma::svd(U, s, V, A);
+        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
+        
+        suite.add_result(BenchCategory::SOLVERS, "Armadillo", "SVD", time);
+    }
+    
+    // Test: Least Squares
+    {
+        const int M = SOLVE_N;
+        const int NN = SOLVE_N / 2;
+        arma::mat A = random_matrix(M, NN);
+        arma::vec b = random_vector(M);
+        arma::vec x;
+        
+        double time = benchmark([&]() {
+            x = arma::solve(A, b);  // Automatically uses QR for overdetermined
+        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
+        
+        suite.add_result(BenchCategory::SOLVERS, "Armadillo", "LstSq", time);
+    }
+    
     // =========================================================================
     //                         EIGENSOLVERS CATEGORY
     // =========================================================================

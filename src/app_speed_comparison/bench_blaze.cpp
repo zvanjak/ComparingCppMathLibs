@@ -375,6 +375,35 @@ void run_blaze_benchmarks(BenchmarkSuite& suite) {
         suite.add_result(BenchCategory::SOLVERS, "Blaze", "Inverse", time);
     }
     
+    // Test: Cholesky Decomposition (LLH - lower triangular)
+    {
+        blaze::DynamicMatrix<double> A = random_spd_matrix(SOLVE_N);
+        blaze::DynamicMatrix<double> L;
+        
+        double time = benchmark([&]() {
+            L.resize(SOLVE_N, SOLVE_N);
+            blaze::llh(A, L);
+        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
+        
+        suite.add_result(BenchCategory::SOLVERS, "Blaze", "Cholesky", time);
+    }
+    
+    // Test: QR Decomposition
+    {
+        blaze::DynamicMatrix<double> A = random_matrix(SOLVE_N, SOLVE_N);
+        blaze::DynamicMatrix<double> Q;
+        blaze::DynamicMatrix<double> R;
+        
+        double time = benchmark([&]() {
+            blaze::qr(A, Q, R);
+        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
+        
+        suite.add_result(BenchCategory::SOLVERS, "Blaze", "QR", time);
+    }
+    
+    // Note: Blaze does not provide built-in SVD or general least squares
+    // SVD and LstSq categories not available for Blaze
+    
     // Note: Blaze does not provide eigenvalue solvers
     // EigenSolvers category not available for Blaze
     

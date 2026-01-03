@@ -386,6 +386,58 @@ void run_mml_benchmarks(BenchmarkSuite& suite) {
         suite.add_result(BenchCategory::SOLVERS, "MML", "Inverse", time);
     }
     
+    // Test: Cholesky Decomposition
+    {
+        Matrix<double> A = random_spd_matrix(SOLVE_N);
+        
+        double time = benchmark([&]() {
+            CholeskySolver<double> solver(A);
+            (void)solver;
+        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
+        
+        suite.add_result(BenchCategory::SOLVERS, "MML", "Cholesky", time);
+    }
+    
+    // Test: QR Decomposition
+    {
+        Matrix<double> A = random_matrix(SOLVE_N, SOLVE_N);
+        
+        double time = benchmark([&]() {
+            QRSolver<double> solver(A);
+            (void)solver;
+        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
+        
+        suite.add_result(BenchCategory::SOLVERS, "MML", "QR", time);
+    }
+    
+    // Test: SVD
+    {
+        Matrix<double> A = random_matrix(SOLVE_N, SOLVE_N);
+        
+        double time = benchmark([&]() {
+            SVDecompositionSolver solver(A);
+            (void)solver;
+        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
+        
+        suite.add_result(BenchCategory::SOLVERS, "MML", "SVD", time);
+    }
+    
+    // Test: Least Squares (via SVD)
+    {
+        const int M = SOLVE_N;
+        const int NN = SOLVE_N / 2;
+        Matrix<double> A = random_matrix(M, NN);
+        Vector<double> b = random_vector(M);
+        Vector<double> x;
+        
+        double time = benchmark([&]() {
+            SVDecompositionSolver solver(A);
+            x = solver.Solve(b);
+        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
+        
+        suite.add_result(BenchCategory::SOLVERS, "MML", "LstSq", time);
+    }
+    
     // =========================================================================
     //                         EIGENSOLVERS CATEGORY
     // =========================================================================

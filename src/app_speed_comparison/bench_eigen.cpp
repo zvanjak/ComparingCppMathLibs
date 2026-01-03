@@ -350,6 +350,57 @@ void run_eigen_benchmarks(BenchmarkSuite& suite) {
         suite.add_result(BenchCategory::SOLVERS, "Eigen", "Inverse", time);
     }
     
+    // Test: Cholesky Decomposition (LLT for SPD matrices)
+    {
+        Eigen::MatrixXd A = random_spd_matrix(SOLVE_N);
+        
+        double time = benchmark([&]() {
+            Eigen::LLT<Eigen::MatrixXd> llt(A);
+            (void)llt;
+        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
+        
+        suite.add_result(BenchCategory::SOLVERS, "Eigen", "Cholesky", time);
+    }
+    
+    // Test: QR Decomposition
+    {
+        Eigen::MatrixXd A = random_matrix(SOLVE_N, SOLVE_N);
+        
+        double time = benchmark([&]() {
+            Eigen::HouseholderQR<Eigen::MatrixXd> qr(A);
+            (void)qr;
+        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
+        
+        suite.add_result(BenchCategory::SOLVERS, "Eigen", "QR", time);
+    }
+    
+    // Test: SVD (JacobiSVD)
+    {
+        Eigen::MatrixXd A = random_matrix(SOLVE_N, SOLVE_N);
+        
+        double time = benchmark([&]() {
+            Eigen::JacobiSVD<Eigen::MatrixXd> svd(A, Eigen::ComputeFullU | Eigen::ComputeFullV);
+            (void)svd;
+        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
+        
+        suite.add_result(BenchCategory::SOLVERS, "Eigen", "SVD", time);
+    }
+    
+    // Test: Least Squares (via ColPivHouseholderQR)
+    {
+        const int M = SOLVE_N;
+        const int NN = SOLVE_N / 2;
+        Eigen::MatrixXd A = random_matrix(M, NN);
+        Eigen::VectorXd b = random_vector(M);
+        Eigen::VectorXd x;
+        
+        double time = benchmark([&]() {
+            x = A.colPivHouseholderQr().solve(b);
+        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
+        
+        suite.add_result(BenchCategory::SOLVERS, "Eigen", "LstSq", time);
+    }
+    
     // =========================================================================
     //                         EIGENSOLVERS CATEGORY
     // =========================================================================
