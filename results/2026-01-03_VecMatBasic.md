@@ -12,15 +12,17 @@ Basic vector and matrix operations on standard-sized data.
 
 ### Summary Table
 
-| Library   | Add      | DotProd  | Transpose | VecNorm  | **Avg Rank** |
-|-----------|----------|----------|-----------|----------|--------------|
-| MKL       | 0.05 ms  | 3.67 ms  | 0.20 ms   | 3.73 ms  | **1.0** 🥇   |
-| GSL       | 0.96 ms  | 3.76 ms  | 0.56 ms   | 3.83 ms  | **2.3** 🥈   |
-| MML       | 0.85 ms  | 6.71 ms  | 1.15 ms   | 6.74 ms  | **3.5**      |
-| Armadillo | 9.31 ms  | 3.82 ms  | 0.60 ms   | 8.80 ms  | **3.8**      |
-| Eigen     | 1.93 ms  | 7.90 ms  | 6.64 ms   | 4.66 ms  | **4.5**      |
-| Blaze     | 5.05 ms  | 41.68 ms | 2.32 ms   | 40.23 ms | **5.3**      |
-| Boost     | 11.85 ms | 20.01 ms | 8.53 ms   | 17.72 ms | **6.5**      |
+> 🥇 = 1st place | 🥈 = 2nd place | 🥉 = 3rd place (per column)
+
+| Library   | Add             | DotProd         | Transpose       | VecNorm         | **Avg Rank** |
+|-----------|-----------------|-----------------|-----------------|-----------------|--------------|
+| MKL       | 0.05 ms 🥇      | 3.67 ms 🥇      | 0.20 ms 🥇      | 3.73 ms 🥇      | **1.0** 🥇   |
+| GSL       | 0.96 ms 🥉      | 3.76 ms 🥈      | 0.56 ms 🥈      | 3.83 ms 🥈      | **2.3** 🥈   |
+| MML       | 0.85 ms 🥈      | 6.71 ms         | 1.15 ms         | 6.74 ms         | **3.5**      |
+| Armadillo | 9.31 ms         | 3.82 ms 🥉      | 0.60 ms 🥉      | 8.80 ms         | **3.8** 🥉   |
+| Eigen     | 1.93 ms         | 7.90 ms         | 6.64 ms         | 4.66 ms 🥉      | **4.5**      |
+| Blaze     | 5.05 ms         | 41.68 ms        | 2.32 ms         | 40.23 ms        | **5.3**      |
+| Boost     | 11.85 ms        | 20.01 ms        | 8.53 ms         | 17.72 ms        | **6.5**      |
 
 ### Individual Benchmarks
 
