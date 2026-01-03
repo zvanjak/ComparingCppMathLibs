@@ -85,6 +85,16 @@
             "console": "externalTerminal"
         },
         {
+            "name": "Win - Speed comparison Launch",
+            "type": "cppvsdbg",
+            "request": "launch",
+            "program": "${workspaceFolder}/build/src/app_speed_comparison/Debug/SpeedComparison.exe",
+            "args": [],
+            "stopAtEntry": false,
+            "environment": [],
+            "console": "externalTerminal"
+        },
+        {
             "name": "Mac - MML_DemoApp (lldb) Launch",
             "type": "cppdbg",
             "request": "launch",

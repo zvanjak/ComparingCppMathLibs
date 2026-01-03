@@ -1,0 +1,279 @@
+
+
+[1/7] Running MML benchmarks...
+  MML: Done
+[2/7] Running Eigen benchmarks...
+  Eigen: Done
+[3/7] Running GSL benchmarks...
+  GSL: Done
+[4/7] Running Boost uBLAS benchmarks...
+  Boost: Done
+[5/7] Running Armadillo benchmarks...
+  Armadillo: Done
+[6/7] Running Blaze benchmarks...
+  Blaze: Done
+[7/7] Running Intel MKL benchmarks...
+
+All benchmarks complete!
+
+================================================================================
+                    VecMatBasic BENCHMARK RESULTS
+================================================================================
+
+
+>>> Add <<<
+
+Library          Time (ms)       Speedup
+----------------------------------------
+MKL                   0.05       261.61x
+MML                   0.85        13.98x
+GSL                   0.96        12.34x
+Eigen                 1.93         6.13x
+Blaze                 5.05         2.35x
+Armadillo             9.31         1.27x
+Boost                11.85         1.00x
+
+>>> DotProd <<<
+
+Library          Time (ms)       Speedup
+----------------------------------------
+MKL                   3.67        11.35x
+GSL                   3.76        11.09x
+Armadillo             3.82        10.91x
+MML                   6.71         6.21x
+Eigen                 7.90         5.27x
+Boost                20.01         2.08x
+Blaze                41.68         1.00x
+
+>>> Transpose <<<
+
+Library          Time (ms)       Speedup
+----------------------------------------
+MKL                   0.20        41.87x
+GSL                   0.56        15.30x
+Armadillo             0.60        14.22x
+MML                   1.15         7.45x
+Blaze                 2.32         3.67x
+Eigen                 6.64         1.29x
+Boost                 8.53         1.00x
+
+>>> VecNorm <<<
+
+Library          Time (ms)       Speedup
+----------------------------------------
+MKL                   3.73        10.80x
+GSL                   3.83        10.51x
+Eigen                 4.66         8.63x
+MML                   6.74         5.97x
+Armadillo             8.80         4.57x
+Boost                17.72         2.27x
+Blaze                40.23         1.00x
+
+================================================================================
+                    VecMatAdvanced BENCHMARK RESULTS
+================================================================================
+
+
+>>> MatChain <<<
+
+Library          Time (ms)       Speedup
+----------------------------------------
+Armadillo           299.37        29.19x
+GSL                 491.78        17.77x
+MKL                 492.56        17.74x
+Blaze               523.99        16.68x
+MML                 602.33        14.51x
+Eigen              1518.97         5.75x
+Boost              8739.48         1.00x
+
+>>> MatExp <<<
+
+Library          Time (ms)       Speedup
+----------------------------------------
+Armadillo            10.79        74.44x
+MKL                  35.53        22.60x
+GSL                  37.70        21.30x
+Blaze                42.89        18.72x
+MML                  46.52        17.26x
+Eigen               119.88         6.70x
+Boost               802.87         1.00x
+
+>>> NBody <<<
+
+Library          Time (ms)       Speedup
+----------------------------------------
+GSL                 284.23        17.33x
+MML                 425.93        11.56x
+MKL                 519.75         9.48x
+Armadillo          1253.87         3.93x
+Eigen              1775.97         2.77x
+Blaze              2654.59         1.86x
+Boost              4925.25         1.00x
+
+>>> KMeans <<<
+
+Library          Time (ms)       Speedup
+----------------------------------------
+MKL                  94.51        20.51x
+MML                 124.10        15.62x
+GSL                 149.54        12.96x
+Eigen               383.24         5.06x
+Armadillo           572.59         3.38x
+Blaze              1234.40         1.57x
+Boost              1938.13         1.00x
+
+>>> RayTri <<<
+
+Library          Time (ms)       Speedup
+----------------------------------------
+MKL                1540.46        16.78x
+MML                3708.58         6.97x
+GSL                4319.96         5.98x
+Armadillo         15584.23         1.66x
+Eigen             17876.31         1.45x
+Boost             24910.64         1.04x
+Blaze             25852.14         1.00x
+
+================================================================================
+                    Solvers BENCHMARK RESULTS
+================================================================================
+
+
+>>> LinSolve <<<
+
+Library          Time (ms)       Speedup
+----------------------------------------
+MKL                   4.05      2399.76x
+Armadillo             4.58      2119.02x
+Blaze                36.15       268.57x
+GSL                  91.79       105.77x
+MML                 265.12        36.62x
+Eigen               497.66        19.51x
+Boost              9708.72         1.00x
+
+>>> Gram <<<
+
+Library          Time (ms)       Speedup
+----------------------------------------
+Armadillo            11.22        44.75x
+MKL                  38.69        12.98x
+GSL                  43.56        11.53x
+MML                  80.93         6.20x
+Eigen               222.99         2.25x
+Boost               424.15         1.18x
+Blaze               502.06         1.00x
+
+>>> Inverse <<<
+
+Library          Time (ms)       Speedup
+----------------------------------------
+Armadillo             2.23      4139.54x
+MKL                   2.63      3508.76x
+Blaze                 3.34      2760.11x
+GSL                  69.75       132.21x
+MML                 236.41        39.01x
+Eigen               467.17        19.74x
+Boost              9222.07         1.00x
+
+>>> Cholesky <<<
+
+Library          Time (ms)       Speedup
+----------------------------------------
+MKL                   2.97         1.00x
+
+>>> QR <<<
+
+Library          Time (ms)       Speedup
+----------------------------------------
+MKL                   7.92         1.00x
+
+>>> SVD <<<
+
+Library          Time (ms)       Speedup
+----------------------------------------
+MKL                 111.14         1.00x
+
+>>> LstSq <<<
+
+Library          Time (ms)       Speedup
+----------------------------------------
+MKL                   2.47         1.00x
+
+================================================================================
+                    EigenSolvers BENCHMARK RESULTS
+================================================================================
+
+
+>>> EigenGen <<<
+
+Library          Time (ms)       Speedup
+----------------------------------------
+MKL                  17.18       908.76x
+Armadillo            20.56       759.22x
+GSL                 727.82        21.45x
+Eigen              5925.81         2.63x
+MML               15611.10         1.00x
+
+>>> EigenSym <<<
+
+Library          Time (ms)       Speedup
+----------------------------------------
+Armadillo             3.21       137.82x
+MKL                   4.96        89.18x
+GSL                 124.42         3.55x
+Eigen               403.26         1.10x
+MML                 442.20         1.00x
+
+============================================================
+  VecMatBasic SUMMARY
+============================================================
+
+Library              Add     DotProd   Transpose     VecNorm
+------------------------------------------------------------
+MML               0.85ms       6.7ms       1.1ms       6.7ms
+Eigen              1.9ms       7.9ms       6.6ms       4.7ms
+GSL               0.96ms       3.8ms      0.56ms       3.8ms
+Boost             11.9ms      20.0ms       8.5ms      17.7ms
+Armadillo          9.3ms       3.8ms      0.60ms       8.8ms
+Blaze              5.1ms      41.7ms       2.3ms      40.2ms
+============================================================
+
+========================================================================
+  VecMatAdvanced SUMMARY
+========================================================================
+
+Library         MatChain      MatExp       NBody      KMeans      RayTri
+------------------------------------------------------------------------
+MML              602.3ms      46.5ms     425.9ms     124.1ms    3708.6ms
+Eigen           1519.0ms     119.9ms    1776.0ms     383.2ms   17876.3ms
+GSL              491.8ms      37.7ms     284.2ms     149.5ms    4320.0ms
+Boost           8739.5ms     802.9ms    4925.2ms    1938.1ms   24910.6ms
+Armadillo        299.4ms      10.8ms    1253.9ms     572.6ms   15584.2ms
+Blaze            524.0ms      42.9ms    2654.6ms    1234.4ms   25852.1ms
+========================================================================
+
+================================================================================================
+  Solvers SUMMARY
+================================================================================================
+
+Library         LinSolve        Gram     Inverse    Cholesky          QR         SVD       LstSq
+------------------------------------------------------------------------------------------------
+MML              265.1ms      80.9ms     236.4ms         N/A         N/A         N/A         N/A
+Eigen            497.7ms     223.0ms     467.2ms         N/A         N/A         N/A         N/A
+GSL               91.8ms      43.6ms      69.8ms         N/A         N/A         N/A         N/A
+Boost           9708.7ms     424.1ms    9222.1ms         N/A         N/A         N/A         N/A
+Armadillo          4.6ms      11.2ms       2.2ms         N/A         N/A         N/A         N/A
+Blaze             36.2ms     502.1ms       3.3ms         N/A         N/A         N/A         N/A
+================================================================================================
+
+====================================
+  EigenSolvers SUMMARY
+====================================
+
+Library         EigenGen    EigenSym
+------------------------------------
+MML            15611.1ms     442.2ms
+Eigen           5925.8ms     403.3ms
+GSL              727.8ms     124.4ms
+Armadillo         20.6ms       3.2ms
+====================================
