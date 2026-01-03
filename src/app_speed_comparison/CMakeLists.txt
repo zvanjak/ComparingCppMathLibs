@@ -43,7 +43,7 @@ target_include_directories(SpeedComparison PRIVATE
 )
 
 # ==========================================================================
-# Eigen3 - Header-only library
+# Eigen3 - Header-only library with BLAS/LAPACK backend
 # ==========================================================================
 find_package(Eigen3 QUIET)
 if(TARGET Eigen3::Eigen)
@@ -55,6 +55,12 @@ else()
         message(FATAL_ERROR "Eigen3 not found. Please set EIGEN3_INCLUDE_DIR.")
     endif()
 endif()
+
+# Enable Eigen to use BLAS/LAPACK for better performance
+target_compile_definitions(SpeedComparison PRIVATE
+    EIGEN_USE_BLAS
+    EIGEN_USE_LAPACK
+)
 
 # ==========================================================================
 # GSL - GNU Scientific Library
