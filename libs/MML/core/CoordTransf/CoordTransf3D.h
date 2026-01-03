@@ -1,4 +1,16 @@
-﻿#if !defined MML_COORD_TRANSF_3D_H
+﻿///////////////////////////////////////////////////////////////////////////////////////////
+///                         MinimalMathLibrary (MML)                                  ///
+///                                                                                   ///
+///  File:        CoordTransf3D.h                                                     ///
+///  Description: 3D coordinate transformations (rotation, scaling, translation)      ///
+///               Euler angles, quaternion rotations, rigid body transformations      ///
+///                                                                                   ///
+///  Copyright:   (c) 2024-2025 Zvonimir Vanjak                                       ///
+///  License:     Licensed under MML dual-license (see LICENSE.md)                    ///
+///               - Free for non-commercial use                                       ///
+///               - Commercial license available                                      ///
+///////////////////////////////////////////////////////////////////////////////////////////
+#if !defined MML_COORD_TRANSF_3D_H
 #define MML_COORD_TRANSF_3D_H
 
 #include "MMLBase.h"
@@ -301,7 +313,7 @@ namespace MML
 					std::abs(base1 * base3) > eps ||
 					std::abs(base2 * base3) > eps)
 			{
-				throw std::runtime_error("CoordTransf3DCartOrthogonal: Provided base vectors are not mutually orthogonal.");
+				throw GeometryError("CoordTransf3DCartOrthogonal: Provided base vectors are not mutually orthogonal.");
 			}
 
 			_base[0] = b1;
@@ -429,9 +441,9 @@ namespace MML
 		const ScalarFunctionFromStdFunc<3> _f1, _f2, _f3;
 		const ScalarFunctionFromStdFunc<3> _fInverse1, _fInverse2, _fInverse3;
 
-		Real func1(const VectorN<Real, 3>& q) const { return ScalarProduct(q, Vec3Cart(_dual[0])); }
-		Real func2(const VectorN<Real, 3>& q) const { return ScalarProduct(q, Vec3Cart(_dual[1])); }
-		Real func3(const VectorN<Real, 3>& q) const { return ScalarProduct(q, Vec3Cart(_dual[2])); }
+		Real func1(const VectorN<Real, 3>& q) const { return Utils::ScalarProduct<3>(q, static_cast<const VectorN<Real, 3>&>(_dual[0])); }
+		Real func2(const VectorN<Real, 3>& q) const { return Utils::ScalarProduct<3>(q, static_cast<const VectorN<Real, 3>&>(_dual[1])); }
+		Real func3(const VectorN<Real, 3>& q) const { return Utils::ScalarProduct<3>(q, static_cast<const VectorN<Real, 3>&>(_dual[2])); }
 
 		Real funcInverse1(const VectorN<Real, 3>& q) const { return (_baseMat * q)[0]; }
 		Real funcInverse2(const VectorN<Real, 3>& q) const { return (_baseMat * q)[1]; }
@@ -456,7 +468,7 @@ namespace MML
 			// Check for non-degeneracy
 			Real V = ScalarProduct(_base[0], VectorProduct(_base[1], _base[2]));
 			if (std::abs(V) < PrecisionValues<Real>::LinearDependenceTolerance)
-				throw std::runtime_error("Oblique base vectors are linearly dependent!");
+				throw SingularMatrixError("Oblique base vectors are linearly dependent!", V);
 
 		// Compute dual basis
 		_dual[0] = (1 / V) * VectorProduct(_base[1], _base[2]);

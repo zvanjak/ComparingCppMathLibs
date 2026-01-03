@@ -1,17 +1,25 @@
 ///////////////////////////////////////////////////////////////////////////////////////////
-// Windowing.h - Window functions for spectral analysis and FFT
+///                         MinimalMathLibrary (MML)                                  ///
+///                                                                                   ///
+///  File:        Windowing.h                                                         ///
+///  Description: Window functions for spectral analysis and FFT                      ///
+///               Hamming, Hann, Blackman, Kaiser windows for leakage reduction       ///
+///                                                                                   ///
+///  Copyright:   (c) 2024-2025 Zvonimir Vanjak                                       ///
+///  License:     Licensed under MML dual-license (see LICENSE.md)                    ///
+///               - Free for non-commercial use                                       ///
+///               - Commercial license available                                      ///
 ///////////////////////////////////////////////////////////////////////////////////////////
 
-#ifndef MML_WINDOWING_H
+#if !defined MML_WINDOWING_H
 #define MML_WINDOWING_H
 
-#include "../../base/Vector.h"
+#include "MMLBase.h"
+
+#include "base/Vector.h"
+
 #include <cmath>
 #include <stdexcept>
-
-#ifndef M_PI
-#define M_PI 3.14159265358979323846
-#endif
 
 namespace MML
 {
@@ -75,7 +83,7 @@ namespace MML
             
             Vector<Real> window(n);
             for (int i = 0; i < n; i++)
-                window[i] = 0.5 * (1.0 - std::cos(2.0 * M_PI * i / (n - 1)));
+                window[i] = 0.5 * (1.0 - std::cos(2.0 * Constants::PI * i / (n - 1)));
             
             return window;
         }
@@ -100,7 +108,7 @@ namespace MML
             
             Vector<Real> window(n);
             for (int i = 0; i < n; i++)
-                window[i] = 0.54 - 0.46 * std::cos(2.0 * M_PI * i / (n - 1));
+                window[i] = 0.54 - 0.46 * std::cos(2.0 * Constants::PI * i / (n - 1));
             
             return window;
         }
@@ -126,7 +134,7 @@ namespace MML
             Vector<Real> window(n);
             for (int i = 0; i < n; i++)
             {
-                Real angle = 2.0 * M_PI * i / (n - 1);
+                Real angle = 2.0 * Constants::PI * i / (n - 1);
                 window[i] = 0.42 - 0.5 * std::cos(angle) + 0.08 * std::cos(2.0 * angle);
             }
             

@@ -1,3 +1,15 @@
+///////////////////////////////////////////////////////////////////////////////////////////
+///                         MinimalMathLibrary (MML)                                  ///
+///                                                                                   ///
+///  File:        DerivationRealFunction.h                                            ///
+///  Description: Numerical derivatives of real-valued functions f:R->R               ///
+///               Forward, backward, central differences, higher order                ///
+///                                                                                   ///
+///  Copyright:   (c) 2024-2025 Zvonimir Vanjak                                       ///
+///  License:     Licensed under MML dual-license (see LICENSE.md)                    ///
+///               - Free for non-commercial use                                       ///
+///               - Commercial license available                                      ///
+///////////////////////////////////////////////////////////////////////////////////////////
 #if !defined MML_DERIVATION_REAL_FUNCTION_H
 #define MML_DERIVATION_REAL_FUNCTION_H
 
@@ -242,228 +254,141 @@ namespace MML
 
 		/********************************************************************************************************************/
 		/********                                      SECOND DERIVATIVES                                            ********/
+		/********  NOTE: Direct finite difference formulas (not derivatives of derivatives!)                        ********/
+		/********        NSecDer2: 3 function evals (O(h²) accuracy)                                                ********/
+		/********        NSecDer4: 5 function evals (O(h⁴) accuracy)                                                ********/
 		/********************************************************************************************************************/
-		static Real NSecDer1(const IRealFunction& f, Real x, Real h, Real* error = nullptr)
-		{
-			Real yh = NDer2(f, x + h, h, error);
-			Real y0 = NDer2(f, x, h, error);
-			Real diff = yh - y0;
-			if (error)
-			{
-				Real ym = NDer2(f, x - h, h, error);
-				Real ypph = std::abs(yh - 2 * y0 + ym) / h;
-
-				*error = ypph / 2 + (std::abs(yh) + std::abs(y0)) * Constants::Eps / h;
-			}
-			return diff / h;
-		}
-		static Real NSecDer1(const IRealFunction& f, Real x, Real* error = nullptr)
-		{
-			return NSecDer1(f, x, NDer1_h, error);
-		}
-
+		
+		// f''(x) ≈ [f(x-h) - 2f(x) + f(x+h)] / h²
+		// Second-order accurate (O(h²)), 3 function evaluations
 		static Real NSecDer2(const IRealFunction& f, Real x, Real h, Real* error = nullptr)
 		{
-			Real yh = NDer4(f, x + h, error);
-			Real ymh = NDer4(f, x - h, error);
-			Real diff = yh - ymh;
+			Real y0 = f(x);
+			Real yh = f(x + h);
+			Real ymh = f(x - h);
+			
+			Real h2 = h * h;
+			Real result = (ymh - 2.0 * y0 + yh) / h2;
+			
 			if (error)
 			{
-				Real y2h = NDer4(f, x + 2 * h, error);
-				Real ym2h = NDer4(f, x - 2 * h, error);
-
-				*error = Constants::Eps * (std::abs(yh) + std::abs(ymh)) / (2 * h) + std::abs((y2h - ym2h) / 2 - diff) / (6 * h);
+				// Error estimate using 4th derivative approximation
+				Real y2h = f(x + 2*h);
+				Real ym2h = f(x - 2*h);
+				Real f4_approx = std::abs(ym2h - 4*ymh + 6*y0 - 4*yh + y2h) / h2;
+				
+				*error = f4_approx * h2 / 12.0 + 
+				         Constants::Eps * (std::abs(ymh) + 2*std::abs(y0) + std::abs(yh)) / h2;
 			}
-
-			return diff / (2 * h);
+			
+			return result;
 		}
 		static Real NSecDer2(const IRealFunction& f, Real x, Real* error = nullptr)
 		{
 			return NSecDer2(f, x, NDer2_h, error);
-		}	
+		}
 
+		// f''(x) ≈ [-f(x-2h) + 16f(x-h) - 30f(x) + 16f(x+h) - f(x+2h)] / (12h²)
+		// Fourth-order accurate (O(h⁴)), 5 function evaluations
 		static Real NSecDer4(const IRealFunction& f, Real x, Real h, Real* error = nullptr)
 		{
-			Real yh = NDer6(f, x + h, error);
-			Real ymh = NDer6(f, x - h, error);
-			Real y2h = NDer6(f, x + 2 * h, error);
-			Real ym2h = NDer6(f, x - 2 * h, error);
-
-			Real y2 = ym2h - y2h;
-			Real y1 = yh - ymh;
-
+			Real y0 = f(x);
+			Real yh = f(x + h);
+			Real ymh = f(x - h);
+			Real y2h = f(x + 2*h);
+			Real ym2h = f(x - 2*h);
+			
+			Real h2 = h * h;
+			Real result = (-ym2h + 16.0*ymh - 30.0*y0 + 16.0*yh - y2h) / (12.0 * h2);
+			
 			if (error)
 			{
-				Real y3h = NDer6(f, x + 3 * h, error);
-				Real ym3h = NDer6(f, x - 3 * h, error);
-
-				*error = std::abs((y3h - ym3h) / 2 + 2 * (ym2h - y2h) + 5 * (yh - ymh) / 2) / (30 * h);
-				*error += Constants::Eps * (std::abs(y2h) + std::abs(ym2h) + 8 * (std::abs(ymh) + std::abs(yh))) / (12 * h);
+				// Error estimate using 6th derivative approximation
+				Real y3h = f(x + 3*h);
+				Real ym3h = f(x - 3*h);
+				Real f6_approx = std::abs(ym3h - 6*ym2h + 15*ymh - 20*y0 + 15*yh - 6*y2h + y3h) / h2;
+				
+				*error = f6_approx * h2 * h2 / 90.0 + 
+				         Constants::Eps * (std::abs(ym2h) + 16*std::abs(ymh) + 30*std::abs(y0) + 
+				                           16*std::abs(yh) + std::abs(y2h)) / (12.0 * h2);
 			}
-			return (y2 + 8 * y1) / (12 * h);
+			
+			return result;
 		}
 		static Real NSecDer4(const IRealFunction& f, Real x, Real* error = nullptr)
 		{
 			return NSecDer4(f, x, NDer4_h, error);
 		}
 
-		static Real NSecDer6(const IRealFunction& f, Real x, Real h, Real* error = nullptr)
-		{
-			Real yh = NDer8(f, x + h, error);
-			Real ymh = NDer8(f, x - h, error);
-			Real y1 = yh - ymh;
-			Real y2 = NDer8(f, x - 2 * h, error) - NDer8(f, x + 2 * h, error);
-			Real y3 = NDer8(f, x + 3 * h, error) - NDer8(f, x - 3 * h, error);
-
-			if (error)
-			{
-				Real y7 = (NDer8(f, x + 4 * h, error) - NDer8(f, x - 4 * h, error) - 6 * y3 - 14 * y1 - 14 * y2) / 2;
-
-				*error = std::abs(y7) / (140 * h) + 5 * (std::abs(yh) + std::abs(ymh)) * Constants::Eps / h;
-			}
-			return (y3 + 9 * y2 + 45 * y1) / (60 * h);
-		}
-		static Real NSecDer6(const IRealFunction& f, Real x, Real* error = nullptr)
-		{
-			return NSecDer6(f, x, NDer6_h, error);
-		}
-		
-		static Real NSecDer8(const IRealFunction& f, Real x, Real h, Real* error = nullptr)
-		{
-			Real yh = NDer8(f, x + h, error);
-			Real ymh = NDer8(f, x - h, error);
-			Real y1 = yh - ymh;
-			Real y2 = NDer8(f, x - 2 * h, error) - NDer8(f, x + 2 * h, error);
-			Real y3 = NDer8(f, x + 3 * h, error) - NDer8(f, x - 3 * h, error);
-			Real y4 = NDer8(f, x - 4 * h, error) - NDer8(f, x + 4 * h, error);
-
-			Real tmp1 = 3 * y4 / 8 + 4 * y3;
-			Real tmp2 = 21 * y2 + 84 * y1;
-
-			if (error)
-			{
-				Real f9 = (NDer8(f, x + 5 * h, error) - NDer8(f, x - 5 * h, error)) / 2 + 4 * y4 + 27 * y3 / 2 + 24 * y2 + 21 * y1;
-
-				*error = std::abs(f9) / (630 * h) + 7 * (std::abs(yh) + std::abs(ymh)) * Constants::Eps / h;
-			}
-			return (tmp1 + tmp2) / (105 * h);
-		}
-		static Real NSecDer8(const IRealFunction& f, Real x, Real* error = nullptr)
-		{
-			return NSecDer8(f, x, NDer8_h, error);
-		}
-
 		/********************************************************************************************************************/
 		/********                                       THIRD DERIVATIVES                                            ********/
+		/********  NOTE: Direct finite difference formulas (not derivatives of derivatives!)                        ********/
+		/********        NThirdDer2: 4 function evals (O(h²) accuracy)                                              ********/
+		/********        NThirdDer4: 6 function evals (O(h⁴) accuracy)                                              ********/
 		/********************************************************************************************************************/
-		static Real NThirdDer1(const IRealFunction& f, Real x, Real h, Real* error = nullptr)
-		{
-			Real yh = NSecDer2(f, x + h, h, error);
-			Real y0 = NSecDer2(f, x, h, error);
-			Real diff = yh - y0;
-			if (error)
-			{
-				Real ym = NSecDer2(f, x - h, h, error);
-				Real ypph = std::abs(yh - 2 * y0 + ym) / h;
-
-				*error = ypph / 2 + (std::abs(yh) + std::abs(y0)) * Constants::Eps / h;
-			}
-			return diff / h;
-		}
-		static Real NThirdDer1(const IRealFunction& f, Real x, Real* error = nullptr)
-		{
-			return NThirdDer1(f, x, NDer1_h, error);
-		}
-
+		
+		// f'''(x) ≈ [-f(x-2h) + 2f(x-h) - 2f(x+h) + f(x+2h)] / (2h³)
+		// Second-order accurate (O(h²)), 4 function evaluations
 		static Real NThirdDer2(const IRealFunction& f, Real x, Real h, Real* error = nullptr)
 		{
-			Real yh = NSecDer4(f, x + h, error);
-			Real ymh = NSecDer4(f, x - h, error);
-			Real diff = yh - ymh;
+			Real yh = f(x + h);
+			Real ymh = f(x - h);
+			Real y2h = f(x + 2*h);
+			Real ym2h = f(x - 2*h);
+			
+			Real h3 = h * h * h;
+			Real result = (-ym2h + 2.0*ymh - 2.0*yh + y2h) / (2.0 * h3);
+			
 			if (error)
 			{
-				Real y2h = NSecDer4(f, x + 2 * h, error);
-				Real ym2h = NSecDer4(f, x - 2 * h, error);
-
-				*error = Constants::Eps * (std::abs(yh) + std::abs(ymh)) / (2 * h) + std::abs((y2h - ym2h) / 2 - diff) / (6 * h);
+				// Error estimate using 5th derivative approximation
+				Real y3h = f(x + 3*h);
+				Real ym3h = f(x - 3*h);
+				Real f5_approx = std::abs(ym3h - 3*ym2h + 5*ymh - 5*yh + 3*y2h - y3h) / h3;
+				
+				*error = f5_approx * h * h / 4.0 + 
+				         Constants::Eps * (std::abs(ym2h) + 2*std::abs(ymh) + 2*std::abs(yh) + std::abs(y2h)) / (2.0 * h3);
 			}
-
-			return diff / (2 * h);
+			
+			return result;
 		}
 		static Real NThirdDer2(const IRealFunction& f, Real x, Real* error = nullptr)
 		{
-			return NThirdDer2(f, x, NDer2_h, error);
+			// Use larger step size for third derivatives (h³ in denominator needs bigger h)
+			return NThirdDer2(f, x, NDer4_h, error);
 		}
 
+		// f'''(x) ≈ [f(x-3h) - 8f(x-2h) + 13f(x-h) - 13f(x+h) + 8f(x+2h) - f(x+3h)] / (8h³)
+		// Fourth-order accurate (O(h⁴)), 6 function evaluations
 		static Real NThirdDer4(const IRealFunction& f, Real x, Real h, Real* error = nullptr)
 		{
-			Real yh = NSecDer6(f, x + h, error);
-			Real ymh = NSecDer6(f, x - h, error);
-			Real y2h = NSecDer6(f, x + 2 * h, error);
-			Real ym2h = NSecDer6(f, x - 2 * h, error);
-
-			Real y2 = ym2h - y2h;
-			Real y1 = yh - ymh;
-
+			Real yh = f(x + h);
+			Real ymh = f(x - h);
+			Real y2h = f(x + 2*h);
+			Real ym2h = f(x - 2*h);
+			Real y3h = f(x + 3*h);
+			Real ym3h = f(x - 3*h);
+			
+			Real h3 = h * h * h;
+			Real result = (ym3h - 8.0*ym2h + 13.0*ymh - 13.0*yh + 8.0*y2h - y3h) / (8.0 * h3);
+			
 			if (error)
 			{
-				Real y3h = NSecDer6(f, x + 3 * h, error);
-				Real ym3h = NSecDer6(f, x - 3 * h, error);
-
-				*error = std::abs((y3h - ym3h) / 2 + 2 * (ym2h - y2h) + 5 * (yh - ymh) / 2) / (30 * h);
-				*error += Constants::Eps * (std::abs(y2h) + std::abs(ym2h) + 8 * (std::abs(ymh) + std::abs(yh))) / (12 * h);
+				// Error estimate using 7th derivative approximation
+				Real y4h = f(x + 4*h);
+				Real ym4h = f(x - 4*h);
+				Real f7_approx = std::abs(ym4h - 4*ym3h + 9*ym2h - 13*ymh + 13*yh - 9*y2h + 4*y3h - y4h) / h3;
+				
+				*error = f7_approx * h * h * h * h / 120.0 + 
+				         Constants::Eps * (std::abs(ym3h) + 8*std::abs(ym2h) + 13*std::abs(ymh) + 
+				                           13*std::abs(yh) + 8*std::abs(y2h) + std::abs(y3h)) / (8.0 * h3);
 			}
-			return (y2 + 8 * y1) / (12 * h);
+			
+			return result;
 		}
 		static Real NThirdDer4(const IRealFunction& f, Real x, Real* error = nullptr)
 		{
 			return NThirdDer4(f, x, NDer4_h, error);
-		}
-
-		static Real NThirdDer6(const IRealFunction& f, Real x, Real h, Real* error = nullptr)
-		{
-			Real yh = NSecDer8(f, x + h, error);
-			Real ymh = NSecDer8(f, x - h, error);
-			Real y1 = yh - ymh;
-			Real y2 = NSecDer8(f, x - 2 * h, error) - NSecDer8(f, x + 2 * h, error);
-			Real y3 = NSecDer8(f, x + 3 * h, error) - NSecDer8(f, x - 3 * h, error);
-
-			if (error)
-			{
-				Real y7 = (NSecDer8(f, x + 4 * h, error) - NSecDer8(f, x - 4 * h, error) - 6 * y3 - 14 * y1 - 14 * y2) / 2;
-
-				*error = std::abs(y7) / (140 * h) + 5 * (std::abs(yh) + std::abs(ymh)) * Constants::Eps / h;
-			}
-			return (y3 + 9 * y2 + 45 * y1) / (60 * h);
-		}
-		static Real NThirdDer6(const IRealFunction& f, Real x, Real* error = nullptr)
-		{
-			return NThirdDer6(f, x, NDer6_h, error);
-		}
-
-		static Real NThirdDer8(const IRealFunction& f, Real x, Real h, Real* error = nullptr)
-		{
-			Real yh = NSecDer8(f, x + h, error);
-			Real ymh = NSecDer8(f, x - h, error);
-			Real y1 = yh - ymh;
-			Real y2 = NSecDer8(f, x - 2 * h, error) - NSecDer8(f, x + 2 * h, error);
-			Real y3 = NSecDer8(f, x + 3 * h, error) - NSecDer8(f, x - 3 * h, error);
-			Real y4 = NSecDer8(f, x - 4 * h, error) - NSecDer8(f, x + 4 * h, error);
-
-			Real tmp1 = 3 * y4 / 8 + 4 * y3;
-			Real tmp2 = 21 * y2 + 84 * y1;
-
-			if (error)
-			{
-				Real f9 = (NSecDer8(f, x + 5 * h, error) - NSecDer8(f, x - 5 * h, error)) / 2 + 4 * y4 + 27 * y3 / 2 + 24 * y2 + 21 * y1;
-
-				*error = std::abs(f9) / (630 * h) + 7 * (std::abs(yh) + std::abs(ymh)) * Constants::Eps / h;
-			}
-			return (tmp1 + tmp2) / (105 * h);
-		}
-		static Real NThirdDer8(const IRealFunction& f, Real x, Real* error = nullptr)
-		{
-			return NThirdDer8(f, x, NDer8_h, error);
 		}
 
 		/********************************************************************************************************************/
@@ -473,9 +398,9 @@ namespace MML
 		static inline Real(*DeriveErr)(const IRealFunction& f, 
 																	 Real x, Real* error) = Derivation::NDer4;
 		static inline Real(*DeriveSec)(const IRealFunction& f, 
-																	 Real x, Real* error) = Derivation::NSecDer2;
+																	 Real x, Real* error) = Derivation::NSecDer4;
 		static inline Real(*DeriveThird)(const IRealFunction& f, 
-																		 Real x, Real* error) = Derivation::NThirdDer1;
+																		 Real x, Real* error) = Derivation::NThirdDer2;
 	}
 }
 

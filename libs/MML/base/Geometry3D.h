@@ -1,3 +1,15 @@
+///////////////////////////////////////////////////////////////////////////////////////////
+///                         MinimalMathLibrary (MML)                                  ///
+///                                                                                   ///
+///  File:        Geometry3D.h                                                        ///
+///  Description: 3D geometry classes (Triangle3D, Plane3D, Line3D)                   ///
+///               Surface and curve representations in 3D space                       ///
+///                                                                                   ///
+///  Copyright:   (c) 2024-2025 Zvonimir Vanjak                                       ///
+///  License:     Licensed under MML dual-license (see LICENSE.md)                    ///
+///               - Free for non-commercial use                                       ///
+///               - Commercial license available                                      ///
+///////////////////////////////////////////////////////////////////////////////////////////
 #if !defined MML_GEOMETRY_3D_H
 #define MML_GEOMETRY_3D_H
 
@@ -20,6 +32,10 @@ namespace MML
 	// 3D Geometric Primitives
 	// ============================================================================
 
+	/// @brief Infinite line in 3D space
+	/// @details Represented by a point on the line and a unit direction vector.
+	///          Provides operations for point distance, line-line distance,
+	///          intersection detection, and perpendicular line construction.
 	class Line3D
 	{
 	private:
@@ -27,54 +43,81 @@ namespace MML
 		Vec3Cart _direction;
 
 	public:
+		/// @brief Default constructor
 		Line3D() {}
-		// by default, direction vector is normalized to unit vector (but, it need not be such!)
+		
+		/// @brief Constructs a line from point and direction
+		/// @param pnt A point on the line
+		/// @param dir Direction vector (will be normalized)
+		/// @throws GeometryError if direction is null vector
 		Line3D(const Pnt3Cart& pnt, const Vec3Cart dir)
 		{
 			// check for null vector as direction
 			if (dir.X() == 0.0 && dir.Y() == 0.0 && dir.Z() == 0.0)
-				throw std::runtime_error("Line3D ctor - null vector as direction");
+				throw GeometryError("Line3D ctor - null vector as direction");
 
 			_point = pnt;
 			_direction = dir.GetAsUnitVector();
 		}
+		
+		/// @brief Constructs a line through two points
+		/// @param a First point
+		/// @param b Second point
+		/// @throws GeometryError if points are identical
 		Line3D(const Pnt3Cart& a, const Pnt3Cart& b)
 		{
 			// check for same points
 			if (a == b)
-				throw std::runtime_error("Line3D ctor - same points");
+				throw GeometryError("Line3D ctor - same points");
 
 			Vec3Cart dir(a, b);
 			_point = a;
 			_direction = dir.GetAsUnitVector();
 		}
 
+		/// @brief Gets the reference point on the line (const)
 		Pnt3Cart   StartPoint() const { return _point; }
+		/// @brief Gets the reference point on the line (mutable)
 		Pnt3Cart& StartPoint() { return _point; }
 
+		/// @brief Gets the unit direction vector (const)
 		Vec3Cart  Direction() const { return _direction; }
+		/// @brief Gets the unit direction vector (mutable)
 		Vec3Cart& Direction() { return _direction; }
 
+		/// @brief Gets a point on the line at parameter t
+		/// @param t Parameter value (point = startPoint + t * direction)
 		Pnt3Cart operator()(Real t) const { return _point + t * _direction; }
 
+		/// @brief Tests if two lines are equal (same line, not just parallel)
+		/// @param b The other line
+		/// @param eps Tolerance for comparison
 		bool AreEqual(const Line3D& b, Real eps = Defaults::Line3DAreEqualTolerance) const
 		{
 			return IsPointOnLine(b.StartPoint()) && b.IsPointOnLine(StartPoint()) && Direction().IsEqual(b.Direction(), eps);
 		}
+		
+		/// @brief Equality operator
 		bool operator==(const Line3D& b) const
 		{
 			return AreEqual(b, Defaults::Line3DAreEqualTolerance);
 		}
 
+		/// @brief Tests if this line is perpendicular to another line
 		bool IsPerpendicular(const Line3D& b, Real eps = Defaults::Line3DIsPerpendicularTolerance) const
 		{
 			return ScalarProduct(Direction(), b.Direction()) < eps;
 		}
+		
+		/// @brief Tests if this line is parallel to another line
 		bool IsParallel(const Line3D& b, Real eps = Defaults::Line3DIsParallelTolerance) const
 		{
 			return Direction().IsEqual(b.Direction(), eps);
 		}
 
+		/// @brief Tests if a point lies on this line
+		/// @param pnt The point to test
+		/// @param eps Tolerance for the test
 		bool IsPointOnLine(const Pnt3Cart& pnt, Real eps = Defaults::Line3DIsPointOnLineTolerance) const
 		{
 			if (pnt == StartPoint())
@@ -87,7 +130,9 @@ namespace MML
 		return crossProd.NormL2() < eps;
 	}
 
-	// distance between point and line
+	/// @brief Calculates the distance from a point to this line
+	/// @param pnt The point
+	/// @return Perpendicular distance from point to line
 	Real Dist(const Pnt3Cart& pnt) const
 	{
 		// Bronshtein 3.394
@@ -108,7 +153,10 @@ namespace MML
 
 		return sqrt(numer / denom);
 	}
-	// nearest point on line to given point
+	
+		/// @brief Finds the nearest point on this line to a given point
+		/// @param pnt The external point
+		/// @return Point on line closest to pnt
 		Pnt3Cart NearestPointOnLine(const Pnt3Cart& pnt) const
 		{
 			// https://math.stackexchange.com/questions/1521128/given-a-line-and-a-point-in-3d-how-to-find-the-closest-point-on-the-line         
@@ -120,7 +168,9 @@ namespace MML
 			return StartPoint() + t * line_dir;
 		}
 
-		// distance between two lines
+		/// @brief Calculates the distance between two lines
+		/// @param line The other line
+		/// @return Shortest distance between the lines (0 if they intersect)
 		Real Dist(const Line3D& line) const
 		{
 			// https://math.stackexchange.com/questions/2213165/distance-between-two-lines-in-3d-space
@@ -143,8 +193,13 @@ namespace MML
 				return Abs(n * Vec3Cart(p1, p2)) / n.NormL2();
 			}
 		}
-		// distance between two lines, while also returning nearest points on both lines
-		// if lines are parallel, returns false
+		
+		/// @brief Calculates distance between two lines with nearest points
+		/// @param line The other line
+		/// @param out_dist Output: shortest distance between lines
+		/// @param out_line1_pnt Output: nearest point on this line
+		/// @param out_line2_pnt Output: nearest point on other line
+		/// @return false if lines are parallel (nearest points undefined)
 		bool Dist(const Line3D& line, Real& out_dist, Pnt3Cart& out_line1_pnt, Pnt3Cart& out_line2_pnt) const
 		{
 			// https://math.stackexchange.com/questions/2213165/distance-between-two-lines-in-3d-space
@@ -176,7 +231,11 @@ namespace MML
 
 			return true;
 		}
-		// intersection of two lines
+		
+		/// @brief Finds the intersection point of two lines
+		/// @param line The other line
+		/// @param out_inter_pnt Output: intersection point if exists
+		/// @return true if lines intersect, false if parallel or skew
 		bool Intersection(const Line3D& line, Pnt3Cart& out_inter_pnt) const
 		{
 			// https://en.wikipedia.org/wiki/Skew_lines#Nearest_points
@@ -215,17 +274,22 @@ namespace MML
 			return true;
 		}
 
-		// perpendicular line that goes through givenpoint
-		// direction is from given pnt to point on line that is closest to given point
+		/// @brief Creates a perpendicular line through a given point
+		/// @param pnt The point (must not be on this line)
+		/// @return Line perpendicular to this line, passing through pnt
+		/// @throws GeometryError if point is on the line
 		Line3D PerpendicularLineThroughPoint(const Pnt3Cart& pnt) const
 		{
 			if (IsPointOnLine(pnt))
-				throw std::runtime_error("Line3D::PerpendicularLineThroughPoint - point is on the line");
+				throw GeometryError("Line3D::PerpendicularLineThroughPoint - point is on the line");
 
 			return Line3D(pnt, Vec3Cart(pnt, NearestPointOnLine(pnt)).GetAsUnitVector());
 		}
 	};
 
+	/// @brief Line segment in 3D space
+	/// @details Represents a finite line segment defined by two endpoints.
+	///          Provides length, direction, and point-to-segment distance calculations.
 	class SegmentLine3D
 	{
 	private:
@@ -233,33 +297,52 @@ namespace MML
 		Pnt3Cart _point2;
 
 	public:
+		/// @brief Constructs a segment from two points
+		/// @param pnt1 Start point
+		/// @param pnt2 End point
 		SegmentLine3D(Pnt3Cart pnt1, Pnt3Cart pnt2) : _point1(pnt1), _point2(pnt2)
 		{
 		}
+		
+		/// @brief Constructs a segment from point, direction, and length
+		/// @param pnt1 Start point
+		/// @param direction Direction vector
+		/// @param t Length along direction
 		SegmentLine3D(Pnt3Cart pnt1, Vec3Cart direction, Real t)
 		{
 			_point1 = pnt1;
 			_point2 = pnt1 + t * direction;
 		}
 
+		/// @brief Gets the start point (const)
 		Pnt3Cart   StartPoint() const { return _point1; }
+		/// @brief Gets the start point (mutable)
 		Pnt3Cart& StartPoint() { return _point1; }
 
+		/// @brief Gets the end point (const)
 		Pnt3Cart   EndPoint() const { return _point2; }
+		/// @brief Gets the end point (mutable)
 		Pnt3Cart& EndPoint() { return _point2; }
 
+		/// @brief Gets a point on the segment at parameter t
+		/// @param t Parameter in [0, 1]
+		/// @throws GeometryError if t is outside [0, 1]
 		Pnt3Cart		operator()(Real t) const
 		{
 			if (t < 0.0 || t > 1.0)
-				throw std::runtime_error("SegmentLine3D::PointOnSegment - t not in [0,1]");
+				throw GeometryError("SegmentLine3D::PointOnSegment - t not in [0,1]");
 
 			return _point1 + t * Direction();
 		}
 
+		/// @brief Gets the length of the segment
 		Real              Length()    const { return _point1.Dist(_point2); }
+		/// @brief Gets the direction vector from start to end
 		Vec3Cart  Direction() const { return Vec3Cart(_point1, _point2); }
 
-	// Distance from point to line segment
+	/// @brief Calculates the distance from a point to this segment
+	/// @param pnt The point
+	/// @return Shortest distance from point to segment
 	Real Dist(const Pnt3Cart& pnt) const
 	{
 		Vec3Cart segDir = Direction();
@@ -286,16 +369,24 @@ namespace MML
 	}
 	};
 
+	/// @brief Plane in 3D space
+	/// @details Represented in general form Ax + By + Cz + D = 0 where (A,B,C) is the unit normal.
+	///          Provides multiple construction methods, point/line/plane operations,
+	///          distance calculations, and intersection computations.
 	class Plane3D
 	{
 	private:
 		Real _A, _B, _C, _D;
 
 	public:
+		/// @brief Constructs a plane from a point and normal vector
+		/// @param a A point on the plane
+		/// @param normal The plane normal (will be normalized)
+		/// @throws GeometryError if normal is null vector
 		Plane3D(const Pnt3Cart& a, const Vec3Cart& normal)
 		{
 			if (normal.IsNullVec())
-				throw std::runtime_error("Plane3D ctor - normal is null vector");
+				throw GeometryError("Plane3D ctor - normal is null vector");
 
 			Vec3Cart unitNormal = normal.GetAsUnitVector();
 
@@ -304,11 +395,21 @@ namespace MML
 			_C = unitNormal.Z();
 			_D = -(a.X() * unitNormal.X() + a.Y() * unitNormal.Y() + a.Z() * unitNormal.Z());
 		}
+		
+		/// @brief Constructs a plane from three points
+		/// @param a First point
+		/// @param b Second point
+		/// @param c Third point
 		Plane3D(const Pnt3Cart& a, const Pnt3Cart& b, const Pnt3Cart& c)
 			: Plane3D(a, VectorProduct(Vec3Cart(a, b), Vec3Cart(a, c)))
 		{
 		}
-		// Hesse normal form
+		
+		/// @brief Constructs a plane in Hesse normal form
+		/// @param alpha Direction cosine angle for x
+		/// @param beta Direction cosine angle for y
+		/// @param gamma Direction cosine angle for z
+		/// @param d Distance from origin
 		Plane3D(Real alpha, Real beta, Real gamma, Real d)
 		{
 			_A = cos(alpha);
@@ -316,11 +417,16 @@ namespace MML
 			_C = cos(gamma);
 			_D = -d;
 		}
-		// segments on coordinate axes
+		
+		/// @brief Constructs a plane from intercepts on coordinate axes
+		/// @param seg_x X-axis intercept
+		/// @param seg_y Y-axis intercept
+		/// @param seg_z Z-axis intercept
+		/// @throws GeometryError if any intercept is zero
 		Plane3D(Real seg_x, Real seg_y, Real seg_z)
 		{
 			if (seg_x == 0 || seg_y == 0 || seg_z == 0)
-				throw std::runtime_error("Plane3D ctor - zero segment");
+				throw GeometryError("Plane3D ctor - zero segment");
 
 			_A = 1 / seg_x;
 			_B = 1 / seg_y;
@@ -328,20 +434,34 @@ namespace MML
 			_D = -1;
 		}
 
+		/// @brief Gets the XY plane (z = 0)
 		static Plane3D GetXYPlane() { return Plane3D(Pnt3Cart(0, 0, 0), Vec3Cart(0, 0, 1)); }
+		/// @brief Gets the XZ plane (y = 0)
 		static Plane3D GetXZPlane() { return Plane3D(Pnt3Cart(0, 0, 0), Vec3Cart(0, 1, 0)); }
+		/// @brief Gets the YZ plane (x = 0)
 		static Plane3D GetYZPlane() { return Plane3D(Pnt3Cart(0, 0, 0), Vec3Cart(1, 0, 0)); }
 
+		/// @brief Gets coefficient A (const)
 		Real  A() const { return _A; }
+		/// @brief Gets coefficient A (mutable)
 		Real& A() { return _A; }
+		/// @brief Gets coefficient B (const)
 		Real  B() const { return _B; }
+		/// @brief Gets coefficient B (mutable)
 		Real& B() { return _B; }
+		/// @brief Gets coefficient C (const)
 		Real  C() const { return _C; }
+		/// @brief Gets coefficient C (mutable)
 		Real& C() { return _C; }
+		/// @brief Gets coefficient D (const)
 		Real  D() const { return _D; }
+		/// @brief Gets coefficient D (mutable)
 		Real& D() { return _D; }
 
+		/// @brief Gets the unit normal vector
 		Vec3Cart	Normal() const { return Vec3Cart(_A, _B, _C); }
+		
+		/// @brief Gets an arbitrary point on the plane
 		Pnt3Cart	GetPointOnPlane() const {
 			if (_A != 0.0)
 				return Pnt3Cart(-_D / _A, 0, 0);
@@ -351,6 +471,10 @@ namespace MML
 				return Pnt3Cart(0, 0, -_D / _C);
 		}
 
+		/// @brief Gets the intercepts on coordinate axes
+		/// @param outseg_x Output: X-axis intercept (PosInf if parallel)
+		/// @param outseg_y Output: Y-axis intercept (PosInf if parallel)
+		/// @param outseg_z Output: Z-axis intercept (PosInf if parallel)
 		void GetCoordAxisSegments(Real& outseg_x, Real& outseg_y, Real& outseg_z) const
 		{
 			if (_A != 0.0)
@@ -369,11 +493,15 @@ namespace MML
 				outseg_z = Constants::PosInf;
 		}
 
-		// point to plane operations
+		/// @brief Tests if a point lies on this plane
+		/// @param pnt The point to test
+		/// @param defEps Tolerance for the test
 		bool IsPointOnPlane(const Pnt3Cart& pnt, Real defEps = Defaults::Plane3DIsPointOnPlaneTolerance) const
 		{
 			return std::abs(_A * pnt.X() + _B * pnt.Y() + _C * pnt.Z() + _D) < defEps;
 		}
+		
+		/// @brief Calculates the distance from a point to this plane
 		Real DistToPoint(const Pnt3Cart& pnt) const
 		{
 			Real a = _A * pnt.X() + _B * pnt.Y() + _C * pnt.Z() + _D;
@@ -382,22 +510,26 @@ namespace MML
 			return std::abs(a / b);
 		}
 
+		/// @brief Projects a point onto this plane
+		/// @param pnt The point to project
+		/// @return The projected point on the plane
+		/// @throws GeometryError if plane normal is zero
 		Pnt3Cart ProjectionToPlane(const Pnt3Cart& pnt) const
 		{
-			// Plane: n�x + D = 0
-			// Projection: p_proj = pnt - n * (n�pnt + D) / |n|^2
+			// Plane: n·x + D = 0
+			// Projection: p_proj = pnt - n * (n·pnt + D) / |n|^2
 			Vec3Cart n = Normal();
 			
 			Real n_norm2 = n.NormL2() * n.NormL2();
 			if (n_norm2 == 0.0)
-				throw std::runtime_error("ProjectionToPlane: plane normal is zero vector");
+				throw GeometryError("ProjectionToPlane: plane normal is zero vector");
 
 			Real dist = (n * pnt + D()) / n_norm2;
 			
 			return pnt - n * dist;
 		}
 
-		// line to plane operations
+		/// @brief Tests if a line lies entirely on this plane
 		bool IsLineOnPlane(const Line3D& line) const
 		{
 			// get two points
@@ -409,11 +541,19 @@ namespace MML
 			else
 				return false;
 		}
+		
+		/// @brief Calculates the angle between a line and this plane
+		/// @return Angle in radians
 		Real AngleToLine(const Line3D& line) const
 		{
 			// angle between line and normal to plane
 			return Constants::PI / 2.0 - line.Direction().AngleToVector(this->Normal());
 		}
+		
+		/// @brief Finds the intersection point of a line with this plane
+		/// @param line The line
+		/// @param out_inter_pnt Output: intersection point if exists
+		/// @return false if line is parallel to plane
 		bool IntersectionWithLine(const Line3D& line, Pnt3Cart& out_inter_pnt) const
 		{
 			Vec3Cart line_dir = line.Direction();
@@ -432,7 +572,7 @@ namespace MML
 			return true;
 		}
 
-		// plane to plane operations
+		/// @brief Tests if this plane is parallel to another plane
 		bool IsParallelToPlane(const Plane3D& plane) const
 		{
 			Vec3Cart norm1(_A, _B, _C);
@@ -440,6 +580,8 @@ namespace MML
 
 			return norm1.IsParallelTo(norm2);
 		}
+		
+		/// @brief Tests if this plane is perpendicular to another plane
 		bool IsPerpendicularToPlane(const Plane3D& plane) const
 		{
 			Vec3Cart norm1(_A, _B, _C);
@@ -447,11 +589,17 @@ namespace MML
 
 			return norm1.IsPerpendicularTo(norm2);
 		}
+		
+		/// @brief Calculates the angle between two planes
+		/// @return Angle in radians
 		Real AngleToPlane(const Plane3D& plane) const
 		{
 			// angle between normals of two planes
 			return this->Normal().AngleToVector(plane.Normal());
 		}
+		
+		/// @brief Calculates the distance between two planes
+		/// @return Distance (0 if planes intersect)
 		Real DistToPlane(const Plane3D& plane) const
 		{
 			if (IsParallelToPlane(plane))
@@ -463,6 +611,10 @@ namespace MML
 				return 0.0;
 		}
 
+		/// @brief Finds the intersection line of two planes
+		/// @param plane The other plane
+		/// @param out_inter_line Output: intersection line if exists
+		/// @return false if planes are parallel
 		bool IntersectionWithPlane(const Plane3D& plane, Line3D& out_inter_line) const
 		{
 			Vec3Cart n1 = Normal();
@@ -487,34 +639,52 @@ namespace MML
 		}
 	};
 
+	/// @brief Triangle in 3D space
+	/// @details Represents a triangle defined by three vertices in 3D space.
+	///          Provides side lengths, area calculation, triangle classification,
+	///          centroid, and point containment testing using barycentric coordinates.
 	class Triangle3D
 	{
 	protected:
 		Pnt3Cart _pnt1, _pnt2, _pnt3;
 	public:
+		/// @brief Default constructor
 		Triangle3D() {}
+		
+		/// @brief Constructs a triangle from three vertices
 		Triangle3D(Pnt3Cart pnt1, Pnt3Cart pnt2, Pnt3Cart pnt3)
 			: _pnt1(pnt1), _pnt2(pnt2), _pnt3(pnt3)
 		{
 		}
 
+		/// @brief Gets side length A (from pnt1 to pnt2)
 		Real A() const { return _pnt1.Dist(_pnt2); }
+		/// @brief Gets side length B (from pnt2 to pnt3)
 		Real B() const { return _pnt2.Dist(_pnt3); }
+		/// @brief Gets side length C (from pnt3 to pnt1)
 		Real C() const { return _pnt3.Dist(_pnt1); }
 
+		/// @brief Gets vertex 1 (const)
 		Pnt3Cart	Pnt1() const { return _pnt1; }
+		/// @brief Gets vertex 1 (mutable)
 		Pnt3Cart& Pnt1()			 { return _pnt1; }
+		/// @brief Gets vertex 2 (const)
 		Pnt3Cart	Pnt2() const { return _pnt2; }
+		/// @brief Gets vertex 2 (mutable)
 		Pnt3Cart& Pnt2()			 { return _pnt2; }
+		/// @brief Gets vertex 3 (const)
 		Pnt3Cart	Pnt3() const { return _pnt3; }
+		/// @brief Gets vertex 3 (mutable)
 		Pnt3Cart& Pnt3()			 { return _pnt3; }
 
+		/// @brief Calculates the area using Heron's formula
 		Real Area() const
 		{
 			Real s = (A() + B() + C()) / 2.0;
 			return sqrt(s * (s - A()) * (s - B()) * (s - C()));
 		}
 
+		/// @brief Tests if this is a right triangle
     bool IsRight(Real eps = Defaults::Triangle3DIsRightTolerance) const
     {
       // Check if a^2 + b^2 = c^2 (Pythagorean theorem) with tolerance
@@ -523,28 +693,37 @@ namespace MML
             (std::abs(a*a + c*c - b*b) < eps) || 
             (std::abs(b*b + c*c - a*a) < eps);
     }
-    bool IsIsosceles(Real eps = Defaults::Triangle3DIsIsoscelesTolerance) const		// two sides are the same length
+    
+    /// @brief Tests if this is an isosceles triangle (two equal sides)
+    bool IsIsosceles(Real eps = Defaults::Triangle3DIsIsoscelesTolerance) const
     {
       Real a = A(), b = B(), c = C();
       return (std::abs(a - b) < eps) || (std::abs(a - c) < eps) || (std::abs(b - c) < eps);
     }
-    bool IsEquilateral(Real eps = Defaults::Triangle3DIsEquilateralTolerance) const	// all sides are the same length
+    
+    /// @brief Tests if this is an equilateral triangle (all sides equal)
+    bool IsEquilateral(Real eps = Defaults::Triangle3DIsEquilateralTolerance) const
     {
       Real a = A(), b = B(), c = C();
       return (std::abs(a - b) < eps) && (std::abs(a - c) < eps);
     }
 
+    /// @brief Gets the centroid (center of mass)
     Pnt3Cart Centroid() const
     {
       return (_pnt1 + _pnt2 + _pnt3) / 3.0;
     }
 
+    /// @brief Gets the plane containing this triangle
     Plane3D getDefinedPlane() const
     {
 			return Plane3D(_pnt1, _pnt2, _pnt3);
 		}
 
-		// check if point is inside triangle
+		/// @brief Tests if a point is inside the triangle
+		/// @param pnt The point to test
+		/// @param eps Tolerance for boundary cases
+		/// @details Uses barycentric coordinates for containment testing
 		bool IsPointInside(const Pnt3Cart& pnt, Real eps = Defaults::Triangle3DIsPointInsideTolerance) const
 		{
 			// check if point is inside triangle using barycentric coordinates
@@ -576,8 +755,10 @@ namespace MML
 		}
 	};
 
-	// Represents triangular surface in 3D and defines all needed mappings 
-	// to represent Triangle3D as IParametricSurface
+	/// @brief Triangular parametric surface in 3D
+	/// @details Extends Triangle3D to implement IParametricSurface interface.
+	///          Establishes a local coordinate system for parametric mapping.
+	///          The longest side is used as the base for the local x-axis.
 	class TriangleSurface3D : public Triangle3D, IParametricSurface<3>
 	{
 	public:
@@ -588,8 +769,11 @@ namespace MML
 		Vec3Cart _normal;
 		Real _pnt3XCoord;
 
-		// pnt1-pnt2 should be hypothenuse of the triangle!!!
-		// but we will handle it, if it is not
+		/// @brief Constructs a triangular surface from three vertices
+		/// @details Automatically reorders vertices so the longest side becomes the base.
+		/// @param pnt1 First vertex
+		/// @param pnt2 Second vertex
+		/// @param pnt3 Third vertex
 		TriangleSurface3D(Pnt3Cart pnt1, Pnt3Cart pnt2, Pnt3Cart pnt3)
 		{
 			// CHECK THAT 1-2 side is THE LONGEST ONE!!!
@@ -646,9 +830,13 @@ namespace MML
 			_normal = VectorProduct(_localX, _localY).GetAsUnitVector();
 		}
 
+		/// @brief Gets minimum u parameter
 		virtual Real getMinU() const { return _minX; }
+		/// @brief Gets maximum u parameter
 		virtual Real getMaxU() const { return _maxX; }
+		/// @brief Gets minimum w parameter for given u
 		virtual Real getMinW(Real u) const { return _minY; }
+		/// @brief Gets maximum w parameter for given u (varies with u due to triangle shape)
 		virtual Real getMaxW(Real u) const
 		{
 			// this depends on value of u (which is localX)
@@ -658,8 +846,10 @@ namespace MML
 				return _minY + ((_maxX - u) / (_maxX - _pnt3XCoord)) * (_maxY - _minY);
 		}
 
-		// for a given (u,w), which is basically (x,y) in local coordinate system
-		// return point in global coordinate system
+		/// @brief Evaluates the surface at parameters (u, w)
+		/// @param u First parameter (along local x-axis)
+		/// @param w Second parameter (along local y-axis)
+		/// @return 3D point on the surface
 		VectorN<Real, 3> operator()(Real u, Real w) const
 		{
 			Pnt3Cart ret = _origin + u * _localX + w * _localY;
@@ -667,7 +857,10 @@ namespace MML
 		}
 	};
 
-	// represents rectangular surface in 3D
+	/// @brief Rectangular parametric surface in 3D
+	/// @details Represents a planar rectangular region in 3D space.
+	///          Implements IParametricSurfaceRect interface for integration and analysis.
+	///          All four corners must be coplanar.
 	class RectSurface3D : public IParametricSurfaceRect<3>
 	{
 	public:
@@ -677,16 +870,22 @@ namespace MML
 		Pnt3Cart _center;
 		Vec3Cart _localX, _localY;
 
+		/// @brief Default constructor
 		RectSurface3D() {}
-		// MUST SET NORMAL, FOR ORIENTATION! (uzeti right-hand ... defined by order of points?)
-		// zadati i centralnom tockom, vektorom normale, uz dodatni a i b!
+		
+		/// @brief Constructs a rectangular surface from four coplanar corners
+		/// @param pnt1 First corner
+		/// @param pnt2 Second corner (along x-direction from pnt1)
+		/// @param pnt3 Third corner (diagonal from pnt1)
+		/// @param pnt4 Fourth corner (along y-direction from pnt1)
+		/// @throws GeometryError if points are not coplanar
 		RectSurface3D(Pnt3Cart pnt1, Pnt3Cart pnt2, Pnt3Cart pnt3, Pnt3Cart pnt4)
 			: _pnt1(pnt1), _pnt2(pnt2), _pnt3(pnt3), _pnt4(pnt4)
 		{
 			// Validate coplanarity: all 4 points must lie in the same plane
 			Plane3D plane(pnt1, pnt2, pnt3);
 			if (!plane.IsPointOnPlane(pnt4))
-				throw std::runtime_error("RectSurface3D ctor - points are not coplanar");
+				throw GeometryError("RectSurface3D ctor - points are not coplanar");
 
 			// podesiti min i max
 			Real lenX = _pnt1.Dist(_pnt2);
@@ -704,22 +903,32 @@ namespace MML
 			_localY = Vec3Cart(_pnt1, _pnt4).GetAsUnitVector();
 		}
 
+		/// @brief Gets minimum u parameter
 		virtual Real getMinU() const { return _minX; }
+		/// @brief Gets maximum u parameter
 		virtual Real getMaxU() const { return _maxX; }
+		/// @brief Gets minimum w parameter
 		virtual Real getMinW() const { return _minY; }
+		/// @brief Gets maximum w parameter
 		virtual Real getMaxW() const { return _maxY; }
 
+		/// @brief Gets the surface normal vector
 		Vec3Cart getNormal() const {
 			return VectorProduct(Vec3Cart(_pnt1, _pnt2), Vec3Cart(_pnt1, _pnt4)).GetAsUnitVector();
 		}
+		
+		/// @brief Gets the center point
 		Pnt3Cart getCenter() const { return _center; }
 
+		/// @brief Gets the area of the rectangle
 		Real getArea() const {
 			return VectorProduct(Vec3Cart(_pnt1, _pnt2), Vec3Cart(_pnt1, _pnt4)).NormL2();
 		}
-
-		// vraca dva Triangle3D - i orijentacija je parametar! (kako ce odabrati tocke)
 		
+		/// @brief Evaluates the surface at parameters (u, w)
+		/// @param u First parameter (along local x-axis)
+		/// @param w Second parameter (along local y-axis)
+		/// @return 3D point on the surface
 		VectorN<Real, 3> operator()(Real u, Real w) const {
 			Pnt3Cart ret = _center + u * _localX + w * _localY;
 			return VectorN<Real, 3>({ ret.X(), ret.Y(), ret.Z() });

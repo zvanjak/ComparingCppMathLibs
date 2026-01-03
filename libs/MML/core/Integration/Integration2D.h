@@ -1,3 +1,15 @@
+///////////////////////////////////////////////////////////////////////////////////////////
+///                         MinimalMathLibrary (MML)                                  ///
+///                                                                                   ///
+///  File:        Integration2D.h                                                     ///
+///  Description: 2D numerical integration (double integrals)                         ///
+///               Rectangular and triangular domain integration                       ///
+///                                                                                   ///
+///  Copyright:   (c) 2024-2025 Zvonimir Vanjak                                       ///
+///  License:     Licensed under MML dual-license (see LICENSE.md)                    ///
+///               - Free for non-commercial use                                       ///
+///               - Commercial license available                                      ///
+///////////////////////////////////////////////////////////////////////////////////////////
 #if !defined MML_INTEGRATION_2D_H
 #define MML_INTEGRATION_2D_H
 
@@ -44,13 +56,13 @@ namespace MML
 			switch (_integrMethod)
 			{
 				case SIMPSON:
-					return IntegrateSimpson(_fInner, _yRangeLow(x), _yRangeUpp(x));
-				//case ROMBERG:
-				//	return IntegrateRomberg(f2, y1(x), _secDerY(x));
+					return IntegrateSimpson(_fInner, _yRangeLow(x), _yRangeUpp(x)).value;
+				case ROMBERG:
+					return IntegrateRomberg(_fInner, _yRangeLow(x), _yRangeUpp(x)).value;
 				case GAUSS10:
-					return IntegrateGauss10(_fInner, _yRangeLow(x), _yRangeUpp(x));
+					return IntegrateGauss10(_fInner, _yRangeLow(x), _yRangeUpp(x)).value;
 				default:
-					return IntegrateTrap(_fInner, _yRangeLow(x), _yRangeUpp(x));
+					return IntegrateTrap(_fInner, _yRangeLow(x), _yRangeUpp(x)).value;
 			}
 		}
 	};
@@ -65,8 +77,8 @@ namespace MML
 		{
 			case SIMPSON:
 				return IntegrateSimpson(f1, x1, x2);
-			//case ROMBERG:
-			//	return IntegrateRomberg(f1, x1, x2);
+			case ROMBERG:
+				return IntegrateRomberg(f1, x1, x2);
 			case GAUSS10:
 				return IntegrateGauss10(f1, x1, x2);  // Now returns IntegrationResult directly
 			default:

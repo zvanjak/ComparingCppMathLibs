@@ -1,55 +1,16 @@
-/**
- * @file GaussianQuadrature.h
- * @brief N-point Gaussian quadrature with computed nodes and weights
- *
- * This module provides functions to compute nodes (abscissas) and weights for
- * various types of Gaussian quadrature, enabling high-accuracy numerical integration
- * with arbitrary numbers of points.
- *
- * GAUSSIAN QUADRATURE OVERVIEW:
- *
- * Gaussian quadrature approximates integrals as weighted sums:
- *   ∫ w(x) f(x) dx ≈ Σ wᵢ f(xᵢ)
- *
- * where w(x) is a weight function specific to each quadrature type, and the
- * nodes xᵢ and weights wᵢ are chosen to exactly integrate polynomials of
- * the highest possible degree (2n-1 for n points).
- *
- * QUADRATURE TYPES:
- *
- * 1. Gauss-Legendre: w(x) = 1 on [-1, 1]
- *    - General-purpose integration on finite intervals
- *    - Transform [a,b] to [-1,1] via linear mapping
- *
- * 2. Gauss-Laguerre: w(x) = x^α e^(-x) on [0, ∞)
- *    - Semi-infinite intervals with exponential decay
- *    - Ideal for ∫₀^∞ f(x) e^(-x) dx type integrals
- *
- * 3. Gauss-Hermite: w(x) = e^(-x²) on (-∞, ∞)
- *    - Full real line with Gaussian weight
- *    - Ideal for ∫_{-∞}^∞ f(x) e^(-x²) dx type integrals
- *
- * 4. Gauss-Jacobi: w(x) = (1-x)^α (1+x)^β on [-1, 1]
- *    - Generalized weight function (includes Chebyshev, Legendre as special cases)
- *    - Handles endpoint singularities
- *
- * USAGE:
- * @code
- *   // Compute 20-point Gauss-Legendre quadrature
- *   std::vector<Real> nodes(20), weights(20);
- *   GaussLegendre(nodes, weights);  // On [-1, 1]
- *
- *   // Or transform to [a, b]
- *   GaussLegendre(nodes, weights, 0.0, 10.0);
- *
- *   // Integrate
- *   Real integral = 0;
- *   for (int i = 0; i < 20; i++)
- *       integral += weights[i] * f(nodes[i]);
- * @endcode
- *
- * @note Reference: Numerical Recipes §4.6 "Gaussian Quadratures and Orthogonal Polynomials"
- */
+///////////////////////////////////////////////////////////////////////////////////////////
+///                         MinimalMathLibrary (MML)                                  ///
+///                                                                                   ///
+///  File:        GaussianQuadrature.h                                                ///
+///  Description: N-point Gaussian quadrature (Legendre, Laguerre, Hermite, Jacobi)   ///
+///               Computed nodes and weights for high-accuracy integration            ///
+///                                                                                   ///
+///  Copyright:   (c) 2024-2025 Zvonimir Vanjak                                       ///
+///  License:     Licensed under MML dual-license (see LICENSE.md)                    ///
+///               - Free for non-commercial use                                       ///
+///               - Commercial license available                                      ///
+///////////////////////////////////////////////////////////////////////////////////////////
+
 #if !defined MML_GAUSSIAN_QUADRATURE_H
 #define MML_GAUSSIAN_QUADRATURE_H
 
@@ -106,7 +67,7 @@ namespace MML
 		
 		int n = static_cast<int>(x.size());
 		if (w.size() != x.size())
-			throw std::invalid_argument("GaussLegendre: x and w must have same size");
+			throw VectorDimensionError("GaussLegendre: x and w must have same size", static_cast<int>(x.size()), static_cast<int>(w.size()));
 		
 		int m = (n + 1) / 2;  // Exploit symmetry
 		Real xm = 0.5 * (x2 + x1);  // Midpoint
@@ -185,7 +146,7 @@ namespace MML
 		
 		int n = static_cast<int>(x.size());
 		if (w.size() != x.size())
-			throw std::invalid_argument("GaussLaguerre: x and w must have same size");
+			throw VectorDimensionError("GaussLaguerre: x and w must have same size", static_cast<int>(x.size()), static_cast<int>(w.size()));
 		
 		for (int i = 0; i < n; i++)
 		{
@@ -225,7 +186,7 @@ namespace MML
 				if (std::abs(z - z1) <= EPS) break;
 			}
 			if (its >= MAXIT)
-				throw std::runtime_error("GaussLaguerre: too many iterations");
+				throw IntegrationTooManySteps("GaussLaguerre: too many iterations", MAXIT);
 			
 			x[i] = z;
 			// Weight formula using gamma functions
@@ -273,7 +234,7 @@ namespace MML
 		
 		int n = static_cast<int>(x.size());
 		if (w.size() != x.size())
-			throw std::invalid_argument("GaussHermite: x and w must have same size");
+			throw VectorDimensionError("GaussHermite: x and w must have same size", static_cast<int>(x.size()), static_cast<int>(w.size()));
 		
 		int m = (n + 1) / 2;  // Exploit symmetry
 		Real z = 0.0;  // Moved outside loop - needed for initial guess formulas
@@ -319,7 +280,7 @@ namespace MML
 				if (std::abs(z - z1) <= EPS) break;
 			}
 			if (its >= MAXIT)
-				throw std::runtime_error("GaussHermite: too many iterations");
+				throw IntegrationTooManySteps("GaussHermite: too many iterations", MAXIT);
 			
 			// Store symmetric nodes and weights
 			x[i] = z;
@@ -372,9 +333,9 @@ namespace MML
 		
 		int n = static_cast<int>(x.size());
 		if (w.size() != x.size())
-			throw std::invalid_argument("GaussJacobi: x and w must have same size");
+			throw VectorDimensionError("GaussJacobi: x and w must have same size", static_cast<int>(x.size()), static_cast<int>(w.size()));
 		if (alpha <= -1.0 || beta <= -1.0)
-			throw std::invalid_argument("GaussJacobi: alpha and beta must be > -1");
+			throw NumericalMethodError("GaussJacobi: alpha and beta must be > -1");
 		
 		Real alfbet = alpha + beta;
 		Real z = 0.0;  // Moved outside loop - needed for initial guess formulas
@@ -443,14 +404,21 @@ namespace MML
 				if (std::abs(z - z1) <= EPS) break;
 			}
 			if (its >= MAXIT)
-				throw std::runtime_error("GaussJacobi: too many iterations");
+				throw IntegrationTooManySteps("GaussJacobi: too many iterations", MAXIT);
 			
 			x[i] = z;
-			// Weight formula using gamma functions
+			// Weight formula using gamma functions - computed in log domain to avoid overflow
+			// For extreme parameters (large n, α, β), exp(LGamma(...)) can overflow
 			Real temp = 2 * n + alfbet;
-			w[i] = std::exp(Functions::LGamma(alpha + n) + Functions::LGamma(beta + n) -
-			                Functions::LGamma(n + 1.0) - Functions::LGamma(n + alfbet + 1.0)) *
-			       temp * std::pow(2.0, alfbet) / (pp * p2);
+			Real log_weight = Functions::LGamma(alpha + n) + Functions::LGamma(beta + n) -
+			                  Functions::LGamma(n + 1.0) - Functions::LGamma(n + alfbet + 1.0) +
+			                  alfbet * std::log(2.0);
+			
+			// Check for overflow before calling exp() (exp(709) ≈ 1.7e308, near DBL_MAX)
+			if (log_weight > 700.0) {
+				throw NumericalMethodError("GaussJacobi: weight computation overflow for given parameters (log_weight=" + std::to_string(log_weight) + ")");
+			}
+			w[i] = std::exp(log_weight) * temp / (pp * p2);
 		}
 	}
 
@@ -482,7 +450,7 @@ namespace MML
 	{
 		int n = static_cast<int>(x.size());
 		if (w.size() != x.size())
-			throw std::invalid_argument("GaussChebyshev1: x and w must have same size");
+			throw VectorDimensionError("GaussChebyshev1: x and w must have same size", static_cast<int>(x.size()), static_cast<int>(w.size()));
 		
 		Real wgt = Constants::PI / n;
 		for (int i = 0; i < n; i++)
@@ -506,7 +474,7 @@ namespace MML
 	{
 		int n = static_cast<int>(x.size());
 		if (w.size() != x.size())
-			throw std::invalid_argument("GaussChebyshev2: x and w must have same size");
+			throw VectorDimensionError("GaussChebyshev2: x and w must have same size", static_cast<int>(x.size()), static_cast<int>(w.size()));
 		
 		for (int i = 0; i < n; i++)
 		{

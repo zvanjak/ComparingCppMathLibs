@@ -1,7 +1,20 @@
-#ifndef MML_REAL_FFT_H
+///////////////////////////////////////////////////////////////////////////////////////////
+///                         MinimalMathLibrary (MML)                                  ///
+///                                                                                   ///
+///  File:        RealFFT.h                                                           ///
+///  Description: Optimized FFT for real-valued signals                               ///
+///               Exploits Hermitian symmetry for 2x performance                      ///
+///                                                                                   ///
+///  Copyright:   (c) 2024-2025 Zvonimir Vanjak                                       ///
+///  License:     Licensed under MML dual-license (see LICENSE.md)                    ///
+///               - Free for non-commercial use                                       ///
+///               - Commercial license available                                      ///
+///////////////////////////////////////////////////////////////////////////////////////////
+#if !defined MML_REAL_FFT_H
 #define MML_REAL_FFT_H
 
-#include "../../MMLBase.h"
+#include "MMLBase.h"
+
 #include "FFT.h"
 
 namespace MML 

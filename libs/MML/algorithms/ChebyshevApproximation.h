@@ -1,83 +1,28 @@
+///////////////////////////////////////////////////////////////////////////////////////////
+///                         MinimalMathLibrary (MML)                                  ///
+///                                                                                   ///
+///  File:        ChebyshevApproximation.h                                            ///
+///  Description: Chebyshev polynomial approximation for function representation      ///
+///               Clenshaw recurrence, integration, and derivative evaluation         ///
+///                                                                                   ///
+///  Copyright:   (c) 2024-2025 Zvonimir Vanjak                                       ///
+///  License:     Licensed under MML dual-license (see LICENSE.md)                    ///
+///               - Free for non-commercial use                                       ///
+///               - Commercial license available                                      ///
+///////////////////////////////////////////////////////////////////////////////////////////
 #if !defined MML_CHEBYSHEV_APPROXIMATION_H
 #define MML_CHEBYSHEV_APPROXIMATION_H
 
-#include "MMLBase.h"
-#include "interfaces/IFunction.h"
-#include "base/Vector.h"
-#include "base/Polynom.h"
+#include "../MMLBase.h"
+#include "../interfaces/IFunction.h"
+#include "../base/Vector.h"
+#include "../base/Polynom.h"
+#include "../base/ChebyshevPolynom.h"
+
+#include "Fourier/DCT.h"
 
 namespace MML
 {
-    ///////////////////////////////////////////////////////////////////////////////////////////
-    ///                         CHEBYSHEV POLYNOMIAL EVALUATION                             ///
-    ///////////////////////////////////////////////////////////////////////////////////////////
-
-    // Evaluate Chebyshev polynomial of the first kind T_n(x) using recurrence relation.
-    // T_0(x) = 1
-    // T_1(x) = x
-    // T_{n+1}(x) = 2x * T_n(x) - T_{n-1}(x)
-    //
-    // Properties:
-    // - T_n(1) = 1 for all n
-    // - T_n(-1) = (-1)^n
-    // - T_n(cos(θ)) = cos(nθ)
-    // - |T_n(x)| ≤ 1 for x ∈ [-1, 1]
-    inline Real ChebyshevT(int n, Real x)
-    {
-        if (n < 0)
-            throw std::invalid_argument("ChebyshevT: n must be non-negative");
-        
-        if (n == 0) return 1.0;
-        if (n == 1) return x;
-        
-        Real T_prev2 = 1.0;   // T_0
-        Real T_prev1 = x;     // T_1
-        Real T_curr = 0.0;
-        
-        for (int k = 2; k <= n; k++)
-        {
-            T_curr = 2.0 * x * T_prev1 - T_prev2;
-            T_prev2 = T_prev1;
-            T_prev1 = T_curr;
-        }
-        
-        return T_curr;
-    }
-
-    // Evaluate Chebyshev polynomial of the second kind U_n(x) using recurrence relation.
-    // U_0(x) = 1
-    // U_1(x) = 2x
-    // U_{n+1}(x) = 2x * U_n(x) - U_{n-1}(x)
-    //
-    // Properties:
-    // - U_n(1) = n + 1
-    // - U_n(-1) = (-1)^n * (n + 1)
-    // - U_n(cos(θ)) = sin((n+1)θ) / sin(θ)
-    //
-    // Relationship to T_n:
-    // - dT_n/dx = n * U_{n-1}(x)
-    inline Real ChebyshevU(int n, Real x)
-    {
-        if (n < 0)
-            throw std::invalid_argument("ChebyshevU: n must be non-negative");
-        
-        if (n == 0) return 1.0;
-        if (n == 1) return 2.0 * x;
-        
-        Real U_prev2 = 1.0;       // U_0
-        Real U_prev1 = 2.0 * x;   // U_1
-        Real U_curr = 0.0;
-        
-        for (int k = 2; k <= n; k++)
-        {
-            U_curr = 2.0 * x * U_prev1 - U_prev2;
-            U_prev2 = U_prev1;
-            U_prev1 = U_curr;
-        }
-        
-        return U_curr;
-    }
-
     ///////////////////////////////////////////////////////////////////////////////////////////
     ///                           CHEBYSHEV APPROXIMATION CLASS                             ///
     ///////////////////////////////////////////////////////////////////////////////////////////
@@ -137,15 +82,9 @@ namespace MML
                 f[k] = func(y * bma + bpa);             // Map to [a,b] and evaluate
             }
 
-            // Compute Chebyshev coefficients via DCT-like transform
-            Real fac = 2.0 / n;
-            for (int j = 0; j < n; j++)
-            {
-                Real sum = 0.0;
-                for (int k = 0; k < n; k++)
-                    sum += f[k] * std::cos(pi * j * (k + 0.5) / n);
-                _coef[j] = fac * sum;
-            }
+            // Compute Chebyshev coefficients via DCT-II
+            // This implements the discrete orthogonality relation for Chebyshev polynomials
+            _coef = DCT::ForwardII(f);
         }
 
         // Construct from std::function for convenience (lambdas, etc.)
@@ -168,14 +107,8 @@ namespace MML
                 f[k] = func(y * bma + bpa);
             }
 
-            Real fac = 2.0 / n;
-            for (int j = 0; j < n; j++)
-            {
-                Real sum = 0.0;
-                for (int k = 0; k < n; k++)
-                    sum += f[k] * std::cos(pi * j * (k + 0.5) / n);
-                _coef[j] = fac * sum;
-            }
+            // Compute Chebyshev coefficients via DCT-II
+            _coef = DCT::ForwardII(f);
         }
 
         // Construct from existing Chebyshev coefficients.

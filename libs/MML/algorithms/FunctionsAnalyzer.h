@@ -1,3 +1,15 @@
+///////////////////////////////////////////////////////////////////////////////////////////
+///                         MinimalMathLibrary (MML)                                  ///
+///                                                                                   ///
+///  File:        FunctionsAnalyzer.h                                                 ///
+///  Description: Function analysis tools (zeros, extrema, inflection points)         ///
+///               Asymptotes, periodicity, series expansion analysis                  ///
+///                                                                                   ///
+///  Copyright:   (c) 2024-2025 Zvonimir Vanjak                                       ///
+///  License:     Licensed under MML dual-license (see LICENSE.md)                    ///
+///               - Free for non-commercial use                                       ///
+///               - Commercial license available                                      ///
+///////////////////////////////////////////////////////////////////////////////////////////
 #if !defined MML_FUNCTION_ANALYZER_H
 #define MML_FUNCTION_ANALYZER_H
 
@@ -14,7 +26,16 @@
 #include "algorithms/RootFinding.h"
 #include "algorithms/Statistics.h"
 
-using namespace MML::RootFinding;
+// Undefine Windows.h macros that conflict with our enum values
+#ifdef _WIN32
+#ifdef INFINITE
+#undef INFINITE
+#endif
+#ifdef DOMAIN
+#undef DOMAIN
+#endif
+#endif
+
 
 namespace MML
 {
@@ -824,7 +845,7 @@ namespace MML
 		Real calcRootsPeriod(Real t1, Real t2, int numPoints)
 		{
 			Vector<Real> root_brack_x1(10), root_brack_x2(10);
-			int	numFoundRoots = FindRootBrackets(_f, t1, t2, numPoints, root_brack_x1, root_brack_x2);
+			int	numFoundRoots = RootFinding::FindRootBrackets(_f, t1, t2, numPoints, root_brack_x1, root_brack_x2);
 
 			if( numFoundRoots == 0 )
 				return 0.0;
@@ -833,7 +854,7 @@ namespace MML
 			Vector<Real> rootDiffs(numFoundRoots - 1);
 			for (int i = 0; i < numFoundRoots; i++)
 			{
-				roots[i] = FindRootBisection(_f, root_brack_x1[i], root_brack_x2[i], 1e-7);
+				roots[i] = RootFinding::FindRootBisection(_f, root_brack_x1[i], root_brack_x2[i], 1e-7);
 
 				if (i > 0)
 					rootDiffs[i - 1] = roots[i] - roots[i - 1];
@@ -926,8 +947,8 @@ namespace MML
 			{
 			case IntegrationMethod::SIMPSON:
 				return IntegrateSimpson(helper, a, b);
-			//case IntegrationMethod::ROMBERG:
-			//	return IntegrateRomberg(helper, a, b);
+			case IntegrationMethod::ROMBERG:
+				return IntegrateRomberg(helper, a, b);
 			default:
 				return IntegrateTrap(helper, a, b);
 			}
@@ -945,8 +966,8 @@ namespace MML
 			{
 			case IntegrationMethod::SIMPSON:
 				return IntegrateSimpson(helper, a, b);
-			//case IntegrationMethod::ROMBERG:
-			//	return IntegrateRomberg(helper, a, b);
+			case IntegrationMethod::ROMBERG:
+				return IntegrateRomberg(helper, a, b);
 			default:
 				return IntegrateTrap(helper, a, b);
 			}
@@ -964,55 +985,11 @@ namespace MML
 			{
 			case IntegrationMethod::SIMPSON:
 				return IntegrateSimpson(helper, a, b);
-			//case IntegrationMethod::ROMBERG:
-			//	return IntegrateRomberg(helper, a, b);
+			case IntegrationMethod::ROMBERG:
+				return IntegrateRomberg(helper, a, b);
 			default:
 				return IntegrateTrap(helper, a, b);
 			}
-		}
-	};
-
-	class ScalarFieldAnalyzer
-	{
-		IScalarFunction<3>& _f;
-	public:
-		ScalarFieldAnalyzer(IScalarFunction<3>& f) : _f(f) {}
-
-		// kao out parametar vraca "mjeru" konzervativnosti
-		bool IsConservative()
-		{
-      // Define a small step size for numerical differentiation
-      const Real h = 0.1;
-
-      // Check the curl of the gradient at several points
-      for (Real x = -1.0; x <= 1.0; x += h)
-      {
-          for (Real y = -1.0; y <= 1.0; y += h)
-          {
-              for (Real z = -1.0; z <= 1.0; z += h)
-              {
-                // calculate gradient field
-
-                // Vec3Cart curl = MML::VectorFieldOperations::CurlCart(_f, MML::VectorN<Real, 3>{x, y, z}); 
-
-              }
-          }
-      }
-
-      // If all curl components are zero, the field is conservative
-      return true;
-		}
-	};
-
-	class VectorFieldAnalyzer
-	{
-		IVectorFunction<3>& _f;
-	public:
-		VectorFieldAnalyzer(IVectorFunction<3>& f) : _f(f) {}
-
-		bool IsSolenoidal()
-		{
-			return false;
 		}
 	};
 }

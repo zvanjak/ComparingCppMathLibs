@@ -1,3 +1,15 @@
+///////////////////////////////////////////////////////////////////////////////////////////
+///                         MinimalMathLibrary (MML)                                  ///
+///                                                                                   ///
+///  File:        StandardFunctions.h                                                 ///
+///  Description: Standard mathematical functions (Bessel, Gamma, Legendre, etc.)     ///
+///               Special functions from C++ math spec                                ///
+///                                                                                   ///
+///  Copyright:   (c) 2024-2025 Zvonimir Vanjak                                       ///
+///  License:     Licensed under MML dual-license (see LICENSE.md)                    ///
+///               - Free for non-commercial use                                       ///
+///               - Commercial license available                                      ///
+///////////////////////////////////////////////////////////////////////////////////////////
 #define __STDCPP_WANT_MATH_SPEC_FUNCS__ 1
 
 #if !defined  MML_FUNCTIONS_H

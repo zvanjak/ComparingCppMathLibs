@@ -1,3 +1,15 @@
+///////////////////////////////////////////////////////////////////////////////////////////
+///                         MinimalMathLibrary (MML)                                  ///
+///                                                                                   ///
+///  File:        Geometry3DBodies.h                                                  ///
+///  Description: 3D solid bodies (Sphere, Box, CylinderSurface, Cone, Torus)                ///
+///               Volume, surface area, intersection calculations                     ///
+///                                                                                   ///
+///  Copyright:   (c) 2024-2025 Zvonimir Vanjak                                       ///
+///  License:     Licensed under MML dual-license (see LICENSE.md)                    ///
+///               - Free for non-commercial use                                       ///
+///               - Commercial license available                                      ///
+///////////////////////////////////////////////////////////////////////////////////////////
 #if !defined MML_GEOMETRY_3D_BODIES_H
 #define MML_GEOMETRY_3D_BODIES_H
 
@@ -17,97 +29,8 @@ using namespace MML::Utils;
 
 namespace MML
 {
-	// ============================================================================
-	// Bounding Volumes for Spatial Queries and Collision Detection
-	// ============================================================================
-
-	/// <summary>
-	/// Axis-Aligned Bounding Box (AABB) for fast spatial queries and collision broad-phase.
-	/// Defined by minimum and maximum corner points.
-	/// </summary>
-	class BoundingBox3D
-	{
-	private:
-		Pnt3Cart _min;
-		Pnt3Cart _max;
-
-	public:
-		// Constructors
-		BoundingBox3D() : _min(0, 0, 0), _max(0, 0, 0) {}
-		
-		BoundingBox3D(const Pnt3Cart& min, const Pnt3Cart& max) 
-			: _min(min), _max(max)
-		{
-			// Validate that min is actually less than max in all dimensions
-			if (min.X() > max.X() || min.Y() > max.Y() || min.Z() > max.Z())
-				throw std::invalid_argument("BoundingBox3D: min point must be <= max point in all dimensions");
-		}
-
-		// Accessors
-		Pnt3Cart Min() const { return _min; }
-		Pnt3Cart Max() const { return _max; }
-
-		// Dimensions
-		Real Width() const { return _max.X() - _min.X(); }
-		Real Height() const { return _max.Y() - _min.Y(); }
-		Real Depth() const { return _max.Z() - _min.Z(); }
-		Real Volume() const { return Width() * Height() * Depth(); }
-
-		// Center point
-		Pnt3Cart Center() const 
-		{ 
-			return Pnt3Cart(
-				(_min.X() + _max.X()) / 2.0,
-				(_min.Y() + _max.Y()) / 2.0,
-				(_min.Z() + _max.Z()) / 2.0
-			);
-		}
-
-		// Point containment test
-		bool Contains(const Pnt3Cart& pnt) const 
-		{
-			return pnt.X() >= _min.X() && pnt.X() <= _max.X() &&
-			       pnt.Y() >= _min.Y() && pnt.Y() <= _max.Y() &&
-			       pnt.Z() >= _min.Z() && pnt.Z() <= _max.Z();
-		}
-
-		// Box-box intersection test
-		bool Intersects(const BoundingBox3D& other) const 
-		{
-			// Boxes don't intersect if separated along any axis
-			return !(_max.X() < other._min.X() || _min.X() > other._max.X() ||
-			         _max.Y() < other._min.Y() || _min.Y() > other._max.Y() ||
-			         _max.Z() < other._min.Z() || _min.Z() > other._max.Z());
-		}
-
-		// Expand to include a point
-		void ExpandToInclude(const Pnt3Cart& pnt)
-		{
-			if (pnt.X() < _min.X()) _min.X() = pnt.X();
-			if (pnt.Y() < _min.Y()) _min.Y() = pnt.Y();
-			if (pnt.Z() < _min.Z()) _min.Z() = pnt.Z();
-			if (pnt.X() > _max.X()) _max.X() = pnt.X();
-			if (pnt.Y() > _max.Y()) _max.Y() = pnt.Y();
-			if (pnt.Z() > _max.Z()) _max.Z() = pnt.Z();
-		}
-
-		// Expand to include another box
-		void ExpandToInclude(const BoundingBox3D& box)
-		{
-			ExpandToInclude(box._min);
-			ExpandToInclude(box._max);
-		}
-
-		// String representation
-		std::string ToString() const
-		{
-			std::ostringstream oss;
-			oss << "BoundingBox3D[Min=(" << _min.X() << "," << _min.Y() << "," << _min.Z() << ")"
-			    << ", Max=(" << _max.X() << "," << _max.Y() << "," << _max.Z() << ")"
-			    << ", Size=(" << Width() << "×" << Height() << "×" << Depth() << ")]";
-			return oss.str();
-		}
-	};
+	// Forward declaration
+	class Box3D;
 
 	/// <summary>
 	/// Bounding Sphere for fast spatial queries and collision detection.
@@ -171,6 +94,256 @@ namespace MML
 		}
 	};
 
+	/// <summary>
+	/// Axis-Aligned Bounding Box (AABB) with comprehensive geometric operations.
+	/// Similar to Box2D but for 3D space. Defined by minimum and maximum corner points.
+	/// </summary>
+	class Box3D
+	{
+	private:
+		Pnt3Cart _min;  // Minimum corner (smallest x, y, z)
+		Pnt3Cart _max;  // Maximum corner (largest x, y, z)
+
+	public:
+		// Constructors
+		Box3D() : _min(0, 0, 0), _max(1, 1, 1) {}
+
+		Box3D(const Pnt3Cart& min, const Pnt3Cart& max) : _min(min), _max(max)
+		{
+			Normalize();
+		}
+
+		Box3D(Real minX, Real minY, Real minZ, Real maxX, Real maxY, Real maxZ)
+			: _min(minX, minY, minZ), _max(maxX, maxY, maxZ)
+		{
+			Normalize();
+		}
+
+		// Factory methods
+		static Box3D FromCenterAndSize(const Pnt3Cart& center, Real width, Real height, Real depth)
+		{
+			Real halfW = width / 2;
+			Real halfH = height / 2;
+			Real halfD = depth / 2;
+			return Box3D(center.X() - halfW, center.Y() - halfH, center.Z() - halfD,
+			             center.X() + halfW, center.Y() + halfH, center.Z() + halfD);
+		}
+
+		static Box3D FromCenterAndHalfExtents(const Pnt3Cart& center, Real halfWidth, Real halfHeight, Real halfDepth)
+		{
+			return Box3D(center.X() - halfWidth, center.Y() - halfHeight, center.Z() - halfDepth,
+			             center.X() + halfWidth, center.Y() + halfHeight, center.Z() + halfDepth);
+		}
+
+		static Box3D FromCenterAndHalfExtents(const Pnt3Cart& center, const Vec3Cart& halfExtents)
+		{
+			return Box3D(center.X() - halfExtents.X(), center.Y() - halfExtents.Y(), center.Z() - halfExtents.Z(),
+			             center.X() + halfExtents.X(), center.Y() + halfExtents.Y(), center.Z() + halfExtents.Z());
+		}
+
+		static Box3D FromPoints(const std::vector<Pnt3Cart>& points)
+		{
+			if (points.empty())
+				throw GeometryError("Box3D::FromPoints - empty point set");
+
+			Real minX = points[0].X(), maxX = points[0].X();
+			Real minY = points[0].Y(), maxY = points[0].Y();
+			Real minZ = points[0].Z(), maxZ = points[0].Z();
+
+			for (size_t i = 1; i < points.size(); ++i)
+			{
+				minX = std::min(minX, points[i].X());
+				maxX = std::max(maxX, points[i].X());
+				minY = std::min(minY, points[i].Y());
+				maxY = std::max(maxY, points[i].Y());
+				minZ = std::min(minZ, points[i].Z());
+				maxZ = std::max(maxZ, points[i].Z());
+			}
+
+			return Box3D(minX, minY, minZ, maxX, maxY, maxZ);
+		}
+
+		static Box3D UnitBox() { return Box3D(0, 0, 0, 1, 1, 1); }
+		static Box3D UnitCube() { return Box3D(0, 0, 0, 1, 1, 1); }
+		static Box3D CenteredUnitCube() { return Box3D(-0.5, -0.5, -0.5, 0.5, 0.5, 0.5); }
+
+		// Ensure min <= max in all dimensions
+		void Normalize()
+		{
+			if (_min.X() > _max.X()) std::swap(_min.X(), _max.X());
+			if (_min.Y() > _max.Y()) std::swap(_min.Y(), _max.Y());
+			if (_min.Z() > _max.Z()) std::swap(_min.Z(), _max.Z());
+		}
+
+		// Accessors
+		Pnt3Cart  Min() const { return _min; }
+		Pnt3Cart& Min() { return _min; }
+		Pnt3Cart  Max() const { return _max; }
+		Pnt3Cart& Max() { return _max; }
+
+		Real MinX() const { return _min.X(); }
+		Real MinY() const { return _min.Y(); }
+		Real MinZ() const { return _min.Z(); }
+		Real MaxX() const { return _max.X(); }
+		Real MaxY() const { return _max.Y(); }
+		Real MaxZ() const { return _max.Z(); }
+
+		// Dimensions
+		Real Width() const { return _max.X() - _min.X(); }   // X dimension
+		Real Height() const { return _max.Y() - _min.Y(); }  // Y dimension
+		Real Depth() const { return _max.Z() - _min.Z(); }   // Z dimension
+		Vec3Cart Size() const { return Vec3Cart(Width(), Height(), Depth()); }
+		Vec3Cart HalfExtents() const { return Vec3Cart(Width() / 2, Height() / 2, Depth() / 2); }
+		Real Diagonal() const { return std::sqrt(Width() * Width() + Height() * Height() + Depth() * Depth()); }
+
+		// Geometric properties
+		Real Volume() const { return Width() * Height() * Depth(); }
+		Real SurfaceArea() const 
+		{ 
+			return 2 * (Width() * Height() + Height() * Depth() + Depth() * Width()); 
+		}
+
+		// Center point
+		Pnt3Cart Center() const
+		{
+			return Pnt3Cart((_min.X() + _max.X()) / 2,
+			                (_min.Y() + _max.Y()) / 2,
+			                (_min.Z() + _max.Z()) / 2);
+		}
+
+		// Corner points (8 corners of the box)
+		Pnt3Cart Corner000() const { return _min; }  // (minX, minY, minZ)
+		Pnt3Cart Corner100() const { return Pnt3Cart(_max.X(), _min.Y(), _min.Z()); }
+		Pnt3Cart Corner010() const { return Pnt3Cart(_min.X(), _max.Y(), _min.Z()); }
+		Pnt3Cart Corner110() const { return Pnt3Cart(_max.X(), _max.Y(), _min.Z()); }
+		Pnt3Cart Corner001() const { return Pnt3Cart(_min.X(), _min.Y(), _max.Z()); }
+		Pnt3Cart Corner101() const { return Pnt3Cart(_max.X(), _min.Y(), _max.Z()); }
+		Pnt3Cart Corner011() const { return Pnt3Cart(_min.X(), _max.Y(), _max.Z()); }
+		Pnt3Cart Corner111() const { return _max; }  // (maxX, maxY, maxZ)
+
+		std::vector<Pnt3Cart> Corners() const
+		{
+			return { Corner000(), Corner100(), Corner010(), Corner110(),
+			         Corner001(), Corner101(), Corner011(), Corner111() };
+		}
+
+		// Point containment
+		bool Contains(const Pnt3Cart& p, Real epsilon = Constants::GEOMETRY_EPSILON) const
+		{
+			return p.X() >= _min.X() - epsilon && p.X() <= _max.X() + epsilon &&
+			       p.Y() >= _min.Y() - epsilon && p.Y() <= _max.Y() + epsilon &&
+			       p.Z() >= _min.Z() - epsilon && p.Z() <= _max.Z() + epsilon;
+		}
+
+		// Check if another box is fully contained
+		bool Contains(const Box3D& other, Real epsilon = Constants::GEOMETRY_EPSILON) const
+		{
+			return other._min.X() >= _min.X() - epsilon && other._max.X() <= _max.X() + epsilon &&
+			       other._min.Y() >= _min.Y() - epsilon && other._max.Y() <= _max.Y() + epsilon &&
+			       other._min.Z() >= _min.Z() - epsilon && other._max.Z() <= _max.Z() + epsilon;
+		}
+
+		// Distance from point to box (0 if inside)
+		Real DistanceToPoint(const Pnt3Cart& p) const
+		{
+			Real dx = std::max({ _min.X() - p.X(), REAL(0.0), p.X() - _max.X() });
+			Real dy = std::max({ _min.Y() - p.Y(), REAL(0.0), p.Y() - _max.Y() });
+			Real dz = std::max({ _min.Z() - p.Z(), REAL(0.0), p.Z() - _max.Z() });
+			return std::sqrt(dx * dx + dy * dy + dz * dz);
+		}
+
+		// Closest point on box to given point
+		Pnt3Cart ClosestPoint(const Pnt3Cart& p) const
+		{
+			return Pnt3Cart(std::clamp(p.X(), _min.X(), _max.X()),
+			                std::clamp(p.Y(), _min.Y(), _max.Y()),
+			                std::clamp(p.Z(), _min.Z(), _max.Z()));
+		}
+
+		// Box-box intersection test
+		bool Intersects(const Box3D& other) const
+		{
+			return _min.X() <= other._max.X() && _max.X() >= other._min.X() &&
+			       _min.Y() <= other._max.Y() && _max.Y() >= other._min.Y() &&
+			       _min.Z() <= other._max.Z() && _max.Z() >= other._min.Z();
+		}
+
+		// Intersection of two boxes (returns empty box if no intersection)
+		Box3D Intersection(const Box3D& other) const
+		{
+			Real minX = std::max(_min.X(), other._min.X());
+			Real minY = std::max(_min.Y(), other._min.Y());
+			Real minZ = std::max(_min.Z(), other._min.Z());
+			Real maxX = std::min(_max.X(), other._max.X());
+			Real maxY = std::min(_max.Y(), other._max.Y());
+			Real maxZ = std::min(_max.Z(), other._max.Z());
+
+			if (minX > maxX || minY > maxY || minZ > maxZ)
+				return Box3D(0, 0, 0, 0, 0, 0);  // Empty box
+
+			return Box3D(minX, minY, minZ, maxX, maxY, maxZ);
+		}
+
+		// Union of two boxes (smallest box containing both)
+		Box3D Union(const Box3D& other) const
+		{
+			return Box3D(std::min(_min.X(), other._min.X()),
+			             std::min(_min.Y(), other._min.Y()),
+			             std::min(_min.Z(), other._min.Z()),
+			             std::max(_max.X(), other._max.X()),
+			             std::max(_max.Y(), other._max.Y()),
+			             std::max(_max.Z(), other._max.Z()));
+		}
+
+		// Expand box to include point
+		void ExpandToInclude(const Pnt3Cart& p)
+		{
+			_min.X() = std::min(_min.X(), p.X());
+			_min.Y() = std::min(_min.Y(), p.Y());
+			_min.Z() = std::min(_min.Z(), p.Z());
+			_max.X() = std::max(_max.X(), p.X());
+			_max.Y() = std::max(_max.Y(), p.Y());
+			_max.Z() = std::max(_max.Z(), p.Z());
+		}
+
+		// Expand box by margin
+		Box3D Expanded(Real margin) const
+		{
+			return Box3D(_min.X() - margin, _min.Y() - margin, _min.Z() - margin,
+			             _max.X() + margin, _max.Y() + margin, _max.Z() + margin);
+		}
+
+		// Check if box is degenerate (zero volume)
+		bool IsDegenerate(Real epsilon = Constants::GEOMETRY_EPSILON) const
+		{
+			return Width() < epsilon || Height() < epsilon || Depth() < epsilon;
+		}
+
+		// Translate box
+		Box3D Translated(const Vec3Cart& v) const
+		{
+			return Box3D(_min + v, _max + v);
+		}
+
+		// Scale box (from its center)
+		Box3D Scaled(Real factor) const
+		{
+			Pnt3Cart c = Center();
+			Vec3Cart half = HalfExtents();
+			return Box3D::FromCenterAndHalfExtents(c, half.X() * factor, half.Y() * factor, half.Z() * factor);
+		}
+
+		// String representation
+		std::string ToString() const
+		{
+			std::ostringstream oss;
+			oss << "Box3D[Min=(" << _min.X() << "," << _min.Y() << "," << _min.Z() << ")"
+			    << ", Max=(" << _max.X() << "," << _max.Y() << "," << _max.Z() << ")"
+			    << ", Size=(" << Width() << "×" << Height() << "×" << Depth() << ")]";
+			return oss.str();
+		}
+	};
+
 	class IBody
 	{
 	public:
@@ -180,7 +353,7 @@ namespace MML
 		virtual Pnt3Cart GetCenter() const = 0;
 		
 		// Bounding volumes
-		virtual BoundingBox3D GetBoundingBox() const = 0;
+		virtual Box3D GetBoundingBox() const = 0;
 		virtual BoundingSphere3D GetBoundingSphere() const = 0;
 		
 		// Spatial queries
@@ -257,7 +430,7 @@ namespace MML
 			return Pnt3Cart(cx, cy, cz);
 		}
 		
-		virtual BoundingBox3D GetBoundingBox() const override 
+		virtual Box3D GetBoundingBox() const override 
 		{ 
 			// For general case, we need to find min/max across the entire domain
 			// This is an approximation - assumes boundaries are monotonic
@@ -269,13 +442,13 @@ namespace MML
 			Real minZ = std::min(_z1(_x1, midY), std::min(_z1(_x2, midY), _z1(midX, minY)));
 			Real maxZ = std::max(_z2(_x1, midY), std::max(_z2(_x2, midY), _z2(midX, maxY)));
 			
-			return BoundingBox3D(Pnt3Cart(_x1, minY, minZ), Pnt3Cart(_x2, maxY, maxZ));
+			return Box3D(Pnt3Cart(_x1, minY, minZ), Pnt3Cart(_x2, maxY, maxZ));
 		}
 		
 		virtual BoundingSphere3D GetBoundingSphere() const override 
 		{ 
 			Pnt3Cart center = GetCenter();
-			BoundingBox3D box = GetBoundingBox();
+			Box3D box = GetBoundingBox();
 			
 			// Use half the diagonal of bounding box as radius
 			Real dx = box.Max().X() - box.Min().X();
@@ -348,7 +521,7 @@ namespace MML
 		Real Volume() const override { throw std::logic_error("Volume() not implemented"); }
 		Real SurfaceArea() const override { throw std::logic_error("SurfaceArea() not implemented"); }
 		Pnt3Cart GetCenter() const override { throw std::logic_error("GetCenter() not implemented"); }
-		BoundingBox3D GetBoundingBox() const override { throw std::logic_error("GetBoundingBox() not implemented"); }
+		Box3D GetBoundingBox() const override { throw std::logic_error("GetBoundingBox() not implemented"); }
 		BoundingSphere3D GetBoundingSphere() const override { throw std::logic_error("GetBoundingSphere() not implemented"); }
 		bool IsInside(const Pnt3Cart& pnt) const override { throw std::logic_error("IsInside() not implemented"); }
 		std::string ToString() const override { throw std::logic_error("ToString() not implemented"); }
@@ -376,7 +549,7 @@ namespace MML
 		Real Volume() const override { throw std::logic_error("Volume() not implemented"); }
 		Real SurfaceArea() const override { throw std::logic_error("SurfaceArea() not implemented"); }
 		Pnt3Cart GetCenter() const override { throw std::logic_error("GetCenter() not implemented"); }
-		BoundingBox3D GetBoundingBox() const override { throw std::logic_error("GetBoundingBox() not implemented"); }
+		Box3D GetBoundingBox() const override { throw std::logic_error("GetBoundingBox() not implemented"); }
 		BoundingSphere3D GetBoundingSphere() const override { throw std::logic_error("GetBoundingSphere() not implemented"); }
 		bool IsInside(const Pnt3Cart& pnt) const override { throw std::logic_error("IsInside() not implemented"); }
 		std::string ToString() const override { throw std::logic_error("ToString() not implemented"); }
@@ -489,13 +662,13 @@ namespace MML
 			return _center;
 		}
 
-		BoundingBox3D GetBoundingBox() const override
+		Box3D GetBoundingBox() const override
 		{
 			// AABB with min/max at center ± half-side in all dimensions
 			Real half_a = _a / 2.0;
 			Pnt3Cart min(_center.X() - half_a, _center.Y() - half_a, _center.Z() - half_a);
 			Pnt3Cart max(_center.X() + half_a, _center.Y() + half_a, _center.Z() + half_a);
-			return BoundingBox3D(min, max);
+			return Box3D(min, max);
 		}
 
 		BoundingSphere3D GetBoundingSphere() const override
@@ -617,12 +790,12 @@ namespace MML
 		
 		Pnt3Cart GetCenter() const override { return _center; }
 		
-		BoundingBox3D GetBoundingBox() const override
+		Box3D GetBoundingBox() const override
 		{
 			Real h = _a / 2.0;
 			Pnt3Cart min(_center.X() - h, _center.Y() - h, _center.Z() - h);
 			Pnt3Cart max(_center.X() + h, _center.Y() + h, _center.Z() + h);
-			return BoundingBox3D(min, max);
+			return Box3D(min, max);
 		}
 		
 		BoundingSphere3D GetBoundingSphere() const override
@@ -739,13 +912,13 @@ namespace MML
 			return _center;
 		}
 
-		BoundingBox3D GetBoundingBox() const override
+		Box3D GetBoundingBox() const override
 		{
 			// AABB with extent based on major and minor radii
 			Real outerRadius = _R + _r;  // Outer radius of torus
 			Pnt3Cart min(_center.X() - outerRadius, _center.Y() - outerRadius, _center.Z() - _r);
 			Pnt3Cart max(_center.X() + outerRadius, _center.Y() + outerRadius, _center.Z() + _r);
-			return BoundingBox3D(min, max);
+			return Box3D(min, max);
 		}
 
 		BoundingSphere3D GetBoundingSphere() const override
@@ -778,14 +951,14 @@ namespace MML
 		Pnt3Cart _center;
 		int _numSegments;  // Number of segments around the circumference
 	public:
-		// Cylinder centered at origin with radius R and height H
+		// CylinderSurface centered at origin with radius R and height H
 		Cylinder3D(Real R, Real H, int numSegments = 20)
 			: _R(R), _H(H), _center(0, 0, -H/2), _numSegments(numSegments)
 		{
 			constructSurfaces();
 		}
 
-		// Cylinder centered at specified point (center is at bottom)
+		// CylinderSurface centered at specified point (center is at bottom)
 		Cylinder3D(Real R, Real H, const Pnt3Cart& center, int numSegments = 20)
 			: _R(R), _H(H), _center(center), _numSegments(numSegments)
 		{
@@ -870,12 +1043,12 @@ namespace MML
 			return Pnt3Cart(_center.X(), _center.Y(), _center.Z() + _H / 2.0);
 		}
 
-		BoundingBox3D GetBoundingBox() const override
+		Box3D GetBoundingBox() const override
 		{
 			// AABB with min/max based on radius and height
 			Pnt3Cart min(_center.X() - _R, _center.Y() - _R, _center.Z());
 			Pnt3Cart max(_center.X() + _R, _center.Y() + _R, _center.Z() + _H);
-			return BoundingBox3D(min, max);
+			return Box3D(min, max);
 		}
 
 		BoundingSphere3D GetBoundingSphere() const override
@@ -1007,12 +1180,12 @@ namespace MML
 		return _center;
 	}
 
-	BoundingBox3D GetBoundingBox() const override
+	Box3D GetBoundingBox() const override
 	{
 		// AABB with min/max at center ± radius in all dimensions
 		Pnt3Cart min(_center.X() - _R, _center.Y() - _R, _center.Z() - _R);
 		Pnt3Cart max(_center.X() + _R, _center.Y() + _R, _center.Z() + _R);
-		return BoundingBox3D(min, max);
+		return Box3D(min, max);
 	}
 
 	BoundingSphere3D GetBoundingSphere() const override
@@ -1107,13 +1280,13 @@ namespace MML
 			return Pnt3Cart(_center.X(), _center.Y(), _center.Z() + _h / 4.0);
 		}
 
-		BoundingBox3D GetBoundingBox() const override
+		Box3D GetBoundingBox() const override
 		{
 			// AABB from base corners to apex
 			Real half_a = _a / 2.0;
 			Pnt3Cart min(_center.X() - half_a, _center.Y() - half_a, _center.Z());
 			Pnt3Cart max(_center.X() + half_a, _center.Y() + half_a, _center.Z() + _h);
-			return BoundingBox3D(min, max);
+			return Box3D(min, max);
 		}
 
 		BoundingSphere3D GetBoundingSphere() const override

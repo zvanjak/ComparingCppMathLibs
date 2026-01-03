@@ -1,3 +1,15 @@
+///////////////////////////////////////////////////////////////////////////////////////////
+///                         MinimalMathLibrary (MML)                                  ///
+///                                                                                   ///
+///  File:        Curves.h                                                            ///
+///  Description: Parametric curve classes (2D, 3D, space curves)                     ///
+///               Arc length, curvature, torsion, Frenet frame calculations           ///
+///                                                                                   ///
+///  Copyright:   (c) 2024-2025 Zvonimir Vanjak                                       ///
+///  License:     Licensed under MML dual-license (see LICENSE.md)                    ///
+///               - Free for non-commercial use                                       ///
+///               - Commercial license available                                      ///
+///////////////////////////////////////////////////////////////////////////////////////////
 #if !defined  MML_CURVES_H
 #define MML_CURVES_H
 
@@ -336,40 +348,82 @@ namespace MML
 			}
 		};
 
-		class Circle3DXY : public ICurveCartesian3D {
+		class Circle3DXYCurve : public ICurveCartesian3D {
 			Real _radius;
+			Pnt3Cart _center;
 		public:
-			Circle3DXY() : _radius(1) {}
-			Circle3DXY(Real radius) : _radius(radius) {}
+			Circle3DXYCurve() : _radius(1), _center(0, 0, 0) {}
+			Circle3DXYCurve(Real radius) : _radius(radius), _center(0, 0, 0) {}
+			Circle3DXYCurve(Real radius, const Pnt3Cart& center) : _radius(radius), _center(center) {}
 
 			Real getMinT() const { return 0.0; }
 			Real getMaxT() const { return 2 * Constants::PI; }
 
-			VectorN<Real, 3> operator()(Real t) const { return MML::VectorN<Real, 3>{_radius* cos(t), _radius* sin(t), 0}; }
+			VectorN<Real, 3> operator()(Real t) const { 
+				return MML::VectorN<Real, 3>{_center.X() + _radius * cos(t), _center.Y() + _radius * sin(t), _center.Z()}; 
+			}
 		};
 
-		class Circle3DXZ : public ICurveCartesian3D {
+		class Circle3DXZCurve : public ICurveCartesian3D {
 			Real _radius;
+			Pnt3Cart _center;
 		public:
-			Circle3DXZ() : _radius(1) {}
-			Circle3DXZ(Real radius) : _radius(radius) {}
+			Circle3DXZCurve() : _radius(1), _center(0, 0, 0) {}
+			Circle3DXZCurve(Real radius) : _radius(radius), _center(0, 0, 0) {}
+			Circle3DXZCurve(Real radius, const Pnt3Cart& center) : _radius(radius), _center(center) {}
 
 			Real getMinT() const { return 0.0; }
 			Real getMaxT() const { return 2 * Constants::PI; }
 
-			VectorN<Real, 3> operator()(Real t) const { return MML::VectorN<Real, 3>{_radius* cos(t), 0, _radius* sin(t)}; }
+			VectorN<Real, 3> operator()(Real t) const { 
+				return MML::VectorN<Real, 3>{_center.X() + _radius * cos(t), _center.Y(), _center.Z() + _radius * sin(t)}; 
+			}
 		};
 
-		class Circle3DYZ : public ICurveCartesian3D {
+		class Circle3DYZCurve : public ICurveCartesian3D {
 			Real _radius;
+			Pnt3Cart _center;
 		public:
-			Circle3DYZ() : _radius(1) {}
-			Circle3DYZ(Real radius) : _radius(radius) {}
+			Circle3DYZCurve() : _radius(1), _center(0, 0, 0) {}
+			Circle3DYZCurve(Real radius) : _radius(radius), _center(0, 0, 0) {}
+			Circle3DYZCurve(Real radius, const Pnt3Cart& center) : _radius(radius), _center(center) {}
 
 			Real getMinT() const { return 0.0; }
 			Real getMaxT() const { return 2 * Constants::PI; }
 
-			VectorN<Real, 3> operator()(Real t) const { return MML::VectorN<Real, 3>{0, _radius* cos(t), _radius* sin(t)}; }
+			VectorN<Real, 3> operator()(Real t) const { 
+				return MML::VectorN<Real, 3>{_center.X(), _center.Y() + _radius * cos(t), _center.Z() + _radius * sin(t)}; 
+			}
+		};
+
+		// General circle, lying in plane with given normal, with given center position
+		class Circle3DCurve : public ICurveCartesian3D {
+			Real _radius;
+			Vec3Cart _normal;
+			Pnt3Cart _center;
+		public:
+			Circle3DCurve(Real radius, const Vec3Cart& normal, const Pnt3Cart& center) 
+				: _radius(radius), _normal(normal), _center(center) 
+			{
+				if (normal.NormL2() == 0.0) throw std::invalid_argument("Circle3D: normal must not be zero vector.");
+				_normal = normal.GetAsUnitVector();
+			}
+
+			Real getMinT() const { return 0.0; }
+			Real getMaxT() const { return 2 * Constants::PI; }
+
+			VectorN<Real, 3> operator()(Real t) const
+			{
+				Vec3Cart u, v;
+
+				// Find two orthonormal (unit) vectors (u, v) perpendicular to _normal
+				_normal.GetPerpendicularVectors(u, v);
+
+				// Parametric equation for the circle in 3D
+				Vec3Cart point = _center + _radius * (u * std::cos(t) + v * std::sin(t));
+
+				return VectorN<Real, 3>{point.X(), point.Y(), point.Z()};
+			}
 		};
 
 		class HelixCurve : public ICurveCartesian3D
@@ -414,36 +468,6 @@ namespace MML
 			Real getMaxT() const { return Constants::PosInf; }
 
 			VectorN<Real, 3> operator()(Real t) const { return MML::VectorN<Real, 3>{(_scale* (4 + sin(_n * t))* cos(t)), _scale* (4 + sin(_n * t))* sin(t), _scale* cos(_n* t)}; }
-		};
-
-		// General circle, lying in plane with given normal, with given center position
-		class Circle : public ICurveCartesian3D {
-			Real _radius;
-			Vec3Cart _normal;
-			Pnt3Cart _center;
-		public:
-			Circle(Real radius, const Vec3Cart& normal, const Pnt3Cart& center) 
-				: _radius(radius), _normal(normal), _center(center) 
-			{
-				if (normal.NormL2() == 0.0) throw std::invalid_argument("Circle3D: normal must not be zero vector.");
-				_normal = normal.GetAsUnitVector();
-			}
-
-			Real getMinT() const { return 0.0; }
-			Real getMaxT() const { return 2 * Constants::PI; }
-
-			VectorN<Real, 3> operator()(Real t) const
-			{
-				Vec3Cart u, v;
-
-				// Find two orthonormal (unit) vectors (u, v) perpendicular to _normal
-				_normal.GetPerpendicularVectors(u, v);
-
-				// Parametric equation for the circle in 3D
-				Vec3Cart point = _center + _radius * (u * std::cos(t) + v * std::sin(t));
-
-				return VectorN<Real, 3>{point.X(), point.Y(), point.Z()};
-			}
 		};
 	}
 }

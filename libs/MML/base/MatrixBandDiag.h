@@ -1,5 +1,17 @@
-#if !defined NRS_MATRIX_BAND_DIAG_H
-#define NRS_MATRIX_BAND_DIAG_H
+///////////////////////////////////////////////////////////////////////////////////////////
+///                         MinimalMathLibrary (MML)                                  ///
+///                                                                                   ///
+///  File:        MatrixBandDiag.h                                                    ///
+///  Description: Band diagonal matrix with compact storage                           ///
+///               Efficient for tridiagonal and banded systems                        ///
+///                                                                                   ///
+///  Copyright:   (c) 2024-2025 Zvonimir Vanjak                                       ///
+///  License:     Licensed under MML dual-license (see LICENSE.md)                    ///
+///               - Free for non-commercial use                                       ///
+///               - Commercial license available                                      ///
+///////////////////////////////////////////////////////////////////////////////////////////
+#if !defined MML_MATRIX_BAND_DIAG_H
+#define MML_MATRIX_BAND_DIAG_H
 
 #include "MMLBase.h"
 

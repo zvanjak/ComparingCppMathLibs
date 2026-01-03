@@ -1,3 +1,15 @@
+///////////////////////////////////////////////////////////////////////////////////////////
+///                         MinimalMathLibrary (MML)                                  ///
+///                                                                                   ///
+///  File:        GeometrySpherical.h                                                 ///
+///  Description: Spherical coordinate geometry (SphericalTriangle, geodesics)        ///
+///               Great circle calculations on sphere surface                         ///
+///                                                                                   ///
+///  Copyright:   (c) 2024-2025 Zvonimir Vanjak                                       ///
+///  License:     Licensed under MML dual-license (see LICENSE.md)                    ///
+///               - Free for non-commercial use                                       ///
+///               - Commercial license available                                      ///
+///////////////////////////////////////////////////////////////////////////////////////////
 #if !defined MML_GEOMETRY_SPHERICAL_H
 #define MML_GEOMETRY_SPHERICAL_H
 
@@ -10,7 +22,6 @@
 #include "base/Geometry.h"
 
 
-using namespace MML::Utils;
 
 namespace MML
 {
@@ -35,8 +46,8 @@ namespace MML
 		// latitude: -90 (South) to +90 (North), longitude: -180 to +180
 		static Pnt3Sph SphericalFromLatLong(Real latitudeDeg, Real longitudeDeg)
 		{
-			Real latitudeRad = DegToRad(latitudeDeg);
-			Real longitudeRad = DegToRad(longitudeDeg);
+			Real latitudeRad = Utils::DegToRad(latitudeDeg);
+			Real longitudeRad = Utils::DegToRad(longitudeDeg);
 			// Convert latitude to theta (polar angle from z-axis)
 			// latitude 90° (North) -> theta = 0, latitude -90° (South) -> theta = PI
 			Real theta = Constants::PI / 2.0 - latitudeRad;

@@ -1,10 +1,23 @@
-﻿#if !defined MML_VECTOR_TYPES_H__
-#define MML_VECTOR_TYPES_H__
+﻿///////////////////////////////////////////////////////////////////////////////////////////
+///                         MinimalMathLibrary (MML)                                  ///
+///                                                                                   ///
+///  File:        VectorTypes.h                                                       ///
+///  Description: Type aliases for 2D, 3D, 4D vectors (Vec2, Vec3, Vec4)              ///
+///               Complex vector types and related utilities                          ///
+///                                                                                   ///
+///  Copyright:   (c) 2024-2025 Zvonimir Vanjak                                       ///
+///  License:     Licensed under MML dual-license (see LICENSE.md)                    ///
+///               - Free for non-commercial use                                       ///
+///               - Commercial license available                                      ///
+///////////////////////////////////////////////////////////////////////////////////////////
+#if !defined MML_VECTOR_TYPES_H
+#define MML_VECTOR_TYPES_H
 
 #include "MMLBase.h"
 
 #include "base/VectorN.h"
 #include "base/Geometry.h"
+#include "base/BaseUtils.h"
 
 namespace MML
 {
@@ -392,6 +405,12 @@ namespace MML
 		{
 			return (*this) * b;
 		}
+
+		friend Real ScalarProduct(const Vector3Cartesian& a, const Vector3Cartesian& b)
+		{
+			return a * b;
+		}
+
 		friend Vector3Cartesian VectorProduct(const Vector3Cartesian& a, const Vector3Cartesian& b)
 		{
 			Vector3Cartesian ret;
@@ -428,60 +447,26 @@ namespace MML
 		// arithmetic operations
 		Vector3Spherical operator+(const Vector3Spherical& b) const
 		{
-			Real r1 = R();
-			Real theta1 = Theta();
-			Real phi1 = Phi();
-			Real r2 = b.R();
-			Real theta2 = b.Theta();
-			Real phi2 = b.Phi();
-
-			// Convert spherical to Cartesian coordinates
-			Real x1 = r1 * std::sin(theta1) * std::cos(phi1);
-			Real y1 = r1 * std::sin(theta1) * std::sin(phi1);
-			Real z1 = r1 * std::cos(theta1);
-			Real x2 = r2 * std::sin(theta2) * std::cos(phi2);
-			Real y2 = r2 * std::sin(theta2) * std::sin(phi2);
-			Real z2 = r2 * std::cos(theta2);
+			// Convert both to Cartesian
+			Real x1, y1, z1, x2, y2, z2;
+			Utils::SphericalToCartesian(R(), Theta(), Phi(), x1, y1, z1);
+			Utils::SphericalToCartesian(b.R(), b.Theta(), b.Phi(), x2, y2, z2);
 			
-			// Add Cartesian coordinates
-			Real x = x1 + x2;
-			Real y = y1 + y2;
-			Real z = z1 + z2;
-			
-			// Convert back to spherical coordinates
-			Real r = std::sqrt(x * x + y * y + z * z);
-			if (r == 0.0)
-				return Vector3Spherical(0.0, 0.0, 0.0);
-			Real theta = std::acos(z / r);
-			Real phi = std::atan2(y, x);
-			
+			// Add and convert back
+			Real r, theta, phi;
+			Utils::CartesianToSpherical(x1 + x2, y1 + y2, z1 + z2, r, theta, phi);
 			return Vector3Spherical(r, theta, phi);
 		}
 		Vector3Spherical operator-(const Vector3Spherical& b) const
 		{
-			Real r1 = R();
-			Real theta1 = Theta();
-			Real phi1 = Phi();
-			Real r2 = b.R();
-			Real theta2 = b.Theta();
-			Real phi2 = b.Phi();
-			// Convert spherical to Cartesian coordinates
-			Real x1 = r1 * std::sin(theta1) * std::cos(phi1);
-			Real y1 = r1 * std::sin(theta1) * std::sin(phi1);
-			Real z1 = r1 * std::cos(theta1);
-			Real x2 = r2 * std::sin(theta2) * std::cos(phi2);
-			Real y2 = r2 * std::sin(theta2) * std::sin(phi2);
-			Real z2 = r2 * std::cos(theta2);
-			// Subtract Cartesian coordinates
-			Real x = x1 - x2;
-			Real y = y1 - y2;
-			Real z = z1 - z2;
-			// Convert back to spherical coordinates
-			Real r = std::sqrt(x * x + y * y + z * z);
-			if (r == 0.0)
-				return Vector3Spherical(0.0, 0.0, 0.0);
-			Real theta = std::acos(z / r);
-			Real phi = std::atan2(y, x);
+			// Convert both to Cartesian
+			Real x1, y1, z1, x2, y2, z2;
+			Utils::SphericalToCartesian(R(), Theta(), Phi(), x1, y1, z1);
+			Utils::SphericalToCartesian(b.R(), b.Theta(), b.Phi(), x2, y2, z2);
+			
+			// Subtract and convert back
+			Real r, theta, phi;
+			Utils::CartesianToSpherical(x1 - x2, y1 - y2, z1 - z2, r, theta, phi);
 			return Vector3Spherical(r, theta, phi);
 		}
 
@@ -632,50 +617,26 @@ namespace MML
 		// arithmetic operations
 		Vector3Cylindrical operator+(const Vector3Cylindrical& b) const
 		{
-			Real r1 = R();
-			Real phi1 = Phi();
-			Real z1 = Z();
-			Real r2 = b.R();
-			Real phi2 = b.Phi();
-			Real z2 = b.Z();
-			// Convert cylindrical to Cartesian coordinates
-			Real x1 = r1 * std::cos(phi1);
-			Real y1 = r1 * std::sin(phi1);
-			Real x2 = r2 * std::cos(phi2);
-			Real y2 = r2 * std::sin(phi2);
-			// Add Cartesian coordinates
-			Real x = x1 + x2;
-			Real y = y1 + y2;
-			Real z = z1 + z2;
-			// Convert back to cylindrical coordinates
-			Real r = std::sqrt(x * x + y * y);
-			if (r == 0.0)
-				return Vector3Cylindrical(0.0, 0.0, z);
-			Real phi = std::atan2(y, x);
+			// Convert both to Cartesian
+			Real x1, y1, z1, x2, y2, z2;
+			Utils::CylindricalToCartesian(R(), Phi(), Z(), x1, y1, z1);
+			Utils::CylindricalToCartesian(b.R(), b.Phi(), b.Z(), x2, y2, z2);
+			
+			// Add and convert back
+			Real r, phi, z;
+			Utils::CartesianToCylindrical(x1 + x2, y1 + y2, z1 + z2, r, phi, z);
 			return Vector3Cylindrical(r, phi, z);
 		}
 		Vector3Cylindrical operator-(const Vector3Cylindrical& b) const
 		{
-			Real r1 = R();
-			Real phi1 = Phi();
-			Real z1 = Z();
-			Real r2 = b.R();
-			Real phi2 = b.Phi();
-			Real z2 = b.Z();
-			// Convert cylindrical to Cartesian coordinates
-			Real x1 = r1 * std::cos(phi1);
-			Real y1 = r1 * std::sin(phi1);
-			Real x2 = r2 * std::cos(phi2);
-			Real y2 = r2 * std::sin(phi2);
-			// Subtract Cartesian coordinates
-			Real x = x1 - x2;
-			Real y = y1 - y2;
-			Real z = z1 - z2;
-			// Convert back to cylindrical coordinates
-			Real r = std::sqrt(x * x + y * y);
-			if (r == 0.0)
-				return Vector3Cylindrical(0.0, 0.0, z);
-			Real phi = std::atan2(y, x);
+			// Convert both to Cartesian
+			Real x1, y1, z1, x2, y2, z2;
+			Utils::CylindricalToCartesian(R(), Phi(), Z(), x1, y1, z1);
+			Utils::CylindricalToCartesian(b.R(), b.Phi(), b.Z(), x2, y2, z2);
+			
+			// Subtract and convert back
+			Real r, phi, z;
+			Utils::CartesianToCylindrical(x1 - x2, y1 - y2, z1 - z2, r, phi, z);
 			return Vector3Cylindrical(r, phi, z);
 		}
 

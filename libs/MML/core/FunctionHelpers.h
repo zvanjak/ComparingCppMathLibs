@@ -1,3 +1,15 @@
+///////////////////////////////////////////////////////////////////////////////////////////
+///                         MinimalMathLibrary (MML)                                  ///
+///                                                                                   ///
+///  File:        FunctionHelpers.h                                                   ///
+///  Description: Function utilities (composition, scaling, parameter binding)        ///
+///               Adapters for converting between function types                      ///
+///                                                                                   ///
+///  Copyright:   (c) 2024-2025 Zvonimir Vanjak                                       ///
+///  License:     Licensed under MML dual-license (see LICENSE.md)                    ///
+///               - Free for non-commercial use                                       ///
+///               - Commercial license available                                      ///
+///////////////////////////////////////////////////////////////////////////////////////////
 #if !defined  MML_FUNCTION_HELPERS_H
 #define MML_FUNCTION_HELPERS_H
 
@@ -175,7 +187,7 @@ namespace MML
 		RealFuncSecondDerived6(const IRealFunction& f, Real step) : _f(f), _step(step) {}
 
 		Real operator()(Real x) const {
-			return _step != 0.0 ? Derivation::NSecDer6(_f, x, _step) : Derivation::NSecDer6(_f, x);
+			return _step != 0.0 ? Derivation::NSecDer4(_f, x, _step, nullptr) : Derivation::NSecDer4(_f, x, nullptr);
 		}
 	};
 

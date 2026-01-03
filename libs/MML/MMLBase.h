@@ -1,39 +1,30 @@
+///////////////////////////////////////////////////////////////////////////////////////////
+///                         MinimalMathLibrary (MML)                                  ///
+///                                                                                   ///
+///  File:        MMLBase.h                                                           ///
+///  Description: Core definitions, constants, type aliases, and precision settings   ///
+///               Foundation header included by all MML components                    ///
+///                                                                                   ///
+///  Copyright:   (c) 2024-2025 Zvonimir Vanjak                                       ///
+///  License:     Licensed under MML dual-license (see LICENSE.md)                    ///
+///               - Free for non-commercial use                                       ///
+///               - Commercial license available                                      ///
+///////////////////////////////////////////////////////////////////////////////////////////
 #if !defined MML_BASE_H
 #define MML_BASE_H
 
 #define __STDCPP_WANT_MATH_SPEC_FUNCS__ 1
 
-#include <functional>
-#include <initializer_list>
-#include <memory>
-#include <stdexcept>
-#include <type_traits>
-
-#include <array>
-#include <list>
-#include <map>
-#include <set>
-#include <string>
-#include <tuple>
-#include <vector>
-
-#include <fstream>
-#include <iomanip>
-#include <iostream>
-
-#include <algorithm>
-#include <cmath>
-#include <complex>
-#include <limits>
-
-#include <chrono>
-#include <filesystem>
-#include <random>
-
-
+// MML headers first (catches missing includes in them)
 #include "MMLExceptions.h"
 #include "MMLPrecision.h"
 #include "MMLVisualizators.h"
+
+// Standard headers - only what MMLBase.h actually uses
+#include <cmath>
+#include <complex>
+#include <limits>
+#include <type_traits>
 
 // HAJDUK ZIVI VJECNO!!!
 
@@ -102,14 +93,19 @@ namespace MML
     static inline constexpr double SQRT2      = 1.41421356237309504880;  // sqrt(2)
     static inline constexpr double SQRT3      = 1.73205080756887729353;  // sqrt(3)
 
-    // These must be computed at runtime based on Real type
-    static inline const double Eps = std::numeric_limits<double>::epsilon();
-    static inline const double PosInf = std::numeric_limits<double>::max();
-    static inline const double NegInf = -std::numeric_limits<double>::max();
+    static inline constexpr double GoldenRatio = 1.61803398874989484820; // (1 + sqrt(5)) / 2
+
+    // Geometry epsilon for floating-point comparisons in geometric algorithms
+    static inline constexpr double GEOMETRY_EPSILON = 1e-10;
+
+    // Precision constants - use Real type for consistency with library's floating-point type
+    static inline const Real Eps = std::numeric_limits<Real>::epsilon();
+    static inline const Real PosInf = std::numeric_limits<Real>::infinity();
+    static inline const Real NegInf = -std::numeric_limits<Real>::infinity();
   } // namespace Constants
 
   // a * x^2 + b * x + c = 0
-  static int SolveQuadratic(Real a, Real b, Real c, Complex &x1, Complex &x2) {
+  inline int SolveQuadratic(Real a, Real b, Real c, Complex &x1, Complex &x2) {
     Real D = b * b - 4 * a * c;
     if (D >= 0) {
       Real sqrtD = sqrt(D);
@@ -123,15 +119,15 @@ namespace MML
       return 0;
     }
   }
-  static void SolveQuadratic(const Complex &a, const Complex &b, const Complex &c,
+  inline void SolveQuadratic(const Complex &a, const Complex &b, const Complex &c,
                             Complex &x1, Complex &x2) {
     Complex D = b * b - Real(4.0) * a * c;
     Complex sqrtD = std::sqrt(D);
-    x1 = (-b + sqrtD) / Real(2.0) * a;
-    x2 = (-b - sqrtD) / Real(2.0) * a;
+    x1 = (-b + sqrtD) / (Real(2.0) * a);
+    x2 = (-b - sqrtD) / (Real(2.0) * a);
   }
   // Solving cubic equation a * x^3 + b * x^2 + c * x + d = 0
-  static int SolveCubic(Real a, Real b, Real c, Real d, Complex &x1, Complex &x2,
+  inline int SolveCubic(Real a, Real b, Real c, Real d, Complex &x1, Complex &x2,
                         Complex &x3) {
     // Normalize the coefficients
     Real A = b / a;
@@ -172,7 +168,7 @@ namespace MML
     }
   }
   // Solving quartic equation a * x^4 + b * x^3 + c * x^2 + d * x + e = 0
-  static void SolveQuartic(Real a, Real b, Real c, Real d, Real e, Complex &x1,
+  inline void SolveQuartic(Real a, Real b, Real c, Real d, Real e, Complex &x1,
                           Complex &x2, Complex &x3, Complex &x4) {
     // Degenerate: reduce to cubic
     if (std::abs(a) < Constants::Eps) {
@@ -257,6 +253,7 @@ namespace MML
 
   /// Result structure for numerical integration algorithms
   /// Provides convergence status and diagnostics
+  /// @note For production code, check error_estimate and converged fields!
   struct IntegrationResult {
     Real value;          ///< Computed integral value
     Real error_estimate; ///< Estimated absolute error
@@ -264,7 +261,8 @@ namespace MML
     bool converged;      ///< True if convergence criteria met
 
     /// Implicit conversion to Real for backward compatibility
-    /// Allows: Real x = IntegrateTrap(...);
+    /// @warning Silently discards error_estimate, iterations, and converged!
+    /// @deprecated Prefer explicit .value access in new code
     operator Real() const { return value; }
 
     /// Constructor for easy initialization
@@ -273,20 +271,24 @@ namespace MML
         : value(val), error_estimate(err), iterations(iter), converged(conv) {}
   };
 
-  /// Result structure for root finding algorithms (future use)
+  /// Result structure for root finding algorithms
+  /// Provides convergence status and diagnostics
+  /// @note For production code, check function_value and converged fields!
   struct RootFindingResult {
     Real root;           ///< Found root value
     Real function_value; ///< f(root) - should be near zero
     int iterations;      ///< Number of iterations performed
     bool converged;      ///< True if convergence criteria met
 
+    /// Implicit conversion to Real for backward compatibility
+    /// @warning Silently discards function_value, iterations, and converged!
+    /// @deprecated Prefer explicit .root access in new code
     operator Real() const { return root; }
 
     RootFindingResult(Real r = 0.0, Real fval = 0.0, int iter = 0,
                       bool conv = true)
         : root(r), function_value(fval), iterations(iter), converged(conv) {}
   };
-
 
   struct AlgorithmContext {
     // Integration parameters (using PrecisionValues for consistency)
@@ -314,6 +316,19 @@ namespace MML
       return ctx;
     }
   };
+
+  // Thread-safe configuration contexts
+  struct PrintContext {
+    int vectorWidth = 15;
+    int vectorPrecision = 10;
+    int vectorNWidth = 15;
+    int vectorNPrecision = 10;
+
+    static PrintContext &Get() {
+      thread_local static PrintContext ctx;
+      return ctx;
+    }
+  };  
 
   // Backward compatible Defaults namespace (now thread-safe via thread_local
   // contexts)

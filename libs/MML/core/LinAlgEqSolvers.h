@@ -1,3 +1,15 @@
+///////////////////////////////////////////////////////////////////////////////////////////
+///                         MinimalMathLibrary (MML)                                  ///
+///                                                                                   ///
+///  File:        LinAlgEqSolvers.h                                                   ///
+///  Description: Direct linear system solvers (LU, Cholesky, QR, SVD)                ///
+///               Matrix decompositions and equation solving algorithms               ///
+///                                                                                   ///
+///  Copyright:   (c) 2024-2025 Zvonimir Vanjak                                       ///
+///  License:     Licensed under MML dual-license (see LICENSE.md)                    ///
+///               - Free for non-commercial use                                       ///
+///               - Commercial license available                                      ///
+///////////////////////////////////////////////////////////////////////////////////////////
 #if !defined  MML_LINEAR_ALG_EQ_SOLVERS_H
 #define MML_LINEAR_ALG_EQ_SOLVERS_H
 
@@ -708,7 +720,7 @@ namespace MML
 					{
 						// Diagonal element
 						if (sum <= 0.0)
-							throw std::runtime_error("CholeskySolver: Matrix is not positive definite");
+							throw SingularMatrixError("CholeskySolver: Matrix is not positive definite");
 						
 						el[i][i] = std::sqrt(sum);
 					}
@@ -735,7 +747,7 @@ namespace MML
 			// First solve L*y = b (forward substitution), then solve L^T*x = y (backward substitution)
 			
 			if (b.size() != n)
-				throw std::invalid_argument("CholeskySolver::Solve - Vector size mismatch");
+				throw VectorDimensionError("CholeskySolver::Solve - Vector size mismatch", n, b.size());
 			
 			x.Resize(n);
 			
@@ -825,7 +837,7 @@ namespace MML
 		QRSolver(const Matrix<Type>& a) : m(a.RowNum()), n(a.ColNum()), QR(a), c(n), d(n), sing(false), num_reflections(0)
 		{
 			if (m < n)
-				throw std::invalid_argument("QRSolver: Matrix must have m >= n (rows >= columns)");
+				throw MatrixDimensionError("QRSolver: Matrix must have m >= n (rows >= columns)", m, n, m, n);
 
 			int i, j, k;
 			Type scale, sigma, sum, tau;
@@ -896,11 +908,11 @@ namespace MML
 		void Solve(const Vector<Type>& b, Vector<Type>& x)
 		{
 			if (m != n)
-				throw std::invalid_argument("QRSolver::Solve - Use LeastSquaresSolve for overdetermined systems (m > n)");
+				throw MatrixDimensionError("QRSolver::Solve - Use LeastSquaresSolve for overdetermined systems (m > n)", m, n, m, m);
 			if (b.size() != m)
-				throw std::invalid_argument("QRSolver::Solve - Vector size mismatch");
+				throw VectorDimensionError("QRSolver::Solve - Vector size mismatch", m, b.size());
 			if (sing)
-				throw std::runtime_error("QRSolver::Solve - Singular matrix");
+				throw SingularMatrixError("QRSolver::Solve - Singular matrix");
 
 			// Apply Q^T to b
 			QtMultiply(b, x);
@@ -921,9 +933,9 @@ namespace MML
 		void LeastSquaresSolve(const Vector<Type>& b, Vector<Type>& x)
 		{
 			if (b.size() != m)
-				throw std::invalid_argument("QRSolver::LeastSquaresSolve - Vector size mismatch");
+				throw VectorDimensionError("QRSolver::LeastSquaresSolve - Vector size mismatch", m, b.size());
 			if (sing)
-				throw std::runtime_error("QRSolver::LeastSquaresSolve - Singular matrix");
+				throw SingularMatrixError("QRSolver::LeastSquaresSolve - Singular matrix");
 
 			// Apply Q^T to b
 			Vector<Type> qtb(m);
@@ -949,9 +961,9 @@ namespace MML
 		void RSolve(const Vector<Type>& b, Vector<Type>& x)
 		{
 			if (b.size() != n)
-				throw std::invalid_argument("QRSolver::RSolve - Vector size mismatch");
+				throw VectorDimensionError("QRSolver::RSolve - Vector size mismatch", n, b.size());
 			if (sing)
-				throw std::runtime_error("QRSolver::RSolve - Singular matrix");
+				throw SingularMatrixError("QRSolver::RSolve - Singular matrix");
 
 			x.Resize(n);
 			for (int i = 0; i < n; i++)
@@ -972,7 +984,7 @@ namespace MML
 		void QtMultiply(const Vector<Type>& b, Vector<Type>& qtb)
 		{
 			if (b.size() != m)
-				throw std::invalid_argument("QRSolver::QtMultiply - Vector size mismatch");
+				throw VectorDimensionError("QRSolver::QtMultiply - Vector size mismatch", m, b.size());
 
 			qtb.Resize(m);
 			for (int i = 0; i < m; i++)
@@ -1001,7 +1013,7 @@ namespace MML
 		void QMultiply(const Vector<Type>& b, Vector<Type>& qb)
 		{
 			if (b.size() != m)
-				throw std::invalid_argument("QRSolver::QMultiply - Vector size mismatch");
+				throw VectorDimensionError("QRSolver::QMultiply - Vector size mismatch", m, b.size());
 
 			qb.Resize(m);
 			for (int i = 0; i < m; i++)
@@ -1078,7 +1090,7 @@ namespace MML
 		Type det() const
 		{
 			if (m != n)
-				throw std::invalid_argument("QRSolver::det - Determinant only defined for square matrices");
+				throw MatrixDimensionError("QRSolver::det - Determinant only defined for square matrices", m, n, m, m);
 			if (sing)
 				return 0.0;
 
@@ -1098,9 +1110,9 @@ namespace MML
 		void inverse(Matrix<Type>& ainv)
 		{
 			if (m != n)
-				throw std::invalid_argument("QRSolver::inverse - Inverse only defined for square matrices");
+				throw MatrixDimensionError("QRSolver::inverse - Inverse only defined for square matrices", m, n, m, m);
 			if (sing)
-				throw std::runtime_error("QRSolver::inverse - Cannot invert singular matrix");
+				throw SingularMatrixError("QRSolver::inverse - Cannot invert singular matrix");
 
 			ainv.Resize(n, n);
 			Vector<Type> ei(n), col(n);
@@ -1212,7 +1224,7 @@ namespace MML
 		{
 			int p = b.ColNum();
 			if (b.RowNum() != m || x.RowNum() != n || x.ColNum() != p)
-				throw std::invalid_argument("SVD::Solve - bad dimensions");
+				throw MatrixDimensionError("SVD::Solve - bad dimensions", m, n, b.RowNum(), x.RowNum());
 			
 			Vector<Real> bcol(m), xcol(n);
 			for (int j = 0; j < p; j++)
@@ -1457,8 +1469,7 @@ namespace MML
 				}
 
 				if (its == 29)
-					throw std::runtime_error("SVD: no convergence in 30 iterations");
-
+						throw ConvergenceError("SVD: no convergence in 30 iterations", 30);
 				x = w[l];
 				nm = k - 1;
 				y = w[nm];

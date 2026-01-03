@@ -1,54 +1,16 @@
-/**
- * @file IntegrationImproper.h
- * @brief Numerical integration of improper integrals with infinite bounds
- *
- * This module provides methods for integrating functions over infinite or semi-infinite
- * intervals. It uses variable substitution techniques to transform improper integrals
- * into proper integrals that can be evaluated numerically.
- *
- * SUPPORTED INTEGRAL TYPES:
- * 
- * 1. Semi-infinite intervals:
- *    - ∫[a, ∞) f(x) dx  using IntegrateUpperInf
- *    - ∫(-∞, b] f(x) dx  using IntegrateLowerInf
- *
- * 2. Doubly-infinite intervals:
- *    - ∫(-∞, ∞) f(x) dx  using IntegrateInf
- *
- * MATHEMATICAL FOUNDATION:
- *
- * For ∫[a, ∞) f(x) dx, we use the substitution x = a + 1/t - 1:
- *   - When t → 0⁺, x → ∞
- *   - When t → 1,  x → a
- *   - dx = -dt/t²
- *   - The integral becomes ∫[0,1] f(a + 1/t - 1) / t² dt
- *
- * For ∫(-∞, b] f(x) dx, we use x = b - 1/t + 1:
- *   - Similar transformation mapping (-∞, b] to [0, 1]
- *
- * For ∫(-∞, ∞) f(x) dx, we split at 0:
- *   - ∫(-∞, 0] f(x) dx + ∫[0, ∞) f(x) dx
- *
- * CONVERGENCE REQUIREMENTS:
- *
- * For the integral to converge, f(x) must decay sufficiently fast as x → ±∞.
- * Typically: f(x) = O(1/x^(1+ε)) for some ε > 0
- *
- * USAGE EXAMPLE:
- * @code
- *   // Integrate 1/(1+x²) from 0 to infinity = π/2
- *   RealFunction f{ [](Real x) { return 1.0 / (1.0 + x*x); } };
- *   auto result = IntegrateUpperInf(f, 0.0);
- *   // result.value ≈ π/2
- *
- *   // Integrate exp(-x²) from -∞ to ∞ = √π
- *   RealFunction gaussian{ [](Real x) { return std::exp(-x*x); } };
- *   auto result = IntegrateInf(gaussian);
- *   // result.value ≈ √π
- * @endcode
- *
- * @note Reference: Numerical Recipes §4.4 "Improper Integrals"
- */
+///////////////////////////////////////////////////////////////////////////////////////////
+///                         MinimalMathLibrary (MML)                                  ///
+///                                                                                   ///
+///  File:        IntegrationImproper.h                                               ///
+///  Description: Improper integrals with infinite bounds                             ///
+///               Variable substitution for semi-infinite and infinite intervals      ///
+///                                                                                   ///
+///  Copyright:   (c) 2024-2025 Zvonimir Vanjak                                       ///
+///  License:     Licensed under MML dual-license (see LICENSE.md)                    ///
+///               - Free for non-commercial use                                       ///
+///               - Commercial license available                                      ///
+///////////////////////////////////////////////////////////////////////////////////////////
+
 #if !defined MML_INTEGRATION_IMPROPER_H
 #define MML_INTEGRATION_IMPROPER_H
 

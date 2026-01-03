@@ -1,3 +1,15 @@
+///////////////////////////////////////////////////////////////////////////////////////////
+///                         MinimalMathLibrary (MML)                                  ///
+///                                                                                   ///
+///  File:        ODESystemStepCalculators.h                                          ///
+///  Description: ODE step calculators (Euler, RK4, RK5, Cash-Karp, Dormand-Prince)   ///
+///               Single-step methods for ODE integration                             ///
+///                                                                                   ///
+///  Copyright:   (c) 2024-2025 Zvonimir Vanjak                                       ///
+///  License:     Licensed under MML dual-license (see LICENSE.md)                    ///
+///               - Free for non-commercial use                                       ///
+///               - Commercial license available                                      ///
+///////////////////////////////////////////////////////////////////////////////////////////
 #if !defined MML_ODE_SYSTEM_STEP_CALCULATORS_H
 #define MML_ODE_SYSTEM_STEP_CALCULATORS_H
 
@@ -7,6 +19,17 @@
 #include "interfaces/IODESystemStepCalculator.h"
 
 #include "base/ODESystem.h"
+
+// NOTE: These calculators are stateless single-step implementations used by
+// `ODESystemFixedStepSolver` for fixed-step integration. They intentionally
+// implement the simple one-step interface (`IODESystemStepCalculator`) and
+// therefore duplicate some coefficients that are also present in the
+// adaptive steppers (implemented in `ODEAdaptiveIntegrator.h`).
+//
+// If you change coefficients here, ensure the adaptive steppers remain
+// consistent where intended. The duplication is deliberate to keep the
+// fixed-step and adaptive implementations independent and easy to reason
+// about.
 
 namespace MML
 {

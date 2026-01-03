@@ -1,10 +1,24 @@
+///////////////////////////////////////////////////////////////////////////////////////////
+///                         MinimalMathLibrary (MML)                                  ///
+///                                                                                   ///
+///  File:        CurveFitting.h                                                      ///
+///  Description: Curve fitting algorithms (linear, polynomial, exponential, spline)  ///
+///               Least squares fitting and regression utilities                      ///
+///                                                                                   ///
+///  Copyright:   (c) 2024-2025 Zvonimir Vanjak                                       ///
+///  License:     Licensed under MML dual-license (see LICENSE.md)                    ///
+///               - Free for non-commercial use                                       ///
+///               - Commercial license available                                      ///
+///////////////////////////////////////////////////////////////////////////////////////////
 #if !defined MML_CURVE_FITTING_H
 #define MML_CURVE_FITTING_H
 
-#include "../base/Vector.h"
-#include "../base/Matrix.h"
-#include "../core/LinAlgEqSolvers.h"
-#include "../interfaces/IFunction.h"
+#include "MMLBase.h"
+
+#include "interfaces/IFunction.h"
+#include "base/Vector.h"
+#include "base/Matrix.h"
+#include "core/LinAlgEqSolvers.h"
 
 #include <functional>
 
@@ -37,10 +51,10 @@ namespace MML
                            Real& a, Real& b)
     {
         if (x_data.size() != y_data.size())
-            throw std::invalid_argument("LinearLeastSquares: x_data and y_data must have the same size");
+            throw CurveFittingError("LinearLeastSquares: x_data and y_data must have the same size");
         
         if (x_data.size() == 0)
-            throw std::invalid_argument("LinearLeastSquares: data vectors cannot be empty");
+            throw CurveFittingError("LinearLeastSquares: data vectors cannot be empty");
         
         int n = x_data.size();
         
@@ -85,7 +99,7 @@ namespace MML
         
         // Check for singularity (all x values essentially identical)
         if (std::abs(det) < std::numeric_limits<Real>::epsilon() * std::max(std::abs(n * sum_xx), std::abs(sum_x * sum_x))) {
-            throw std::runtime_error("LinearLeastSquares: singular system - all x values are nearly identical");
+            throw SingularMatrixError("LinearLeastSquares: singular system - all x values are nearly identical", det);
         }
         
         // Solve using Cramer's rule (explicit for 2x2 system)
@@ -179,7 +193,7 @@ namespace MML
         Real evaluate(Real x, const Vector<const IRealFunction*>& basis_functions) const
         {
             if (coefficients.size() != basis_functions.size())
-                throw std::invalid_argument("GeneralLinearFitResult::evaluate: mismatched basis functions count");
+                throw CurveFittingError("GeneralLinearFitResult::evaluate: mismatched basis functions count");
             
             Real result = 0.0;
             for (int i = 0; i < coefficients.size(); i++)
@@ -191,7 +205,7 @@ namespace MML
         Real evaluate(Real x, const Vector<std::function<Real(Real)>>& basis_functions) const
         {
             if (coefficients.size() != basis_functions.size())
-                throw std::invalid_argument("GeneralLinearFitResult::evaluate: mismatched basis functions count");
+                throw CurveFittingError("GeneralLinearFitResult::evaluate: mismatched basis functions count");
             
             Real result = 0.0;
             for (int i = 0; i < coefficients.size(); i++)
@@ -236,19 +250,19 @@ namespace MML
         const Vector<const IRealFunction*>& basis_functions)
     {
         if (x_data.size() != y_data.size())
-            throw std::invalid_argument("GeneralLinearLeastSquares: x_data and y_data must have the same size");
+            throw CurveFittingError("GeneralLinearLeastSquares: x_data and y_data must have the same size");
         
         if (x_data.size() == 0)
-            throw std::invalid_argument("GeneralLinearLeastSquares: data vectors cannot be empty");
+            throw CurveFittingError("GeneralLinearLeastSquares: data vectors cannot be empty");
         
         if (basis_functions.size() == 0)
-            throw std::invalid_argument("GeneralLinearLeastSquares: basis_functions cannot be empty");
+            throw CurveFittingError("GeneralLinearLeastSquares: basis_functions cannot be empty");
         
         int m = x_data.size();                   // Number of data points
         int n = basis_functions.size();          // Number of basis functions
         
         if (m < n)
-            throw std::invalid_argument("GeneralLinearLeastSquares: need at least as many data points as basis functions");
+            throw CurveFittingError("GeneralLinearLeastSquares: need at least as many data points as basis functions");
         
         // Build the design matrix A[i][j] = f_j(x_i)
         Matrix<Real> A(m, n);
@@ -334,19 +348,19 @@ namespace MML
         const Vector<std::function<Real(Real)>>& basis_functions)
     {
         if (x_data.size() != y_data.size())
-            throw std::invalid_argument("GeneralLinearLeastSquares: x_data and y_data must have the same size");
+            throw CurveFittingError("GeneralLinearLeastSquares: x_data and y_data must have the same size");
         
         if (x_data.size() == 0)
-            throw std::invalid_argument("GeneralLinearLeastSquares: data vectors cannot be empty");
+            throw CurveFittingError("GeneralLinearLeastSquares: data vectors cannot be empty");
         
         if (basis_functions.size() == 0)
-            throw std::invalid_argument("GeneralLinearLeastSquares: basis_functions cannot be empty");
+            throw CurveFittingError("GeneralLinearLeastSquares: basis_functions cannot be empty");
         
         int m = x_data.size();
         int n = basis_functions.size();
         
         if (m < n)
-            throw std::invalid_argument("GeneralLinearLeastSquares: need at least as many data points as basis functions");
+            throw CurveFittingError("GeneralLinearLeastSquares: need at least as many data points as basis functions");
         
         // Build the design matrix
         Matrix<Real> A(m, n);
@@ -439,7 +453,7 @@ namespace MML
         int degree)
     {
         if (degree < 0)
-            throw std::invalid_argument("PolynomialFit: degree must be non-negative");
+            throw CurveFittingError("PolynomialFit: degree must be non-negative");
         
         // Create polynomial basis functions: {1, x, x^2, ..., x^degree}
         Vector<std::function<Real(Real)>> basis(degree + 1);

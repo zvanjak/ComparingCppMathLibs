@@ -1,3 +1,15 @@
+///////////////////////////////////////////////////////////////////////////////////////////
+///                         MinimalMathLibrary (MML)                                  ///
+///                                                                                   ///
+///  File:        DerivationVectorFunction.h                                          ///
+///  Description: Derivatives of vector-valued functions f:R^n->R^m                   ///
+///               Jacobian matrices, divergence, curl                                 ///
+///                                                                                   ///
+///  Copyright:   (c) 2024-2025 Zvonimir Vanjak                                       ///
+///  License:     Licensed under MML dual-license (see LICENSE.md)                    ///
+///               - Free for non-commercial use                                       ///
+///               - Commercial license available                                      ///
+///////////////////////////////////////////////////////////////////////////////////////////
 #if !defined MML_DERIVATION_VECTOR_FUNCTION_H
 #define MML_DERIVATION_VECTOR_FUNCTION_H
 

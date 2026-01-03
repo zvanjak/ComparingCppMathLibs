@@ -1,5 +1,17 @@
-#if !defined MML_OPTIMIZATION_HEURISTIC_H
-#define MML_OPTIMIZATION_HEURISTIC_H
+///////////////////////////////////////////////////////////////////////////////////////////
+///                         MinimalMathLibrary (MML)                                  ///
+///                                                                                   ///
+///  File:        SimulatedAnnealing.h                                                ///
+///  Description: Simulated Annealing optimization algorithm                          ///
+///               Global optimization for multimodal and non-convex problems          ///
+///                                                                                   ///
+///  Copyright:   (c) 2024-2025 Zvonimir Vanjak                                       ///
+///  License:     Licensed under MML dual-license (see LICENSE.md)                    ///
+///               - Free for non-commercial use                                       ///
+///               - Commercial license available                                      ///
+///////////////////////////////////////////////////////////////////////////////////////////
+#if !defined MML_SIMULATED_ANNEALING_H
+#define MML_SIMULATED_ANNEALING_H
 
 #include "MMLBase.h"
 #include "MMLExceptions.h"
@@ -7,10 +19,15 @@
 #include "interfaces/IFunction.h"
 #include "base/Vector.h"
 
+// New optimization framework (optional)
+#include "OptimizationCommon.h"
+#include "OptimizationConfig.h"
+
 #include <random>
 #include <functional>
 #include <cmath>
 #include <limits>
+#include <chrono>
 
 namespace MML
 {
@@ -637,6 +654,162 @@ namespace MML
             bool converged = (_stopCrit == StopCriteria::MaxIterations);
             return HeuristicOptimizationResult(xbest, fbest, _maxIter, 
                                                 funcEvals, acceptedMoves, converged);
+        }
+
+        /**
+         * @brief Minimize using NEW optimization framework (with config)
+         * @param func Function to minimize
+         * @param x0 Initial solution
+         * @param config Optimization configuration (criteria, observers, etc.)
+         * @return Enhanced OptimizationResult with trajectory if configured
+         */
+        template<typename Func>
+        OptimizationResult<Real> Minimize(Func& func, const Vector<Real>& x0,
+                                           OptimizationConfig<Real>& config) const
+        {
+            using namespace std::chrono;
+            auto startTime = steady_clock::now();
+            
+            int n = x0.size();
+            
+            // Initialize optimization state
+            OptimizationState<Real> state;
+            state.iteration = 0;
+            state.funcEvals = 0;
+            state.xCurrent = x0;
+            state.fCurrent = func(x0);
+            state.xBest = x0;
+            state.fBest = state.fCurrent;
+            state.fBestPrevious = state.fBest;
+            state.iterSinceImprovement = 0;
+            state.temperature = _T0;
+            state.acceptedMoves = 0;
+            state.rejectedMoves = 0;
+            state.elapsedTime = 0.0;
+            state.funcEvals = 1;
+            
+            // Get config components
+            auto* criterion = config.GetCriterion();
+            auto& observers = config.GetObservers();
+            
+            if (!criterion) {
+                throw HeuristicOptimizationError("No termination criterion provided");
+            }
+            
+            // Reset criterion for new run
+            criterion->Reset();
+            
+            // Notify observers: optimization starting
+            for (auto& obs : observers) {
+                obs->OnStart(state);
+            }
+            
+            // Main optimization loop
+            while (true)
+            {
+                // Get current temperature
+                Real T = _coolingSchedule->Temperature(state.iteration, _T0);
+                state.temperature = T;
+                
+                // Check termination criterion
+                if (criterion->ShouldTerminate(state)) {
+                    // Notify observers: optimization complete
+                    std::string reason = criterion->GetReason();
+                    for (auto& obs : observers) {
+                        obs->OnComplete(state, reason);
+                    }
+                    
+                    // Create result
+                    OptimizationResult<Real> result = CreateResult(state, reason, true);
+                    
+                    // Copy trajectory if TrajectoryObserver used
+                    auto trajObs = config.GetTrajectoryObserver();
+                    if (trajObs) {
+                        result.trajectory = trajObs->GetTrajectory();
+                    }
+                    
+                    return result;
+                }
+                
+                // Generate neighbor
+                Vector<Real> xnew = _neighborGen->Generate(state.xCurrent, T);
+                Real fxnew = func(xnew);
+                state.funcEvals++;
+                
+                // Compute acceptance probability
+                Real deltaE = fxnew - state.fCurrent;
+                bool accept = false;
+                
+                if (deltaE < 0)
+                {
+                    // Always accept improvement
+                    accept = true;
+                }
+                else if (T > 0)
+                {
+                    // Accept with Boltzmann probability
+                    Real prob = std::exp(-deltaE / T);
+                    accept = (_acceptDist(_rng) < prob);
+                }
+                
+                if (accept)
+                {
+                    state.xCurrent = xnew;
+                    state.fCurrent = fxnew;
+                    state.acceptedMoves++;
+                    
+                    // Update best solution
+                    if (state.fCurrent < state.fBest)
+                    {
+                        state.xBest = state.xCurrent;
+                        state.fBestPrevious = state.fBest;
+                        state.fBest = state.fCurrent;
+                        state.iterSinceImprovement = 0;
+                    }
+                    else
+                    {
+                        state.iterSinceImprovement++;
+                    }
+                }
+                else
+                {
+                    state.rejectedMoves++;
+                    state.iterSinceImprovement++;
+                }
+                
+                // Update timing
+                auto now = steady_clock::now();
+                state.elapsedTime = duration_cast<duration<double>>(now - startTime).count();
+                
+                // Increment iteration
+                state.iteration++;
+                
+                // Notify observers: iteration complete (can abort if returns false)
+                bool continueOpt = true;
+                for (auto& obs : observers) {
+                    if (!obs->OnIteration(state)) {
+                        continueOpt = false;
+                        break;
+                    }
+                }
+                
+                if (!continueOpt) {
+                    // Observer requested abort
+                    std::string reason = "Aborted by observer";
+                    for (auto& obs : observers) {
+                        obs->OnComplete(state, reason);
+                    }
+                    
+                    OptimizationResult<Real> result = CreateResult(state, reason, false);
+                    
+                    auto trajObs = config.GetTrajectoryObserver();
+                    if (trajObs) {
+                        result.trajectory = trajObs->GetTrajectory();
+                    }
+                    
+                    return result;
+                }
+            }
         }
 
         /**

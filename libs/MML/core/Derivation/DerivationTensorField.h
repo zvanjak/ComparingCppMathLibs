@@ -1,3 +1,15 @@
+///////////////////////////////////////////////////////////////////////////////////////////
+///                         MinimalMathLibrary (MML)                                  ///
+///                                                                                   ///
+///  File:        DerivationTensorField.h                                             ///
+///  Description: Derivatives of tensor fields                                        ///
+///               Covariant derivatives, Lie derivatives, tensor calculus             ///
+///                                                                                   ///
+///  Copyright:   (c) 2024-2025 Zvonimir Vanjak                                       ///
+///  License:     Licensed under MML dual-license (see LICENSE.md)                    ///
+///               - Free for non-commercial use                                       ///
+///               - Commercial license available                                      ///
+///////////////////////////////////////////////////////////////////////////////////////////
 #if !defined MML_DERIVATION_TENSOR_FIELD_H
 #define MML_DERIVATION_TENSOR_FIELD_H
 

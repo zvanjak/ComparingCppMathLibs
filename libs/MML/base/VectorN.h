@@ -1,8 +1,25 @@
+///////////////////////////////////////////////////////////////////////////////////////////
+///                         MinimalMathLibrary (MML)                                  ///
+///                                                                                   ///
+///  File:        VectorN.h                                                           ///
+///  Description: Fixed-size vector template for compile-time dimension vectors       ///
+///               Static allocation, optimized for small dimensions                   ///
+///                                                                                   ///
+///  Copyright:   (c) 2024-2025 Zvonimir Vanjak                                       ///
+///  License:     Licensed under MML dual-license (see LICENSE.md)                    ///
+///               - Free for non-commercial use                                       ///
+///               - Commercial license available                                      ///
+///////////////////////////////////////////////////////////////////////////////////////////
 #if !defined  MML_VECTORN_H
 #define MML_VECTORN_H
 
 #include "MMLBase.h"
 #include "base/Geometry.h"
+
+#include <initializer_list>
+#include <iomanip>
+#include <iostream>
+#include <vector>
 
 namespace MML
 {

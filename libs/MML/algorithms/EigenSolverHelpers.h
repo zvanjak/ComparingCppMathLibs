@@ -1,23 +1,27 @@
-/**
- * @file EigenSolverHelpers.h
- * @brief Helper functions for general eigenvalue solver - building blocks
- *
- * This file contains verified building blocks for the general eigensolver:
- * 1. Hessenberg Reduction
- * 2. Single QR Step with Shift
- * 3. Francis Double-Shift QR Step
- * 4. Deflation and Eigenvalue Extraction
- * 5. Eigenvector Computation
- *
- * Each building block is independently tested before integration.
- */
+///////////////////////////////////////////////////////////////////////////////////////////
+///                         MinimalMathLibrary (MML)                                  ///
+///                                                                                   ///
+///  File:        EigenSolverHelpers.h                                                ///
+///  Description: Building blocks for eigenvalue solvers                              ///
+///               QR steps, deflation, eigenvector computation                        ///
+///               NOTE: This file contains ONLY eigen-specific functionality          ///
+///               General matrix utilities are in MatrixUtils.h and MatrixAlg.h       ///
+///                                                                                   ///
+///  Copyright:   (c) 2024-2025 Zvonimir Vanjak                                       ///
+///  License:     Licensed under MML dual-license (see LICENSE.md)                    ///
+///               - Free for non-commercial use                                       ///
+///               - Commercial license available                                      ///
+///////////////////////////////////////////////////////////////////////////////////////////
 
-#ifndef MML_EIGEN_SOLVER_HELPERS_H
+#if !defined MML_EIGEN_SOLVER_HELPERS_H
 #define MML_EIGEN_SOLVER_HELPERS_H
 
-#include "../MMLBase.h"
-#include "../base/Vector.h"
-#include "../base/Matrix.h"
+#include "MMLBase.h"
+
+#include "base/Vector.h"
+#include "base/Matrix.h"
+#include "base/BaseUtils.h"
+#include "core/MatrixUtils.h"
 
 #include <cmath>
 #include <algorithm>
@@ -25,20 +29,37 @@
 
 namespace MML
 {
+  // Forward declaration - MatrixAlg will be included by users
+  namespace MatrixAlg { struct HessenbergResult; }
+
   /**
    * @class EigenSolverHelpers
    * @brief Collection of verified building blocks for general eigenvalue computation
+   * 
+   * This class provides ONLY eigenvalue-specific functionality:
+   * - QR iteration steps (single and double shift)
+   * - Deflation detection and application
+   * - Eigenvector computation from Schur form
+   * 
+   * For general matrix utilities, use:
+   * - Utils::IsUpperHessenberg, Utils::Trace, etc. (MatrixUtils.h)
+   * - Utils::IsOrthogonal, Utils::IsHermitian, etc. (BaseUtils.h)
+   * - MatrixAlg::ReduceToHessenberg, MatrixAlg::SimilarityTransform (MatrixAlg.h)
    */
   class EigenSolverHelpers
   {
   public:
     // =========================================================================
-    // BUILDING BLOCK 1: HESSENBERG REDUCTION
+    // HESSENBERG RESULT TYPE - For use within eigen solvers
+    // The actual algorithm is in MatrixAlg::ReduceToHessenberg
     // =========================================================================
 
     /**
      * @struct HessenbergResult
      * @brief Result of Hessenberg reduction: H = Q^T * A * Q
+     * 
+     * NOTE: For Hessenberg reduction, use MatrixAlg::ReduceToHessenberg()
+     * This struct is kept for compatibility with existing eigen solver code.
      */
     struct HessenbergResult
     {
@@ -51,24 +72,8 @@ namespace MML
     /**
      * Reduce matrix A to upper Hessenberg form using Householder reflections.
      * 
-     * MATHEMATICAL DEFINITION:
-     * Find orthogonal Q such that H = Q^T * A * Q is upper Hessenberg,
-     * meaning H(i,j) = 0 for all i > j + 1.
-     * 
-     * The transformation preserves eigenvalues (similarity transformation).
-     * 
-     * @param A Input matrix (n x n)
-     * @return HessenbergResult containing H and Q where H = Q^T * A * Q
-     * 
-     * ALGORITHM (Householder):
-     * For k = 0, 1, ..., n-3:
-     *   1. Let x = A(k+1:n, k) be the subdiagonal column
-     *   2. Compute Householder vector v to zero x(1:end)
-     *   3. Apply P = I - 2*v*v^T from left: A = P*A
-     *   4. Apply P from right: A = A*P (similarity)
-     *   5. Accumulate Q = Q * P
-     * 
-     * Complexity: O(10n³/3) flops
+     * This is a local implementation for eigen solver use.
+     * For standalone use, prefer MatrixAlg::ReduceToHessenberg().
      */
     static HessenbergResult ReduceToHessenberg(const Matrix<Real>& A)
     {
@@ -171,97 +176,6 @@ namespace MML
       }
       
       return result;
-    }
-
-    /**
-     * Check if matrix H is upper Hessenberg within tolerance.
-     * Upper Hessenberg: H(i,j) = 0 for i > j + 1
-     */
-    static bool IsUpperHessenberg(const Matrix<Real>& H, Real tol = 1e-10)
-    {
-      int n = H.RowNum();
-      for (int i = 2; i < n; i++)
-        for (int j = 0; j < i - 1; j++)
-          if (std::abs(H(i, j)) > tol)
-            return false;
-      return true;
-    }
-
-    /**
-     * Check if matrix Q is orthogonal: Q^T * Q = I
-     */
-    static bool IsOrthogonal(const Matrix<Real>& Q, Real tol = 1e-10)
-    {
-      int n = Q.RowNum();
-      for (int i = 0; i < n; i++)
-      {
-        for (int j = 0; j < n; j++)
-        {
-          Real dot = 0.0;
-          for (int k = 0; k < n; k++)
-            dot += Q(k, i) * Q(k, j);
-          
-          Real expected = (i == j) ? 1.0 : 0.0;
-          if (std::abs(dot - expected) > tol)
-            return false;
-        }
-      }
-      return true;
-    }
-
-    /**
-     * Compute trace (sum of diagonal elements)
-     */
-    static Real Trace(const Matrix<Real>& A)
-    {
-      Real sum = 0.0;
-      int n = std::min(A.RowNum(), A.ColNum());
-      for (int i = 0; i < n; i++)
-        sum += A(i, i);
-      return sum;
-    }
-
-    /**
-     * Compute Q^T * A * Q to verify similarity transformation
-     */
-    static Matrix<Real> SimilarityTransform(const Matrix<Real>& Q, const Matrix<Real>& A)
-    {
-      int n = A.RowNum();
-      Matrix<Real> temp(n, n);
-      Matrix<Real> result(n, n);
-      
-      // temp = A * Q
-      for (int i = 0; i < n; i++)
-        for (int j = 0; j < n; j++)
-        {
-          temp(i, j) = 0.0;
-          for (int k = 0; k < n; k++)
-            temp(i, j) += A(i, k) * Q(k, j);
-        }
-      
-      // result = Q^T * temp
-      for (int i = 0; i < n; i++)
-        for (int j = 0; j < n; j++)
-        {
-          result(i, j) = 0.0;
-          for (int k = 0; k < n; k++)
-            result(i, j) += Q(k, i) * temp(k, j);
-        }
-      
-      return result;
-    }
-
-    /**
-     * Compute maximum absolute difference between two matrices
-     */
-    static Real MaxAbsDiff(const Matrix<Real>& A, const Matrix<Real>& B)
-    {
-      Real maxDiff = 0.0;
-      int n = A.RowNum();
-      for (int i = 0; i < n; i++)
-        for (int j = 0; j < n; j++)
-          maxDiff = std::max(maxDiff, std::abs(A(i, j) - B(i, j)));
-      return maxDiff;
     }
 
     // =========================================================================
@@ -1316,217 +1230,6 @@ namespace MML
       return 0.0;
     }
 
-  };
-
-  // ===========================================================================
-  // INTEGRATED EIGENSOLVER CLASS
-  // ===========================================================================
-
-  /**
-   * @class GeneralEigenSolver
-   * @brief Complete eigensolver for general (non-symmetric) matrices
-   * 
-   * Uses all verified building blocks:
-   * 1. Hessenberg reduction to reduce work
-   * 2. QR iteration with Wilkinson shift for real eigenvalues
-   * 3. Francis double-shift for complex eigenvalue pairs
-   * 4. Deflation to isolate converged eigenvalues
-   * 5. Back-substitution for eigenvectors
-   */
-  class GeneralEigenSolver
-  {
-  public:
-    /**
-     * @struct Result
-     * @brief Complete eigensolution result
-     */
-    struct Result
-    {
-      std::vector<EigenSolverHelpers::ComplexEigenvalue> eigenvalues;
-      Matrix<Real> eigenvectors;   // Column i is eigenvector for eigenvalue i
-      std::vector<bool> isComplexPair;  // True if columns i,i+1 form complex pair
-      bool converged;
-      int iterations;
-      Real maxResidual;
-      
-      Result(int n) : eigenvectors(n, n), converged(false), iterations(0), maxResidual(0) {}
-    };
-
-    /**
-     * Solve the complete eigenvalue problem for a general matrix.
-     * 
-     * @param A Input matrix (n x n)
-     * @param tol Convergence tolerance
-     * @param maxIter Maximum total QR iterations
-     * @return Result with all eigenvalues and eigenvectors
-     */
-    static Result Solve(const Matrix<Real>& A, Real tol = 1e-10, int maxIter = 1000)
-    {
-      int n = A.RowNum();
-      Result result(n);
-      
-      if (n == 0)
-      {
-        result.converged = true;
-        return result;
-      }
-      
-      if (n == 1)
-      {
-        result.eigenvalues.push_back(EigenSolverHelpers::ComplexEigenvalue(A(0, 0), 0.0));
-        result.eigenvectors(0, 0) = 1.0;
-        result.isComplexPair.push_back(false);
-        result.converged = true;
-        return result;
-      }
-      
-      // Step 1: Reduce to Hessenberg form
-      auto hess = EigenSolverHelpers::ReduceToHessenberg(A);
-      Matrix<Real> H = hess.H;
-      Matrix<Real> Q = hess.Q;  // Accumulated transformation
-      
-      // Step 2: QR iteration with deflation
-      int iLo = 0;        // Start of active region
-      int iHi = n - 1;    // End of active region
-      int totalIter = 0;
-      
-      while (iHi > iLo && totalIter < maxIter)
-      {
-        // Check for deflation at bottom of active region
-        auto defl = EigenSolverHelpers::CheckDeflation(H, iLo, iHi, tol);
-        
-        if (defl.canDeflate)
-        {
-          // Apply deflation
-          EigenSolverHelpers::ApplyDeflation(H, defl.deflationIndex);
-          
-          // Shrink active region
-          if (defl.deflationIndex == iHi)
-          {
-            iHi--;
-          }
-          else if (defl.deflationIndex == iHi - 1 && defl.blockSize == 2)
-          {
-            iHi -= 2;  // 2x2 block deflated
-          }
-          else
-          {
-            // Middle deflation - just continue
-            iHi = defl.deflationIndex - 1;
-          }
-          continue;
-        }
-        
-        // Determine if we should use single or double shift
-        // Check if bottom 2x2 has complex eigenvalues
-        bool useDoubleShift = false;
-        if (iHi >= iLo + 1)
-        {
-          Real a = H(iHi - 1, iHi - 1);
-          Real b = H(iHi - 1, iHi);
-          Real c = H(iHi, iHi - 1);
-          Real d = H(iHi, iHi);
-          auto eig = EigenSolverHelpers::Eigenvalues2x2(a, b, c, d);
-          useDoubleShift = eig.isComplex;
-          
-          // Special case: if we have only a 2x2 block with complex eigenvalues,
-          // it's already in final form - we're done with this block
-          if (useDoubleShift && iHi == iLo + 1)
-          {
-            // 2x2 block with complex eigenvalues is irreducible - accept it
-            break;
-          }
-        }
-        
-        if (useDoubleShift && iHi >= iLo + 2)
-        {
-          // Apply Francis double-shift
-          auto step = EigenSolverHelpers::FrancisDoubleShift(H, iLo, iHi, true);
-          H = step.H;
-          
-          // Update accumulated Q
-          Matrix<Real> newQ(n, n);
-          for (int i = 0; i < n; i++)
-            for (int j = 0; j < n; j++)
-            {
-              newQ(i, j) = 0.0;
-              for (int k = 0; k < n; k++)
-                newQ(i, j) += Q(i, k) * step.Q(k, j);
-            }
-          Q = newQ;
-          totalIter += 2;  // Double shift counts as 2 iterations
-        }
-        else
-        {
-          // Apply single Wilkinson shift
-          auto step = EigenSolverHelpers::SingleQRStep(H, true);
-          H = step.H;
-          
-          // Update accumulated Q
-          Matrix<Real> newQ(n, n);
-          for (int i = 0; i < n; i++)
-            for (int j = 0; j < n; j++)
-            {
-              newQ(i, j) = 0.0;
-              for (int k = 0; k < n; k++)
-                newQ(i, j) += Q(i, k) * step.Q(k, j);
-            }
-          Q = newQ;
-          totalIter++;
-        }
-        
-        // Apply exceptional shift if stuck (every 10 iterations without progress)
-        if (totalIter % 30 == 29)
-        {
-          // Random exceptional shift to break cycles
-          Real exceptionalShift = std::abs(H(iHi, iHi - 1)) + std::abs(H(iHi - 1, iHi - 2));
-          auto step = EigenSolverHelpers::SingleQRStep(H, true, &exceptionalShift);
-          H = step.H;
-          
-          Matrix<Real> newQ(n, n);
-          for (int i = 0; i < n; i++)
-            for (int j = 0; j < n; j++)
-            {
-              newQ(i, j) = 0.0;
-              for (int k = 0; k < n; k++)
-                newQ(i, j) += Q(i, k) * step.Q(k, j);
-            }
-          Q = newQ;
-          totalIter++;
-        }
-      }
-      
-      // Step 3: Extract eigenvalues from quasi-triangular form
-      auto eigResult = EigenSolverHelpers::ExtractEigenvalues(H, tol);
-      result.eigenvalues = eigResult.eigenvalues;
-      
-      // Step 4: Compute eigenvectors
-      auto vecResult = EigenSolverHelpers::ComputeEigenvectorsFromSchur(H, Q, tol);
-      result.eigenvectors = vecResult.vectors;
-      result.isComplexPair = vecResult.isComplexPair;
-      
-      // Step 5: Compute residuals and check convergence
-      result.iterations = totalIter;
-      result.maxResidual = 0.0;
-      result.converged = (totalIter < maxIter);
-      
-      // Verify eigenvector quality
-      for (size_t i = 0; i < result.eigenvalues.size(); i++)
-      {
-        if (!result.isComplexPair[i] || (i > 0 && result.isComplexPair[i-1]))
-        {
-          Vector<Real> v(n);
-          for (int j = 0; j < n; j++)
-            v[j] = result.eigenvectors(j, i);
-          
-          Real residual = EigenSolverHelpers::EigenvectorResidual(
-            A, v, result.eigenvalues[i].real, result.eigenvalues[i].imag);
-          result.maxResidual = std::max(result.maxResidual, residual);
-        }
-      }
-      
-      return result;
-    }
   };
 
 } // namespace MML

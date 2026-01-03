@@ -1,3 +1,15 @@
+///////////////////////////////////////////////////////////////////////////////////////////
+///                         MinimalMathLibrary (MML)                                  ///
+///                                                                                   ///
+///  File:        DerivationParametricSurface.h                                       ///
+///  Description: Derivatives of parametric surfaces                                  ///
+///               Tangent planes, normal vectors, curvature                           ///
+///                                                                                   ///
+///  Copyright:   (c) 2024-2025 Zvonimir Vanjak                                       ///
+///  License:     Licensed under MML dual-license (see LICENSE.md)                    ///
+///               - Free for non-commercial use                                       ///
+///               - Commercial license available                                      ///
+///////////////////////////////////////////////////////////////////////////////////////////
 #if !defined MML_DERIVATION_PARAMETRIC_SURFACE_H
 #define MML_DERIVATION_PARAMETRIC_SURFACE_H
 

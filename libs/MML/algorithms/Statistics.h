@@ -1,9 +1,23 @@
+///////////////////////////////////////////////////////////////////////////////////////////
+///                         MinimalMathLibrary (MML)                                  ///
+///                                                                                   ///
+///  File:        Statistics.h                                                        ///
+///  Description: Statistical functions (mean, variance, correlation, distributions)  ///
+///               Hypothesis testing and probability distributions                    ///
+///                                                                                   ///
+///  Copyright:   (c) 2024-2025 Zvonimir Vanjak                                       ///
+///  License:     Licensed under MML dual-license (see LICENSE.md)                    ///
+///               - Free for non-commercial use                                       ///
+///               - Commercial license available                                      ///
+///////////////////////////////////////////////////////////////////////////////////////////
 #if !defined MML_STATISTICS_H
 #define MML_STATISTICS_H
 
 #include "MMLBase.h"
+#include "MMLExceptions.h"
 
 #include "base/Vector.h"
+#include "base/Matrix.h"
 
 #include <random>
 
@@ -54,6 +68,23 @@ namespace MML
 			outStdDev = sqrt(var);
 		}
 
+		// Helper functions for t-tests (aliases for clarity)
+		static Real Mean(const Vector<Real>& data) { return Avg(data); }
+		
+		static Real Variance(const Vector<Real>& data)
+		{
+			Real avg, var;
+			AvgVar(data, avg, var);
+			return var;
+		}
+		
+		static Real StdDev(const Vector<Real>& data)
+		{
+			Real avg, stddev;
+			AvgStdDev(data, avg, stddev);
+			return stddev;
+		}
+
 		static void Moments(const Vector<Real>& data, Real& ave, Real& adev, Real& sdev, Real& var, Real& skew, Real& curt)
 		{
 			int j, n = data.size();
@@ -84,852 +115,694 @@ namespace MML
 				curt = curt / (n * var * var) - 3.0;
 			}
 			else
-				throw("No skew/kurtosis when variance = 0 (in Moments)");
+				throw StatisticsError("No skew/kurtosis when variance = 0 (in Moments)");
 		}
 
 		/*********************************************************************/
-		/*****                  Probability Distributions               *****/
+		/*****                  Order Statistics                         *****/
 		/*********************************************************************/
 
 		/**
-		 * @brief Cauchy distribution (also known as Lorentz distribution)
+		 * @brief Compute the median of a dataset
 		 * 
-		 * The Cauchy distribution is a continuous probability distribution with
-		 * no defined mean or variance. It has heavy tails and is used in physics
-		 * and statistical mechanics.
+		 * The median is the middle value when data is sorted. For even-sized
+		 * datasets, returns the average of the two middle values.
 		 * 
-		 * PDF: f(x) = 1 / (π·σ·(1 + ((x-μ)/σ)²))
-		 * where μ is the location parameter and σ is the scale parameter
+		 * @param data Input vector (will be copied and sorted internally)
+		 * @return The median value
+		 * @throws StatisticsError if data is empty
+		 * 
+		 * Complexity: O(n log n) due to sorting
 		 */
-		struct CauchyDistribution
+		static Real Median(const Vector<Real>& data)
 		{
-			Real mu;   // Location parameter (peak location)
-			Real sigma; // Scale parameter (half-width at half-maximum)
+			int n = data.size();
+			if (n <= 0)
+				throw StatisticsError("Vector size must be greater than 0 in Median");
 
-			/**
-			 * @brief Construct a Cauchy distribution
-			 * @param location Location parameter (default: 0)
-			 * @param scale Scale parameter (default: 1, must be > 0)
-			 */
-			CauchyDistribution(Real location = 0.0, Real scale = 1.0) 
-				: mu(location), sigma(scale)
-			{
-				if (sigma <= 0.0)
-					throw StatisticsError("Scale parameter must be positive in CauchyDistribution");
-			}
+			// Create a sorted copy
+			std::vector<Real> sorted(n);
+			for (int i = 0; i < n; i++)
+				sorted[i] = data[i];
+			std::sort(sorted.begin(), sorted.end());
 
-			/**
-			 * @brief Probability density function (PDF)
-			 * @param x Value at which to evaluate the PDF
-			 * @return Probability density at x
-			 */
-			Real pdf(Real x) const
-			{
-				Real z = (x - mu) / sigma;
-				return 1.0 / (Constants::PI * sigma * (1.0 + z * z));
-			}
-
-			/**
-			 * @brief Cumulative distribution function (CDF)
-			 * @param x Value at which to evaluate the CDF
-			 * @return Probability that X <= x
-			 */
-			Real cdf(Real x) const
-			{
-				return 0.5 + std::atan2(x - mu, sigma) / Constants::PI;
-			}
-
-			/**
-			 * @brief Inverse cumulative distribution function (quantile function)
-			 * @param p Probability (must be in (0, 1))
-			 * @return Value x such that P(X <= x) = p
-			 */
-			Real inverseCdf(Real p) const
-			{
-				if (p <= 0.0 || p >= 1.0)
-					throw StatisticsError("Probability must be in (0, 1) in CauchyDistribution::inverseCdf");
-				return mu + sigma * std::tan(Constants::PI * (p - 0.5));
-			}
-		};
+			if (n % 2 == 0)
+				return (sorted[n / 2 - 1] + sorted[n / 2]) / 2.0;
+			else
+				return sorted[n / 2];
+		}
 
 		/**
-		 * @brief Exponential distribution
+		 * @brief Compute a percentile of a dataset
 		 * 
-		 * The exponential distribution models the time between events in a Poisson
-		 * point process. It has the memoryless property.
+		 * Uses linear interpolation between data points (similar to Excel PERCENTILE.INC).
+		 * The p-th percentile is the value below which p percent of the data falls.
 		 * 
-		 * PDF: f(x) = λ·exp(-λ·x) for x >= 0
-		 * where λ is the rate parameter (λ = 1/mean)
+		 * @param data Input vector (will be copied and sorted internally)
+		 * @param p Percentile to compute (must be in [0, 100])
+		 * @return The p-th percentile value
+		 * @throws StatisticsError if data is empty or p is out of range
+		 * 
+		 * Complexity: O(n log n) due to sorting
 		 */
-		struct ExponentialDistribution
+		static Real Percentile(const Vector<Real>& data, Real p)
 		{
-			Real lambda; // Rate parameter (inverse of mean)
+			int n = data.size();
+			if (n <= 0)
+				throw StatisticsError("Vector size must be greater than 0 in Percentile");
+			if (p < 0.0 || p > 100.0)
+				throw StatisticsError("Percentile must be in range [0, 100]");
 
-			/**
-			 * @brief Construct an exponential distribution
-			 * @param rate Rate parameter λ (must be > 0)
-			 */
-			ExponentialDistribution(Real rate) : lambda(rate)
-			{
-				if (lambda <= 0.0)
-					throw StatisticsError("Rate parameter must be positive in ExponentialDistribution");
-			}
+			// Create a sorted copy
+			std::vector<Real> sorted(n);
+			for (int i = 0; i < n; i++)
+				sorted[i] = data[i];
+			std::sort(sorted.begin(), sorted.end());
 
-			/**
-			 * @brief Probability density function (PDF)
-			 * @param x Value at which to evaluate the PDF (must be >= 0)
-			 * @return Probability density at x
-			 */
-			Real pdf(Real x) const
-			{
-				if (x < 0.0)
-					throw StatisticsError("x must be non-negative in ExponentialDistribution::pdf");
-				return lambda * std::exp(-lambda * x);
-			}
+			// Handle edge cases
+			if (p == 0.0) return sorted[0];
+			if (p == 100.0) return sorted[n - 1];
 
-			/**
-			 * @brief Cumulative distribution function (CDF)
-			 * @param x Value at which to evaluate the CDF (must be >= 0)
-			 * @return Probability that X <= x
-			 */
-			Real cdf(Real x) const
-			{
-				if (x < 0.0)
-					throw StatisticsError("x must be non-negative in ExponentialDistribution::cdf");
-				return 1.0 - std::exp(-lambda * x);
-			}
+			// Linear interpolation (Excel PERCENTILE.INC method)
+			Real rank = (p / 100.0) * (n - 1);
+			int lower = static_cast<int>(std::floor(rank));
+			int upper = static_cast<int>(std::ceil(rank));
+			
+			if (lower == upper)
+				return sorted[lower];
 
-			/**
-			 * @brief Inverse cumulative distribution function (quantile function)
-			 * @param p Probability (must be in [0, 1))
-			 * @return Value x such that P(X <= x) = p
-			 */
-			Real inverseCdf(Real p) const
-			{
-				if (p < 0.0 || p >= 1.0)
-					throw StatisticsError("Probability must be in [0, 1) in ExponentialDistribution::inverseCdf");
-				return -std::log(1.0 - p) / lambda;
-			}
-
-			/**
-			 * @brief Get the mean of the distribution
-			 * @return Mean = 1/λ
-			 */
-			Real mean() const { return 1.0 / lambda; }
-
-			/**
-			 * @brief Get the variance of the distribution
-			 * @return Variance = 1/λ²
-			 */
-			Real variance() const { return 1.0 / (lambda * lambda); }
-		};
+			Real fraction = rank - lower;
+			return sorted[lower] + fraction * (sorted[upper] - sorted[lower]);
+		}
 
 		/**
-		 * @brief Logistic distribution
+		 * @brief Compute quartiles (Q1, Q2/Median, Q3) of a dataset
 		 * 
-		 * The logistic distribution is used in logistic regression and neural networks.
-		 * It resembles the normal distribution but has heavier tails.
+		 * Q1 = 25th percentile (first quartile)
+		 * Q2 = 50th percentile (median)
+		 * Q3 = 75th percentile (third quartile)
 		 * 
-		 * PDF: f(x) = exp(-z) / (σ·(1 + exp(-z))²)
-		 * where z = (x - μ)/σ, μ is location, and σ is scale
+		 * @param data Input vector
+		 * @param[out] q1 First quartile (25th percentile)
+		 * @param[out] median Second quartile (50th percentile)
+		 * @param[out] q3 Third quartile (75th percentile)
+		 * @throws StatisticsError if data is empty
 		 */
-		struct LogisticDistribution
+		static void Quartiles(const Vector<Real>& data, Real& q1, Real& median, Real& q3)
 		{
-			Real mu;    // Location parameter (mean and median)
-			Real sigma; // Scale parameter (related to variance by σ² = 3·s²/π²)
+			int n = data.size();
+			if (n <= 0)
+				throw StatisticsError("Vector size must be greater than 0 in Quartiles");
 
-			/**
-			 * @brief Construct a logistic distribution
-			 * @param location Location parameter (default: 0)
-			 * @param scale Scale parameter (default: 1, must be > 0)
-			 */
-			LogisticDistribution(Real location = 0.0, Real scale = 1.0)
-				: mu(location), sigma(scale)
-			{
-				if (sigma <= 0.0)
-					throw StatisticsError("Scale parameter must be positive in LogisticDistribution");
-			}
+			q1 = Percentile(data, 25.0);
+			median = Percentile(data, 50.0);
+			q3 = Percentile(data, 75.0);
+		}
 
 		/**
-		 * @brief Probability density function (PDF)
-		 * @param x Value at which to evaluate the PDF
-		 * @return Probability density at x
+		 * @brief Compute the range of a dataset
+		 * 
+		 * Range = max(data) - min(data)
+		 * 
+		 * @param data Input vector
+		 * @return The range (maximum minus minimum)
+		 * @throws StatisticsError if data is empty
+		 * 
+		 * Complexity: O(n)
 		 */
-		Real pdf(Real x) const
+		static Real Range(const Vector<Real>& data)
 		{
-			// Standard logistic PDF: f(x) = e^(-z) / (σ(1 + e^(-z))²)
-			// where z = (x - μ) / σ
-			Real z = (x - mu) / sigma;
-			Real exp_neg_z = std::exp(-z);
-			Real denom = 1.0 + exp_neg_z;
-			return exp_neg_z / (sigma * denom * denom);
-		}			/**
-			 * @brief Cumulative distribution function (CDF)
-			 * @param x Value at which to evaluate the CDF
-			 * @return Probability that X <= x
-			 */
-			Real cdf(Real x) const
-			{
-				// Numerically stable computation using the logistic function
-				Real z = (x - mu) / sigma;
-				Real exp_z = std::exp(-std::abs(z));
-				
-				if (z >= 0.0)
-					return 1.0 / (1.0 + exp_z);
-				else
-					return exp_z / (1.0 + exp_z);
+			int n = data.size();
+			if (n <= 0)
+				throw StatisticsError("Vector size must be greater than 0 in Range");
+
+			Real minVal = data[0];
+			Real maxVal = data[0];
+			for (int i = 1; i < n; i++) {
+				if (data[i] < minVal) minVal = data[i];
+				if (data[i] > maxVal) maxVal = data[i];
 			}
+			return maxVal - minVal;
+		}
 
-			/**
-			 * @brief Inverse cumulative distribution function (quantile function)
-			 * @param p Probability (must be in (0, 1))
-			 * @return Value x such that P(X <= x) = p
-			 */
-			Real inverseCdf(Real p) const
-			{
-				if (p <= 0.0 || p >= 1.0)
-					throw StatisticsError("Probability must be in (0, 1) in LogisticDistribution::inverseCdf");
-				return mu + sigma * std::log(p / (1.0 - p));
+		/**
+		 * @brief Compute the Interquartile Range (IQR)
+		 * 
+		 * IQR = Q3 - Q1 = 75th percentile - 25th percentile
+		 * 
+		 * The IQR is a robust measure of spread, less sensitive to outliers
+		 * than the range or standard deviation.
+		 * 
+		 * @param data Input vector
+		 * @return The interquartile range
+		 * @throws StatisticsError if data is empty
+		 */
+		static Real IQR(const Vector<Real>& data)
+		{
+			int n = data.size();
+			if (n <= 0)
+				throw StatisticsError("Vector size must be greater than 0 in IQR");
+
+			return Percentile(data, 75.0) - Percentile(data, 25.0);
+		}
+
+		/**
+		 * @brief Compute minimum and maximum values
+		 * 
+		 * @param data Input vector
+		 * @param[out] minVal Minimum value in the data
+		 * @param[out] maxVal Maximum value in the data
+		 * @throws StatisticsError if data is empty
+		 * 
+		 * Complexity: O(n)
+		 */
+		static void MinMax(const Vector<Real>& data, Real& minVal, Real& maxVal)
+		{
+			int n = data.size();
+			if (n <= 0)
+				throw StatisticsError("Vector size must be greater than 0 in MinMax");
+
+			minVal = data[0];
+			maxVal = data[0];
+			for (int i = 1; i < n; i++) {
+				if (data[i] < minVal) minVal = data[i];
+				if (data[i] > maxVal) maxVal = data[i];
 			}
-
-			/**
-			 * @brief Get the mean of the distribution
-			 * @return Mean = μ
-			 */
-			Real mean() const { return mu; }
-
-			/**
-			 * @brief Get the variance of the distribution
-			 * @return Variance = (π·σ)²/3
-			 */
-			Real variance() const 
-			{ 
-				return (Constants::PI * sigma) * (Constants::PI * sigma) / 3.0;
-			}
-		};
-
+		}
 
 		/*********************************************************************/
-		/*****       Random Deviates (Random Number Generators)         *****/
+		/*****               Robust Statistics                           *****/
 		/*********************************************************************/
 
 		/**
-		 * @brief Exponential random deviate generator
+		 * @brief Compute the mode (most frequent value) of a dataset
 		 * 
-		 * Generates random numbers from an exponential distribution using the
-		 * inverse transform method: X = -ln(U)/λ where U ~ Uniform(0,1)
+		 * For continuous data, finds the value that appears most frequently.
+		 * If multiple values have the same highest frequency, returns the smallest.
+		 * For truly continuous data where no values repeat, returns the first value.
 		 * 
-		 * Uses C++20 std::mt19937_64 for random number generation.
+		 * @param data Input vector
+		 * @return The mode (most frequent value)
+		 * @throws StatisticsError if data is empty
+		 * 
+		 * Complexity: O(n log n) due to sorting
+		 * 
+		 * @note For continuous distributions, consider using kernel density estimation
+		 *       or histogram-based methods instead.
 		 */
-		class ExponentialDeviate
+		static Real Mode(const Vector<Real>& data)
 		{
-		private:
-			std::mt19937_64 _gen;                   // Mersenne Twister 64-bit generator
-			std::uniform_real_distribution<Real> _uniform;  // Uniform(0,1) distribution
-			Real _lambda;                            // Rate parameter
+			int n = data.size();
+			if (n <= 0)
+				throw StatisticsError("Vector size must be greater than 0 in Mode");
+			if (n == 1)
+				return data[0];
 
-		public:
-			/**
-			 * @brief Construct an exponential deviate generator
-			 * @param rate Rate parameter λ (must be > 0)
-			 * @param seed Random seed (default: random_device)
-			 */
-			ExponentialDeviate(Real rate, uint64_t seed = std::random_device{}())
-				: _gen(seed), _uniform(0.0, 1.0), _lambda(rate)
-			{
-				if (rate <= 0.0)
-					throw StatisticsError("Rate parameter must be positive in ExponentialDeviate");
-			}
+			// Create a sorted copy
+			std::vector<Real> sorted(n);
+			for (int i = 0; i < n; i++)
+				sorted[i] = data[i];
+			std::sort(sorted.begin(), sorted.end());
 
-			/**
-			 * @brief Generate a random exponential deviate
-			 * @return Random value from exponential distribution
-			 */
-			Real generate()
-			{
-				Real u;
-				do {
-					u = _uniform(_gen);
-				} while (u == 0.0);  // Avoid log(0)
-				return -std::log(u) / _lambda;
-			}
+			Real mode = sorted[0];
+			int maxCount = 1;
+			int currentCount = 1;
 
-			/// Alias for generate() to match common usage
-			Real operator()() { return generate(); }
-		};
-
-		/**
-		 * @brief Logistic random deviate generator
-		 * 
-		 * Generates random numbers from a logistic distribution using the
-		 * inverse CDF method: X = μ + σ·ln(U/(1-U))
-		 * 
-		 * Uses C++20 std::mt19937_64 for random number generation.
-		 */
-		class LogisticDeviate
-		{
-		private:
-			std::mt19937_64 _gen;
-			std::uniform_real_distribution<Real> _uniform;
-			Real _mu, _sigma;
-
-		public:
-			/**
-			 * @brief Construct a logistic deviate generator
-			 * @param location Location parameter μ
-			 * @param scale Scale parameter σ (must be > 0)
-			 * @param seed Random seed
-			 */
-			LogisticDeviate(Real location, Real scale, uint64_t seed = std::random_device{}())
-				: _gen(seed), _uniform(0.0, 1.0), _mu(location), _sigma(scale)
-			{
-				if (scale <= 0.0)
-					throw StatisticsError("Scale parameter must be positive in LogisticDeviate");
-			}
-
-			/**
-			 * @brief Generate a random logistic deviate
-			 * @return Random value from logistic distribution
-			 */
-			Real generate()
-			{
-				Real u;
-				do {
-					u = _uniform(_gen);
-				} while (u == 0.0 || u == 1.0);  // Avoid log(0) and division by 0
-				return _mu + _sigma * std::log(u / (1.0 - u));
-			}
-
-			Real operator()() { return generate(); }
-		};
-
-		/**
-		 * @brief Normal (Gaussian) random deviate generator using Box-Muller transform
-		 * 
-		 * Box-Muller method generates pairs of independent normal variates from
-		 * uniform random numbers. This implementation caches one value for efficiency.
-		 * 
-		 * Algorithm: If U1, U2 ~ Uniform(0,1), then
-		 *   X = √(-2ln(R²)) · V1,  Y = √(-2ln(R²)) · V2
-		 * where V1, V2 are uniform on unit circle, R² = V1² + V2²
-		 */
-		class NormalDeviateBoxMuller
-		{
-		private:
-			std::mt19937_64 _gen;
-			std::uniform_real_distribution<Real> _uniform;
-			Real _mu, _sigma;
-			Real _storedValue;  // Cached value from Box-Muller pair
-			bool _hasStored;    // Whether cached value is available
-
-		public:
-			/**
-			 * @brief Construct a normal deviate generator (Box-Muller method)
-			 * @param mean Mean μ
-			 * @param stddev Standard deviation σ (must be > 0)
-			 * @param seed Random seed
-			 */
-			NormalDeviateBoxMuller(Real mean, Real stddev, uint64_t seed = std::random_device{}())
-				: _gen(seed), _uniform(-1.0, 1.0), _mu(mean), _sigma(stddev),
-				  _storedValue(0.0), _hasStored(false)
-			{
-				if (stddev <= 0.0)
-					throw StatisticsError("Standard deviation must be positive in NormalDeviateBoxMuller");
-			}
-
-			/**
-			 * @brief Generate a random normal deviate
-			 * @return Random value from normal distribution
-			 */
-			Real generate()
-			{
-				if (_hasStored) {
-					_hasStored = false;
-					return _mu + _sigma * _storedValue;
-				}
-
-				Real v1, v2, rsq, fac;
-				do {
-					v1 = _uniform(_gen);
-					v2 = _uniform(_gen);
-					rsq = v1 * v1 + v2 * v2;
-				} while (rsq >= 1.0 || rsq == 0.0);
-
-				fac = std::sqrt(-2.0 * std::log(rsq) / rsq);
-				_storedValue = v1 * fac;
-				_hasStored = true;
-				return _mu + _sigma * v2 * fac;
-			}
-
-			Real operator()() { return generate(); }
-		};
-
-		/**
-		 * @brief Cauchy random deviate generator
-		 * 
-		 * Generates Cauchy variates using the ratio of two uniform random numbers.
-		 * The Cauchy distribution has no defined mean or variance.
-		 * 
-		 * Algorithm: If V1, V2 uniform on unit circle, then X = V1/V2 ~ Cauchy(0,1)
-		 */
-		class CauchyDeviate
-		{
-		private:
-			std::mt19937_64 _gen;
-			std::uniform_real_distribution<Real> _uniform;
-			Real _mu, _sigma;
-
-		public:
-			/**
-			 * @brief Construct a Cauchy deviate generator
-			 * @param location Location parameter μ
-			 * @param scale Scale parameter σ (must be > 0)
-			 * @param seed Random seed
-			 */
-			CauchyDeviate(Real location, Real scale, uint64_t seed = std::random_device{}())
-				: _gen(seed), _uniform(-1.0, 1.0), _mu(location), _sigma(scale)
-			{
-				if (scale <= 0.0)
-					throw StatisticsError("Scale parameter must be positive in CauchyDeviate");
-			}
-
-			/**
-			 * @brief Generate a random Cauchy deviate
-			 * @return Random value from Cauchy distribution
-			 */
-			Real generate()
-			{
-				Real v1, v2;
-				do {
-					v1 = _uniform(_gen);
-					v2 = _uniform(_gen);
-				} while (v1 * v1 + v2 * v2 >= 1.0 || v2 == 0.0);
-				return _mu + _sigma * v1 / v2;
-			}
-
-			Real operator()() { return generate(); }
-		};
-
-		/**
-		 * @brief Normal random deviate generator using Leva's ratio-of-uniforms method
-		 * 
-		 * Fast and accurate method for generating normal deviates. More efficient
-		 * than Box-Muller for single values (no caching needed).
-		 * 
-		 * Uses a ratio-of-uniforms method with quick acceptance tests.
-		 */
-		class NormalDeviate
-		{
-		private:
-			std::mt19937_64 _gen;
-			std::uniform_real_distribution<Real> _uniform;
-			Real _mu, _sigma;
-
-		public:
-			/**
-			 * @brief Construct a normal deviate generator (Leva's method)
-			 * @param mean Mean μ
-			 * @param stddev Standard deviation σ (must be > 0)
-			 * @param seed Random seed
-			 */
-			NormalDeviate(Real mean, Real stddev, uint64_t seed = std::random_device{}())
-				: _gen(seed), _uniform(0.0, 1.0), _mu(mean), _sigma(stddev)
-			{
-				if (stddev <= 0.0)
-					throw StatisticsError("Standard deviation must be positive in NormalDeviate");
-			}
-
-			/**
-			 * @brief Generate a random normal deviate
-			 * @return Random value from normal distribution
-			 */
-			Real generate()
-			{
-				Real u, v, x, y, q;
-				do {
-					u = _uniform(_gen);
-					v = 1.7156 * (_uniform(_gen) - 0.5);
-					x = u - 0.449871;
-					y = std::abs(v) + 0.386595;
-					q = x * x + y * (0.19600 * y - 0.25472 * x);
-				} while (q > 0.27597 && 
-				        (q > 0.27846 || v * v > -4.0 * std::log(u) * u * u));
-				return _mu + _sigma * v / u;
-			}
-
-			Real operator()() { return generate(); }
-		};
-
-		/**
-		 * @brief Gamma random deviate generator
-		 * 
-		 * Generates gamma distributed random numbers using Marsaglia and Tsang's method.
-		 * For shape parameter α < 1, uses a transformation.
-		 * 
-		 * The gamma distribution is used in Bayesian statistics, queuing theory,
-		 * and reliability analysis.
-		 */
-		class GammaDeviate
-		{
-		private:
-			NormalDeviate _normalGen;
-			std::mt19937_64 _gen;
-			std::uniform_real_distribution<Real> _uniform;
-			Real _alpha;      // Shape parameter
-			Real _originalAlpha;  // Original shape (before transformation if α < 1)
-			Real _beta;       // Scale parameter (1/rate)
-			Real _a1, _a2;    // Precomputed constants
-
-		public:
-			/**
-			 * @brief Construct a gamma deviate generator
-			 * @param shape Shape parameter α (must be > 0)
-			 * @param scale Scale parameter β (must be > 0, β = 1/rate)
-			 * @param seed Random seed
-			 */
-			GammaDeviate(Real shape, Real scale, uint64_t seed = std::random_device{}())
-				: _normalGen(0.0, 1.0, seed), _gen(seed), _uniform(0.0, 1.0),
-				  _alpha(shape), _originalAlpha(shape), _beta(scale)
-			{
-				if (shape <= 0.0)
-					throw StatisticsError("Shape parameter must be positive in GammaDeviate");
-				if (scale <= 0.0)
-					throw StatisticsError("Scale parameter must be positive in GammaDeviate");
-
-				// For α < 1, use α' = α + 1 and later transform
-				if (_alpha < 1.0)
-					_alpha += 1.0;
-
-				_a1 = _alpha - 1.0 / 3.0;
-				_a2 = 1.0 / std::sqrt(9.0 * _a1);
-			}
-
-			/**
-			 * @brief Generate a random gamma deviate
-			 * @return Random value from gamma distribution
-			 */
-			Real generate()
-			{
-				Real u, v, x;
-				do {
-					do {
-						x = _normalGen.generate();
-						v = 1.0 + _a2 * x;
-					} while (v <= 0.0);
-					
-					v = v * v * v;
-					u = _uniform(_gen);
-				} while (u > 1.0 - 0.331 * x * x * x * x &&
-				         std::log(u) > 0.5 * x * x + _a1 * (1.0 - v + std::log(v)));
-
-				// If original α < 1, apply transformation
-				if (_alpha == _originalAlpha) {
-					return _a1 * v / _beta;
-				}
-				else {
-					do {
-						u = _uniform(_gen);
-					} while (u == 0.0);
-					return std::pow(u, 1.0 / _originalAlpha) * _a1 * v / _beta;
-				}
-			}
-
-			Real operator()() { return generate(); }
-		};
-
-		/**
-		 * @brief Poisson random deviate generator
-		 * 
-		 * Generates Poisson distributed random integers. Uses different algorithms
-		 * depending on mean λ:
-		 * - λ < 5: Direct method (multiplicative algorithm)
-		 * - λ ≥ 5: Ratio-of-uniforms method (faster for large λ)
-		 * 
-		 * The Poisson distribution models the number of events in a fixed interval.
-		 */
-		class PoissonDeviate
-		{
-		private:
-			std::mt19937_64 _gen;
-			std::uniform_real_distribution<Real> _uniform;
-			Real _lambda;     // Mean parameter
-			Real _sqrtLambda, _logLambda, _lambdaExp;
-			Real _previousLambda;  // For caching
-			std::vector<Real> _logFactorial;  // Cache of log(k!)
-
-		public:
-			/**
-			 * @brief Construct a Poisson deviate generator
-			 * @param mean Mean parameter λ (must be > 0)
-			 * @param seed Random seed
-			 */
-			PoissonDeviate(Real mean, uint64_t seed = std::random_device{}())
-				: _gen(seed), _uniform(0.0, 1.0), _lambda(mean),
-				  _previousLambda(-1.0), _logFactorial(1024, -1.0)
-			{
-				if (mean <= 0.0)
-					throw StatisticsError("Mean parameter must be positive in PoissonDeviate");
-			}
-
-			/**
-			 * @brief Generate a random Poisson deviate
-			 * @return Random integer from Poisson distribution
-			 */
-			int generate()
-			{
-				Real u, u2, v, v2, p, t, lfac;
-				int k;
-
-				if (_lambda < 5.0) {
-					// Direct method for small λ
-					if (_lambda != _previousLambda)
-						_lambdaExp = std::exp(-_lambda);
-					k = -1;
-					t = 1.0;
-					do {
-						++k;
-						t *= _uniform(_gen);
-					} while (t > _lambdaExp);
-				}
-				else {
-					// Ratio-of-uniforms method for large λ
-					if (_lambda != _previousLambda) {
-						_sqrtLambda = std::sqrt(_lambda);
-						_logLambda = std::log(_lambda);
+			for (int i = 1; i < n; i++) {
+				if (sorted[i] == sorted[i - 1]) {
+					currentCount++;
+				} else {
+					if (currentCount > maxCount) {
+						maxCount = currentCount;
+						mode = sorted[i - 1];
 					}
-
-					for (;;) {
-						u = 0.64 * _uniform(_gen);
-						v = -0.68 + 1.28 * _uniform(_gen);
-
-						if (_lambda > 13.5) {
-							v2 = v * v;
-							if (v >= 0.0) {
-								if (v2 > 6.5 * u * (0.64 - u) * (u + 0.2)) continue;
-							}
-							else {
-								if (v2 > 9.6 * u * (0.66 - u) * (u + 0.07)) continue;
-							}
-						}
-
-						k = static_cast<int>(std::floor(_sqrtLambda * (v / u) + _lambda + 0.5));
-						if (k < 0) continue;
-
-						u2 = u * u;
-						if (_lambda > 13.5) {
-							if (v >= 0.0) {
-								if (v2 < 15.2 * u2 * (0.61 - u) * (0.8 - u)) break;
-							}
-							else {
-								if (v2 < 6.76 * u2 * (0.62 - u) * (1.4 - u)) break;
-							}
-						}
-
-						// Compute log(k!) using cache or lgamma
-						if (k < 1024) {
-							if (_logFactorial[k] < 0.0)
-								_logFactorial[k] = std::lgamma(k + 1.0);
-							lfac = _logFactorial[k];
-						}
-						else {
-							lfac = std::lgamma(k + 1.0);
-						}
-
-						p = _sqrtLambda * std::exp(-_lambda + k * _logLambda - lfac);
-						if (u2 < p) break;
-					}
+					currentCount = 1;
 				}
-
-				_previousLambda = _lambda;
-				return k;
+			}
+			// Check the last run
+			if (currentCount > maxCount) {
+				mode = sorted[n - 1];
 			}
 
-			/**
-			 * @brief Generate a Poisson deviate with different mean
-			 * @param mean New mean parameter λ
-			 * @return Random integer from Poisson(λ)
-			 */
-			int generate(Real mean)
-			{
-				_lambda = mean;
-				return generate();
-			}
-
-			int operator()() { return generate(); }
-		};
+			return mode;
+		}
 
 		/**
-		 * @brief Binomial random deviate generator
+		 * @brief Compute the trimmed mean (truncated mean)
 		 * 
-		 * Generates binomial distributed random integers B(n,p).
-		 * Uses different algorithms based on n and p:
-		 * - Small n: Bit comparison method
-		 * - Medium n·p: Inverse CDF method  
-		 * - Large n·p: Ratio-of-uniforms rejection method
+		 * The trimmed mean excludes a percentage of the smallest and largest values
+		 * before computing the mean. This provides robustness against outliers.
 		 * 
-		 * Models the number of successes in n independent Bernoulli trials.
+		 * @param data Input vector
+		 * @param trimPercent Percentage to trim from each end (0-50)
+		 *                    e.g., 10 means remove bottom 10% and top 10%
+		 * @return The trimmed mean
+		 * @throws StatisticsError if data is empty or trimPercent is invalid
+		 * 
+		 * Complexity: O(n log n) due to sorting
 		 */
-		class BinomialDeviate
+		static Real TrimmedMean(const Vector<Real>& data, Real trimPercent)
 		{
-		private:
-			std::mt19937_64 _gen;
-			std::uniform_real_distribution<Real> _uniform;
-			Real _pp, _p, _pb;          // Probability parameters
-			Real _expNP, _np, _glnp, _plog, _pclog, _sq;
-			int _n;                      // Number of trials
-			int _method;                 // Which algorithm to use (0, 1, or 2)
+			int n = data.size();
+			if (n <= 0)
+				throw StatisticsError("Vector size must be greater than 0 in TrimmedMean");
+			if (trimPercent < 0.0 || trimPercent >= 50.0)
+				throw StatisticsError("trimPercent must be in range [0, 50) in TrimmedMean");
+
+			// Create a sorted copy
+			std::vector<Real> sorted(n);
+			for (int i = 0; i < n; i++)
+				sorted[i] = data[i];
+			std::sort(sorted.begin(), sorted.end());
+
+			// Calculate how many to trim from each end
+			int trimCount = static_cast<int>(std::floor(n * trimPercent / 100.0));
 			
-			// For method 0 (small n)
-			uint64_t _uz, _uo, _unfin, _diff, _rltp;
-			int _pbits[5];
-			
-			// For method 1 (medium np)
-			Real _cdf[64];
-			
-			// For method 2 (large np)
-			Real _logFactorial[1024];
-
-		public:
-			/**
-			 * @brief Construct a binomial deviate generator
-			 * @param trials Number of trials n (must be > 0)
-			 * @param probability Success probability p (must be in [0,1])
-			 * @param seed Random seed
-			 */
-			BinomialDeviate(int trials, Real probability, uint64_t seed = std::random_device{}())
-				: _gen(seed), _uniform(0.0, 1.0), _pp(probability), _n(trials)
-			{
-				if (trials <= 0)
-					throw StatisticsError("Number of trials must be positive in BinomialDeviate");
-				if (probability < 0.0 || probability > 1.0)
-					throw StatisticsError("Probability must be in [0,1] in BinomialDeviate");
-
-				// Work with p ≤ 0.5 for efficiency, flip at end if needed
-				_pb = _p = (probability <= 0.5 ? probability : 1.0 - probability);
-
-				if (_n <= 64) {
-					// Method 0: Bit comparison for small n
-					_uz = 0;
-					_uo = 0xFFFFFFFFFFFFFFFFULL;
-					_rltp = 0;
-					for (int j = 0; j < 5; j++) {
-						_pbits[j] = 1 & static_cast<int>(_pb *= 2.0);
-					}
-					_pb -= std::floor(_pb);
-					_method = 0;
-				}
-				else if (_n * _p < 30.0) {
-					// Method 1: Inverse CDF for medium np
-					_cdf[0] = std::exp(_n * std::log(1.0 - _p));
-					for (int j = 1; j < 64; j++) {
-						_cdf[j] = _cdf[j - 1] + std::exp(
-							std::lgamma(_n + 1.0) - std::lgamma(j + 1.0) - std::lgamma(_n - j + 1.0) +
-							j * std::log(_p) + (_n - j) * std::log(1.0 - _p));
-					}
-					_method = 1;
-				}
-				else {
-					// Method 2: Ratio-of-uniforms for large np
-					_np = _n * _p;
-					_glnp = std::lgamma(_n + 1.0);
-					_plog = std::log(_p);
-					_pclog = std::log(1.0 - _p);
-					_sq = std::sqrt(_np * (1.0 - _p));
-					if (_n < 1024) {
-						for (int j = 0; j <= _n; j++)
-							_logFactorial[j] = std::lgamma(j + 1.0);
-					}
-					_method = 2;
-				}
+			// Calculate mean of remaining values
+			Real sum = 0.0;
+			int count = 0;
+			for (int i = trimCount; i < n - trimCount; i++) {
+				sum += sorted[i];
+				count++;
 			}
 
-			/**
-			 * @brief Generate a random binomial deviate
-			 * @return Random integer from binomial distribution B(n,p)
-			 */
-			int generate()
-			{
-				int j, k, kl, km;
-				Real y, u, v, u2, v2, b;
+			if (count == 0)
+				throw StatisticsError("No values remain after trimming in TrimmedMean");
 
-				if (_method == 0) {
-					// Bit comparison method
-					_unfin = _uo;
-					for (j = 0; j < 5; j++) {
-						_diff = _unfin & (_gen() ^ (_pbits[j] ? _uo : _uz));
-						if (_pbits[j])
-							_rltp |= _diff;
-						else
-							_rltp = _rltp & ~_diff;
-						_unfin = _unfin & ~_diff;
-					}
-					k = 0;
-					for (j = 0; j < _n; j++) {
-						if (_unfin & 1) {
-							if (_uniform(_gen) < _pb) ++k;
-						}
-						else {
-							if (_rltp & 1) ++k;
-						}
-						_unfin >>= 1;
-						_rltp >>= 1;
-					}
-				}
-				else if (_method == 1) {
-					// Inverse CDF method
-					y = _uniform(_gen);
-					kl = -1;
-					k = 64;
-					while (k - kl > 1) {
-						km = (kl + k) / 2;
-						if (y < _cdf[km])
-							k = km;
-						else
-							kl = km;
-					}
-				}
-				else {
-					// Ratio-of-uniforms method
-					for (;;) {
-						u = 0.645 * _uniform(_gen);
-						v = -0.63 + 1.25 * _uniform(_gen);
-						v2 = v * v;
+			return sum / count;
+		}
 
-						if (v >= 0.0) {
-							if (v2 > 6.5 * u * (0.645 - u) * (u + 0.2)) continue;
-						}
-						else {
-							if (v2 > 8.4 * u * (0.645 - u) * (u + 0.1)) continue;
-						}
+		/**
+		 * @brief Compute the Median Absolute Deviation (MAD)
+		 * 
+		 * MAD = median(|x_i - median(x)|)
+		 * 
+		 * MAD is a robust measure of variability. It is less sensitive to
+		 * outliers than standard deviation. To estimate standard deviation
+		 * for normal data, multiply MAD by 1.4826.
+		 * 
+		 * @param data Input vector
+		 * @return The median absolute deviation
+		 * @throws StatisticsError if data is empty
+		 * 
+		 * Complexity: O(n log n) due to sorting
+		 */
+		static Real MAD(const Vector<Real>& data)
+		{
+			int n = data.size();
+			if (n <= 0)
+				throw StatisticsError("Vector size must be greater than 0 in MAD");
 
-						k = static_cast<int>(std::floor(_sq * (v / u) + _np + 0.5));
-						if (k < 0) continue;
+			Real med = Median(data);
 
-						u2 = u * u;
-						if (v >= 0.0) {
-							if (v2 < 12.25 * u2 * (0.615 - u) * (0.92 - u)) break;
-						}
-						else {
-							if (v2 < 7.84 * u2 * (0.615 - u) * (1.2 - u)) break;
-						}
+			// Compute absolute deviations
+			Vector<Real> absDeviations(n);
+			for (int i = 0; i < n; i++)
+				absDeviations[i] = std::abs(data[i] - med);
 
-						b = _sq * std::exp(_glnp + k * _plog + (_n - k) * _pclog -
-							(_n < 1024 ? _logFactorial[k] + _logFactorial[_n - k]
-							           : std::lgamma(k + 1.0) + std::lgamma(_n - k + 1.0)));
-						if (u2 < b) break;
-					}
-				}
+			return Median(absDeviations);
+		}
 
-				// If we flipped p, flip the result
-				if (_p != _pp)
-					k = _n - k;
+		/**
+		 * @brief Compute the geometric mean
+		 * 
+		 * GeometricMean = (x_1 * x_2 * ... * x_n)^(1/n) = exp(mean(log(x_i)))
+		 * 
+		 * The geometric mean is appropriate for data that is multiplicative
+		 * in nature (e.g., growth rates, ratios). All values must be positive.
+		 * 
+		 * @param data Input vector (all values must be positive)
+		 * @return The geometric mean
+		 * @throws StatisticsError if data is empty or contains non-positive values
+		 * 
+		 * Complexity: O(n)
+		 */
+		static Real GeometricMean(const Vector<Real>& data)
+		{
+			int n = data.size();
+			if (n <= 0)
+				throw StatisticsError("Vector size must be greater than 0 in GeometricMean");
 
-				return k;
+			Real logSum = 0.0;
+			for (int i = 0; i < n; i++) {
+				if (data[i] <= 0.0)
+					throw StatisticsError("All values must be positive in GeometricMean");
+				logSum += std::log(data[i]);
 			}
 
-			int operator()() { return generate(); }
+			return std::exp(logSum / n);
+		}
+
+		/**
+		 * @brief Compute the harmonic mean
+		 * 
+		 * HarmonicMean = n / (1/x_1 + 1/x_2 + ... + 1/x_n)
+		 * 
+		 * The harmonic mean is appropriate for averaging rates or ratios
+		 * (e.g., speeds, P/E ratios). All values must be positive.
+		 * 
+		 * @param data Input vector (all values must be positive)
+		 * @return The harmonic mean
+		 * @throws StatisticsError if data is empty or contains non-positive values
+		 * 
+		 * Complexity: O(n)
+		 */
+		static Real HarmonicMean(const Vector<Real>& data)
+		{
+			int n = data.size();
+			if (n <= 0)
+				throw StatisticsError("Vector size must be greater than 0 in HarmonicMean");
+
+			Real reciprocalSum = 0.0;
+			for (int i = 0; i < n; i++) {
+				if (data[i] <= 0.0)
+					throw StatisticsError("All values must be positive in HarmonicMean");
+				reciprocalSum += 1.0 / data[i];
+			}
+
+			return n / reciprocalSum;
+		}
+
+		/**
+		 * @brief Compute the weighted mean
+		 * 
+		 * WeightedMean = sum(w_i * x_i) / sum(w_i)
+		 * 
+		 * @param data Input vector of values
+		 * @param weights Vector of weights (must have same size as data)
+		 * @return The weighted mean
+		 * @throws StatisticsError if data is empty, sizes don't match,
+		 *         or total weight is zero/negative
+		 * 
+		 * Complexity: O(n)
+		 */
+		static Real WeightedMean(const Vector<Real>& data, const Vector<Real>& weights)
+		{
+			int n = data.size();
+			if (n <= 0)
+				throw StatisticsError("Vector size must be greater than 0 in WeightedMean");
+			if (weights.size() != n)
+				throw StatisticsError("Data and weights must have the same size in WeightedMean");
+
+			Real weightedSum = 0.0;
+			Real totalWeight = 0.0;
+			for (int i = 0; i < n; i++) {
+				if (weights[i] < 0.0)
+					throw StatisticsError("Weights must be non-negative in WeightedMean");
+				weightedSum += weights[i] * data[i];
+				totalWeight += weights[i];
+			}
+
+			if (totalWeight <= 0.0)
+				throw StatisticsError("Total weight must be positive in WeightedMean");
+
+			return weightedSum / totalWeight;
+		}
+
+		/**
+		 * @brief Compute the weighted variance
+		 * 
+		 * Uses reliability weights (frequency weights) formula:
+		 * WeightedVar = sum(w_i * (x_i - weighted_mean)^2) / (sum(w_i) - 1)
+		 * 
+		 * @param data Input vector of values
+		 * @param weights Vector of weights (must have same size as data)
+		 * @return The weighted variance
+		 * @throws StatisticsError if data has fewer than 2 elements, sizes don't match,
+		 *         or weights are invalid
+		 * 
+		 * Complexity: O(n)
+		 */
+		static Real WeightedVariance(const Vector<Real>& data, const Vector<Real>& weights)
+		{
+			int n = data.size();
+			if (n < 2)
+				throw StatisticsError("Vector size must be at least 2 in WeightedVariance");
+			if (weights.size() != n)
+				throw StatisticsError("Data and weights must have the same size in WeightedVariance");
+
+			Real wMean = WeightedMean(data, weights);
+
+			Real weightedSqSum = 0.0;
+			Real totalWeight = 0.0;
+			for (int i = 0; i < n; i++) {
+				if (weights[i] < 0.0)
+					throw StatisticsError("Weights must be non-negative in WeightedVariance");
+				Real diff = data[i] - wMean;
+				weightedSqSum += weights[i] * diff * diff;
+				totalWeight += weights[i];
+			}
+
+			if (totalWeight <= 1.0)
+				throw StatisticsError("Total weight must be greater than 1 in WeightedVariance");
+
+			return weightedSqSum / (totalWeight - 1.0);
+		}
+
+		/*********************************************************************/
+		/*****               Correlation & Covariance                    *****/
+		/*********************************************************************/
+
+		/**
+		 * @brief Compute the sample covariance between two variables
+		 * 
+		 * Cov(X,Y) = sum((x_i - mean_x)(y_i - mean_y)) / (n - 1)
+		 * 
+		 * Uses a two-pass algorithm for numerical stability.
+		 * 
+		 * @param x First variable (vector of values)
+		 * @param y Second variable (must have same size as x)
+		 * @return Sample covariance
+		 * @throws StatisticsError if vectors are empty or have different sizes
+		 * 
+		 * Complexity: O(n)
+		 */
+		static Real Covariance(const Vector<Real>& x, const Vector<Real>& y)
+		{
+			int n = x.size();
+			if (n <= 1)
+				throw StatisticsError("Vector size must be greater than 1 in Covariance");
+			if (y.size() != n)
+				throw StatisticsError("Vectors must have the same size in Covariance");
+
+			// Two-pass algorithm for numerical stability
+			Real meanX = Avg(x);
+			Real meanY = Avg(y);
+
+			Real cov = 0.0;
+			for (int i = 0; i < n; i++) {
+				cov += (x[i] - meanX) * (y[i] - meanY);
+			}
+
+			return cov / (n - 1);
+		}
+
+		/**
+		 * @brief Compute the Pearson correlation coefficient
+		 * 
+		 * r = Cov(X,Y) / (StdDev(X) * StdDev(Y))
+		 * 
+		 * The Pearson correlation measures linear relationship between variables.
+		 * Values range from -1 (perfect negative) to +1 (perfect positive).
+		 * A value of 0 indicates no linear correlation.
+		 * 
+		 * @param x First variable (vector of values)
+		 * @param y Second variable (must have same size as x)
+		 * @return Pearson correlation coefficient r in [-1, 1]
+		 * @throws StatisticsError if vectors are empty, have different sizes,
+		 *         or either variable has zero variance
+		 * 
+		 * Complexity: O(n)
+		 */
+		static Real PearsonCorrelation(const Vector<Real>& x, const Vector<Real>& y)
+		{
+			int n = x.size();
+			if (n <= 1)
+				throw StatisticsError("Vector size must be greater than 1 in PearsonCorrelation");
+			if (y.size() != n)
+				throw StatisticsError("Vectors must have the same size in PearsonCorrelation");
+
+			// Compute means
+			Real meanX = Avg(x);
+			Real meanY = Avg(y);
+
+			// Compute sums for correlation
+			Real sumXY = 0.0;
+			Real sumX2 = 0.0;
+			Real sumY2 = 0.0;
+
+			for (int i = 0; i < n; i++) {
+				Real dx = x[i] - meanX;
+				Real dy = y[i] - meanY;
+				sumXY += dx * dy;
+				sumX2 += dx * dx;
+				sumY2 += dy * dy;
+			}
+
+			if (sumX2 == 0.0)
+				throw StatisticsError("First variable has zero variance in PearsonCorrelation");
+			if (sumY2 == 0.0)
+				throw StatisticsError("Second variable has zero variance in PearsonCorrelation");
+
+			return sumXY / std::sqrt(sumX2 * sumY2);
+		}
+
+		/**
+		 * @brief Result structure for correlation with significance test
+		 */
+		struct CorrelationResult
+		{
+			Real r;                ///< Correlation coefficient
+			Real tStatistic;       ///< t-statistic for significance test
+			int degreesOfFreedom;  ///< Degrees of freedom (n-2)
+			
+			CorrelationResult(Real correlation, Real tStat, int df)
+				: r(correlation), tStatistic(tStat), degreesOfFreedom(df) {}
 		};
 
-	} // namespace Statistics
+		/**
+		 * @brief Compute Pearson correlation with t-test for significance
+		 * 
+		 * Tests the null hypothesis H0: ρ = 0 (no population correlation)
+		 * The t-statistic follows a t-distribution with n-2 degrees of freedom.
+		 * 
+		 * t = r * sqrt((n-2) / (1-r²))
+		 * 
+		 * @param x First variable
+		 * @param y Second variable
+		 * @return CorrelationResult containing r, t-statistic, and degrees of freedom
+		 * @throws StatisticsError if inputs are invalid
+		 * 
+		 * @note Use t-distribution critical values or p-value calculation to assess significance
+		 */
+		static CorrelationResult PearsonCorrelationWithTest(const Vector<Real>& x, const Vector<Real>& y)
+		{
+			int n = x.size();
+			if (n <= 2)
+				throw StatisticsError("Vector size must be greater than 2 for significance test");
+			
+			Real r = PearsonCorrelation(x, y);
+			int df = n - 2;
+			
+			// Compute t-statistic: t = r * sqrt((n-2)/(1-r²))
+			Real r2 = r * r;
+			Real tStat;
+			if (r2 >= 1.0) {
+				// Perfect correlation - t approaches infinity
+				tStat = (r > 0) ? std::numeric_limits<Real>::infinity() 
+				                : -std::numeric_limits<Real>::infinity();
+			} else {
+				tStat = r * std::sqrt(static_cast<Real>(df) / (1.0 - r2));
+			}
+			
+			return CorrelationResult(r, tStat, df);
+		}
+
+		/**
+		 * @brief Compute the coefficient of determination (R²)
+		 * 
+		 * R² = r² where r is the Pearson correlation coefficient.
+		 * Represents the proportion of variance in y explained by x.
+		 * 
+		 * @param x Independent variable
+		 * @param y Dependent variable
+		 * @return R² value in [0, 1]
+		 */
+		static Real RSquared(const Vector<Real>& x, const Vector<Real>& y)
+		{
+			Real r = PearsonCorrelation(x, y);
+			return r * r;
+		}
+
+		/**
+		 * @brief Compute the covariance matrix for multivariate data
+		 * 
+		 * For a data matrix where each column is a variable and each row is
+		 * an observation, computes the pairwise covariance between all variables.
+		 * 
+		 * @param data Matrix of size (n_observations x n_variables)
+		 * @return Square covariance matrix of size (n_variables x n_variables)
+		 * @throws StatisticsError if matrix has insufficient observations
+		 * 
+		 * @note The diagonal contains variances, off-diagonal contains covariances
+		 */
+		static Matrix<Real> CovarianceMatrix(const Matrix<Real>& data)
+		{
+			int n = data.RowNum();  // observations
+			int p = data.ColNum();  // variables
+
+			if (n <= 1)
+				throw StatisticsError("Need at least 2 observations for CovarianceMatrix");
+			if (p <= 0)
+				throw StatisticsError("Need at least 1 variable for CovarianceMatrix");
+
+			// Compute means for each variable
+			Vector<Real> means(p);
+			for (int j = 0; j < p; j++) {
+				Real sum = 0.0;
+				for (int i = 0; i < n; i++)
+					sum += data(i, j);
+				means[j] = sum / n;
+			}
+
+			// Compute covariance matrix
+			Matrix<Real> covMatrix(p, p);
+			for (int j1 = 0; j1 < p; j1++) {
+				for (int j2 = j1; j2 < p; j2++) {
+					Real cov = 0.0;
+					for (int i = 0; i < n; i++) {
+						cov += (data(i, j1) - means[j1]) * (data(i, j2) - means[j2]);
+					}
+					cov /= (n - 1);
+					covMatrix(j1, j2) = cov;
+					covMatrix(j2, j1) = cov;  // Symmetric
+				}
+			}
+
+			return covMatrix;
+		}
+
+		/**
+		 * @brief Compute the correlation matrix for multivariate data
+		 * 
+		 * Similar to covariance matrix, but normalized to [-1, 1] range.
+		 * The diagonal is always 1 (variable correlated with itself).
+		 * 
+		 * @param data Matrix of size (n_observations x n_variables)
+		 * @return Square correlation matrix of size (n_variables x n_variables)
+		 * @throws StatisticsError if matrix has insufficient observations or zero variance
+		 */
+		static Matrix<Real> CorrelationMatrix(const Matrix<Real>& data)
+		{
+			int n = data.RowNum();
+			int p = data.ColNum();
+
+			if (n <= 1)
+				throw StatisticsError("Need at least 2 observations for CorrelationMatrix");
+			if (p <= 0)
+				throw StatisticsError("Need at least 1 variable for CorrelationMatrix");
+
+			// Compute covariance matrix first
+			Matrix<Real> covMatrix = CovarianceMatrix(data);
+
+			// Extract standard deviations from diagonal
+			Vector<Real> stdDevs(p);
+			for (int j = 0; j < p; j++) {
+				if (covMatrix(j, j) <= 0.0)
+					throw StatisticsError("Variable has zero or negative variance in CorrelationMatrix");
+				stdDevs[j] = std::sqrt(covMatrix(j, j));
+			}
+
+			// Normalize to correlation matrix
+			Matrix<Real> corrMatrix(p, p);
+			for (int j1 = 0; j1 < p; j1++) {
+				for (int j2 = 0; j2 < p; j2++) {
+					corrMatrix(j1, j2) = covMatrix(j1, j2) / (stdDevs[j1] * stdDevs[j2]);
+				}
+			}
+
+			return corrMatrix;
+		}
+  } // namespace Statistics
 }  // namespace MML
 #endif

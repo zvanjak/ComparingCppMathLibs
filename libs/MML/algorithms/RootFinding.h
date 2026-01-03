@@ -1,4 +1,16 @@
-﻿#if !defined MML_ROOTFINDING_H
+﻿///////////////////////////////////////////////////////////////////////////////////////////
+///                         MinimalMathLibrary (MML)                                  ///
+///                                                                                   ///
+///  File:        RootFinding.h                                                       ///
+///  Description: Root finding algorithms (Bisection, Newton, Secant, Brent, Ridder)  ///
+///               Bracketing, multi-root finding, and convergence control             ///
+///                                                                                   ///
+///  Copyright:   (c) 2024-2025 Zvonimir Vanjak                                       ///
+///  License:     Licensed under MML dual-license (see LICENSE.md)                    ///
+///               - Free for non-commercial use                                       ///
+///               - Commercial license available                                      ///
+///////////////////////////////////////////////////////////////////////////////////////////
+#if !defined MML_ROOTFINDING_H
 #define MML_ROOTFINDING_H
 
 #include "MMLBase.h"

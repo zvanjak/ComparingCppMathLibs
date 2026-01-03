@@ -1,7 +1,21 @@
+///////////////////////////////////////////////////////////////////////////////////////////
+///                         MinimalMathLibrary (MML)                                  ///
+///                                                                                   ///
+///  File:        Random.h                                                            ///
+///  Description: Random number generation utilities                                  ///
+///               Uniform and Gaussian distributions using Mersenne Twister           ///
+///                                                                                   ///
+///  Copyright:   (c) 2024-2025 Zvonimir Vanjak                                       ///
+///  License:     Licensed under MML dual-license (see LICENSE.md)                    ///
+///               - Free for non-commercial use                                       ///
+///               - Commercial license available                                      ///
+///////////////////////////////////////////////////////////////////////////////////////////
 #if !defined MML_RANDOM_H
 #define MML_RANDOM_H
 
 #include "MMLBase.h"
+
+#include <random>
 
 namespace MML
 {

@@ -1,3 +1,15 @@
+///////////////////////////////////////////////////////////////////////////////////////////
+///                         MinimalMathLibrary (MML)                                  ///
+///                                                                                   ///
+///  File:        CoordTransfLorentz.h                                                ///
+///  Description: Lorentz transformations for special relativity                      ///
+///               Boost transformations and Minkowski spacetime                       ///
+///                                                                                   ///
+///  Copyright:   (c) 2024-2025 Zvonimir Vanjak                                       ///
+///  License:     Licensed under MML dual-license (see LICENSE.md)                    ///
+///               - Free for non-commercial use                                       ///
+///               - Commercial license available                                      ///
+///////////////////////////////////////////////////////////////////////////////////////////
 #if !defined MML_COORD_TRANSF_LORENTZ_H
 #define MML_COORD_TRANSF_LORENTZ_H
 

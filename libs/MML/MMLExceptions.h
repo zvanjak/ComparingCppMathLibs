@@ -1,3 +1,15 @@
+///////////////////////////////////////////////////////////////////////////////////////////
+///                         MinimalMathLibrary (MML)                                  ///
+///                                                                                   ///
+///  File:        MMLExceptions.h                                                     ///
+///  Description: Custom exception classes for error handling across MML              ///
+///               Vector, Matrix, Algorithm, and Numerical errors                     ///
+///                                                                                   ///
+///  Copyright:   (c) 2024-2025 Zvonimir Vanjak                                       ///
+///  License:     Licensed under MML dual-license (see LICENSE.md)                    ///
+///               - Free for non-commercial use                                       ///
+///               - Commercial license available                                      ///
+///////////////////////////////////////////////////////////////////////////////////////////
 #if !defined MML_EXCEPTIONS_H
 #define MML_EXCEPTIONS_H
 
@@ -65,6 +77,11 @@ namespace MML
 	{
 		int _rows1, _cols1, _rows2, _cols2;
 	public:
+		// Constructor with just a message (for simple error cases)
+		explicit MatrixDimensionError(std::string inMessage) 
+			: std::invalid_argument(inMessage), _rows1(-1), _cols1(-1), _rows2(-1), _cols2(-1) { }
+		
+		// Constructor with full dimension info (for dimension mismatch errors)
 		MatrixDimensionError(std::string inMessage, int r1, int c1, int r2, int c2) 
 			: std::invalid_argument(inMessage), _rows1(r1), _cols1(c1), _rows2(r2), _cols2(c2) { }
 		
@@ -185,6 +202,78 @@ namespace MML
 	{
 	public:
 		MatrixNumericalError(std::string inMessage) : std::runtime_error(inMessage)
+		{ }
+	};
+
+	//////////          Convergence exceptions              ///////////
+	class ConvergenceError : public std::runtime_error
+	{
+		int _iterations;
+		double _residual;
+	public:
+		ConvergenceError(std::string inMessage, int iterations = 0, double residual = 0.0) 
+			: std::runtime_error(inMessage), _iterations(iterations), _residual(residual) { }
+		
+		int iterations() const noexcept { return _iterations; }
+		double residual() const noexcept { return _residual; }
+	};
+
+	//////////            Geometry exceptions               ///////////
+	class GeometryError : public std::domain_error
+	{
+	public:
+		GeometryError(std::string inMessage) : std::domain_error(inMessage)
+		{ }
+	};
+
+	//////////           Quaternion exceptions              ///////////
+	class QuaternionError : public std::domain_error
+	{
+	public:
+		QuaternionError(std::string inMessage) : std::domain_error(inMessage)
+		{ }
+	};
+
+	//////////             File I/O exceptions              ///////////
+	class FileIOError : public std::runtime_error
+	{
+		std::string _filename;
+	public:
+		FileIOError(std::string inMessage, std::string filename = "") 
+			: std::runtime_error(inMessage), _filename(filename) { }
+		
+		const std::string& filename() const noexcept { return _filename; }
+	};
+
+	//////////            Fourier exceptions                ///////////
+	class FourierError : public std::invalid_argument
+	{
+	public:
+		FourierError(std::string inMessage) : std::invalid_argument(inMessage)
+		{ }
+	};
+
+	//////////          Visualization exceptions            ///////////
+	class VisualizerError : public std::runtime_error
+	{
+	public:
+		VisualizerError(std::string inMessage) : std::runtime_error(inMessage)
+		{ }
+	};
+
+	//////////        Curve Fitting exceptions              ///////////
+	class CurveFittingError : public std::invalid_argument
+	{
+	public:
+		CurveFittingError(std::string inMessage) : std::invalid_argument(inMessage)
+		{ }
+	};
+
+	//////////             Data I/O exceptions              ///////////
+	class DataError : public std::runtime_error
+	{
+	public:
+		DataError(std::string inMessage) : std::runtime_error(inMessage)
 		{ }
 	};
 

@@ -1,3 +1,15 @@
+///////////////////////////////////////////////////////////////////////////////////////////
+///                         MinimalMathLibrary (MML)                                  ///
+///                                                                                   ///
+///  File:        Jacobians.h                                                         ///
+///  Description: Jacobian matrix computations for coordinate transformations         ///
+///               Numerical and analytical Jacobian evaluation                        ///
+///                                                                                   ///
+///  Copyright:   (c) 2024-2025 Zvonimir Vanjak                                       ///
+///  License:     Licensed under MML dual-license (see LICENSE.md)                    ///
+///               - Free for non-commercial use                                       ///
+///               - Commercial license available                                      ///
+///////////////////////////////////////////////////////////////////////////////////////////
 #if !defined MML_DERIVATION_JACOBIANS_H
 #define MML_DERIVATION_JACOBIANS_H
 

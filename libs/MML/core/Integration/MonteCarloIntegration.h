@@ -1,12 +1,15 @@
-// Monte Carlo Integration algorithms for high-dimensional integrals.
-// Particularly useful when deterministic methods become impractical (d > 3).
-//
-// Implemented methods:
-//   1. Plain Monte Carlo - basic random sampling
-//   2. Stratified Sampling - variance reduction via domain subdivision
-//   3. Importance Sampling - variance reduction via weighted sampling
-//
-// Reference: "Numerical Recipes" Chapter 7, "Monte Carlo Methods in Statistical Physics"
+///////////////////////////////////////////////////////////////////////////////////////////
+///                         MinimalMathLibrary (MML)                                  ///
+///                                                                                   ///
+///  File:        MonteCarloIntegration.h                                             ///
+///  Description: Monte Carlo integration for high-dimensional integrals              ///
+///               Plain, stratified sampling, and importance sampling methods         ///
+///                                                                                   ///
+///  Copyright:   (c) 2024-2025 Zvonimir Vanjak                                       ///
+///  License:     Licensed under MML dual-license (see LICENSE.md)                    ///
+///               - Free for non-commercial use                                       ///
+///               - Commercial license available                                      ///
+///////////////////////////////////////////////////////////////////////////////////////////
 
 #if !defined MML_MONTE_CARLO_INTEGRATION_H
 #define MML_MONTE_CARLO_INTEGRATION_H
@@ -23,6 +26,7 @@ namespace MML
 {
     //////////////////////////////////////////////////////////////////////////
     /// @brief Result of a Monte Carlo integration
+    /// @note For production code, check error_estimate, variance, and converged!
     //////////////////////////////////////////////////////////////////////////
     struct MonteCarloResult
     {
@@ -37,7 +41,9 @@ namespace MML
             : value(val), error_estimate(err), variance(var), 
               samples_used(n), converged(conv) {}
         
-        /// Implicit conversion to Real for convenience
+        /// Implicit conversion to Real for backward compatibility
+        /// @warning Silently discards error_estimate, variance, samples_used, and converged!
+        /// @deprecated Prefer explicit .value access in new code
         operator Real() const { return value; }
     };
     

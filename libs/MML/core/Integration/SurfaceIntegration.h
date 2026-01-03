@@ -1,4 +1,16 @@
-﻿#if !defined MML_SURFACE_INTEGRATION_H
+﻿///////////////////////////////////////////////////////////////////////////////////////////
+///                         MinimalMathLibrary (MML)                                  ///
+///                                                                                   ///
+///  File:        SurfaceIntegration.h                                                ///
+///  Description: Surface integrals over parametric surfaces                          ///
+///               Flux integrals and scalar surface integration                       ///
+///                                                                                   ///
+///  Copyright:   (c) 2024-2025 Zvonimir Vanjak                                       ///
+///  License:     Licensed under MML dual-license (see LICENSE.md)                    ///
+///               - Free for non-commercial use                                       ///
+///               - Commercial license available                                      ///
+///////////////////////////////////////////////////////////////////////////////////////////
+#if !defined MML_SURFACE_INTEGRATION_H
 #define MML_SURFACE_INTEGRATION_H
 
 #include "MMLBase.h"

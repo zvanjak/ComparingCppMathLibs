@@ -1,3 +1,15 @@
+///////////////////////////////////////////////////////////////////////////////////////////
+///                         MinimalMathLibrary (MML)                                  ///
+///                                                                                   ///
+///  File:        MatrixTriDiag.h                                                     ///
+///  Description: Tridiagonal matrix with O(n) storage and specialized solvers        ///
+///               Thomas algorithm implementation for efficient solving               ///
+///                                                                                   ///
+///  Copyright:   (c) 2024-2025 Zvonimir Vanjak                                       ///
+///  License:     Licensed under MML dual-license (see LICENSE.md)                    ///
+///               - Free for non-commercial use                                       ///
+///               - Commercial license available                                      ///
+///////////////////////////////////////////////////////////////////////////////////////////
 #if !defined MML_MATRIX_TRIDIAG_H
 #define MML_MATRIX_TRIDIAG_H
 

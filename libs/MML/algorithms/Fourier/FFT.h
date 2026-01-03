@@ -1,8 +1,21 @@
+///////////////////////////////////////////////////////////////////////////////////////////
+///                         MinimalMathLibrary (MML)                                  ///
+///                                                                                   ///
+///  File:        FFT.h                                                               ///
+///  Description: Fast Fourier Transform (Cooley-Tukey radix-2 algorithm)             ///
+///               O(n log n) forward and inverse transforms                           ///
+///                                                                                   ///
+///  Copyright:   (c) 2024-2025 Zvonimir Vanjak                                       ///
+///  License:     Licensed under MML dual-license (see LICENSE.md)                    ///
+///               - Free for non-commercial use                                       ///
+///               - Commercial license available                                      ///
+///////////////////////////////////////////////////////////////////////////////////////////
 #if !defined MML_FFT_H
 #define MML_FFT_H
 
-#include "../../MMLBase.h"
-#include "../../base/Vector.h"
+#include "MMLBase.h"
+
+#include "base/Vector.h"
 
 namespace MML {
 	///////////////////////////////////////////////////////////////////////////////////////////

@@ -1,12 +1,23 @@
 ///////////////////////////////////////////////////////////////////////////////////////////
-// Correlation.h - Cross-correlation and Auto-correlation via FFT
+///                         MinimalMathLibrary (MML)                                  ///
+///                                                                                   ///
+///  File:        Correlation.h                                                       ///
+///  Description: Cross-correlation and auto-correlation via FFT                      ///
+///               Signal similarity analysis and lag detection                        ///
+///                                                                                   ///
+///  Copyright:   (c) 2024-2025 Zvonimir Vanjak                                       ///
+///  License:     Licensed under MML dual-license (see LICENSE.md)                    ///
+///               - Free for non-commercial use                                       ///
+///               - Commercial license available                                      ///
 ///////////////////////////////////////////////////////////////////////////////////////////
 
-#ifndef MML_CORRELATION_H
+#if !defined MML_CORRELATION_H
 #define MML_CORRELATION_H
 
 #include "FFT.h"
-#include "../../base/Vector.h"
+
+#include "base/Vector.h"
+
 #include <complex>
 #include <algorithm>
 #include <stdexcept>

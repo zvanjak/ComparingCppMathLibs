@@ -1,3 +1,15 @@
+///////////////////////////////////////////////////////////////////////////////////////////
+///                         MinimalMathLibrary (MML)                                  ///
+///                                                                                   ///
+///  File:        FieldAnalyzers.h                                                    ///
+///  Description: Vector field analysis tools (streamlines, potential, flux)          ///
+///               Divergence, curl, gradient visualizations                           ///
+///                                                                                   ///
+///  Copyright:   (c) 2024-2025 Zvonimir Vanjak                                       ///
+///  License:     Licensed under MML dual-license (see LICENSE.md)                    ///
+///               - Free for non-commercial use                                       ///
+///               - Commercial license available                                      ///
+///////////////////////////////////////////////////////////////////////////////////////////
 #if !defined MML_FIELDS_ANALYZERS_H
 #define MML_FIELDS_ANALYZERS_H
 

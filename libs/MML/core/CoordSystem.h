@@ -1,5 +1,17 @@
-#if !defined _MML_COORD_SYSTEM_H
-#define _MML_COORD_SYSTEM_H
+///////////////////////////////////////////////////////////////////////////////////////////
+///                         MinimalMathLibrary (MML)                                  ///
+///                                                                                   ///
+///  File:        CoordSystem.h                                                       ///
+///  Description: Coordinate system definitions (Cartesian, Spherical, Cylindrical)   ///
+///               Basis vectors, scale factors, and coordinate relationships          ///
+///                                                                                   ///
+///  Copyright:   (c) 2024-2025 Zvonimir Vanjak                                       ///
+///  License:     Licensed under MML dual-license (see LICENSE.md)                    ///
+///               - Free for non-commercial use                                       ///
+///               - Commercial license available                                      ///
+///////////////////////////////////////////////////////////////////////////////////////////
+#if !defined MML_COORD_SYSTEM_H
+#define MML_COORD_SYSTEM_H
 
 #include "MMLBase.h"
 
@@ -28,10 +40,14 @@ namespace MML
 
 		void SetParentFrame(ReferenceFrame3D* parentFrame)
 		{
-			if (_parentFrame != nullptr)
+			if (parentFrame != nullptr)
 			{
 				_parentFrame = parentFrame;
 				parentFrame->AddChildFrame(this);
+			}
+			else
+			{
+				_parentFrame = nullptr;
 			}
 		}
 		void AddChildFrame(ReferenceFrame3D* childFrame)

@@ -1,3 +1,23 @@
+///////////////////////////////////////////////////////////////////////////////////////////
+///                         MinimalMathLibrary (MML)                                  ///
+///                                                                                   ///
+///  File:        MMLVisualizators.h                                                  ///
+///  Description: Visualization utilities for functions, curves, fields               ///
+///               Cross-platform support via FLTK/Qt backend                          ///
+///                                                                                   ///
+///  Copyright:   (c) 2024-2025 Zvonimir Vanjak                                       ///
+///  License:     Licensed under MML dual-license (see LICENSE.md)                    ///
+///               - Free for non-commercial use                                       ///
+///               - Commercial license available                                      ///
+///////////////////////////////////////////////////////////////////////////////////////////
+#if !defined MML_VISUALIZATORS_H
+#define MML_VISUALIZATORS_H
+
+// Standard headers - include what we use
+#include <algorithm>
+#include <cstdlib>
+#include <filesystem>
+#include <iostream>
 #include <string>
 
 // Cross-platform executable extension
@@ -36,9 +56,6 @@ inline const char *GetEnv(const char *name) noexcept {
 
 namespace MML
 {
-  ///////////////////////////////////////////////////////////////////////////////
-  //                    LINUX VISUALIZER BACKEND SELECTION
-  ///////////////////////////////////////////////////////////////////////////////
 
   // Matrix printing format options
   struct MatrixPrintFormat {
@@ -73,18 +90,9 @@ namespace MML
     }
   };
 
-  // Thread-safe configuration contexts
-  struct PrintContext {
-    int vectorWidth = 15;
-    int vectorPrecision = 10;
-    int vectorNWidth = 15;
-    int vectorNPrecision = 10;
-
-    static PrintContext &Get() {
-      thread_local static PrintContext ctx;
-      return ctx;
-    }
-  };
+  ///////////////////////////////////////////////////////////////////////////////
+  //                    LINUX VISUALIZER BACKEND SELECTION
+  ///////////////////////////////////////////////////////////////////////////////
 
   ///////////////////////////////////////////////////////////////////////////////
   //          PROJECT PATH RESOLUTION (REQUIRED BY BACKEND SYSTEM)
@@ -338,7 +346,7 @@ namespace MML
 #endif
     
     // Should never reach here if backend selection is working correctly
-    throw std::runtime_error("Visualizer backend not supported on this platform: " + 
+    throw VisualizerError("Visualizer backend not supported on this platform: " + 
                              visualizerName);
   }
 
@@ -379,4 +387,6 @@ namespace MML
     return GetVisualizerPath("MML_ParticleVisualizer3D");
   }
 
-}
+} // namespace MML
+
+#endif // MML_VISUALIZATORS_H

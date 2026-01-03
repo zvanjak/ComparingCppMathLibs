@@ -1,3 +1,15 @@
+///////////////////////////////////////////////////////////////////////////////////////////
+///                         MinimalMathLibrary (MML)                                  ///
+///                                                                                   ///
+///  File:        Integration1D.h                                                     ///
+///  Description: 1D numerical integration (Trapezoidal, Simpson, Romberg)            ///
+///               Adaptive quadrature with error control                              ///
+///                                                                                   ///
+///  Copyright:   (c) 2024-2025 Zvonimir Vanjak                                       ///
+///  License:     Licensed under MML dual-license (see LICENSE.md)                    ///
+///               - Free for non-commercial use                                       ///
+///               - Commercial license available                                      ///
+///////////////////////////////////////////////////////////////////////////////////////////
 #if !defined MML_INTEGRATION_1D_H
 #define MML_INTEGRATION_1D_H
 
@@ -84,16 +96,6 @@ namespace MML
 		Real final_error = std::abs(currSum - oldSum);
 		return IntegrationResult(currSum, final_error, j, false);
 	}
-	
-	// Legacy interface with output parameters (deprecated)
-	static Real IntegrateTrap(const IRealFunction& func, Real a, Real b,
-												int* doneSteps, Real* achievedPrec,
-												const Real eps = Defaults::TrapezoidIntegrationEPS)	{
-		auto result = IntegrateTrap(func, a, b, eps);
-		if (doneSteps != nullptr)			*doneSteps = result.iterations;
-		if (achievedPrec != nullptr)  *achievedPrec = result.error_estimate;
-		return result.value;
-	}
 
 	// Using Simpson's rule, returns the integral of the function func from a to b.
 	// Returns IntegrationResult with convergence status and diagnostics.
@@ -127,17 +129,7 @@ namespace MML
 		Real final_error = std::abs(currSum - oldSum);
 		return IntegrationResult(currSum, final_error, j, false);
 	}
-	
-	// Legacy interface with output parameters (deprecated)
-	static Real IntegrateSimpson(const IRealFunction& func, Real a, Real b, 
-													 int* doneSteps, Real* achievedPrec,
-													 const Real eps = Defaults::SimpsonIntegrationEPS)
-	{
-		auto result = IntegrateSimpson(func, a, b, eps);
-		if (doneSteps != nullptr)			*doneSteps = result.iterations;
-		if (achievedPrec != nullptr)	*achievedPrec = result.error_estimate;
-		return result.value;
-	}
+
 
 	/**
 	 * @brief IntegrateRomberg - Romberg integration using Richardson extrapolation.
@@ -271,17 +263,7 @@ namespace MML
 		// Did not converge within max iterations
 		return IntegrationResult(ss, std::abs(dss), JMAX, false);
 	}
-	
-	// Legacy interface with output parameters (deprecated)
-	static Real IntegrateRomberg(const IRealFunction& func, Real a, Real b, 
-													 int* doneSteps, Real* achievedPrec,
-													 const Real eps = Defaults::RombergIntegrationEPS)
-	{
-		auto result = IntegrateRomberg(func, a, b, eps);
-		if (doneSteps != nullptr)			*doneSteps = result.iterations;
-		if (achievedPrec != nullptr)	*achievedPrec = result.error_estimate;
-		return result.value;
-	}
+
 
 	/**
 	 * @brief IntegrateGauss10 - Ten-point Gauss-Legendre quadrature.
@@ -355,19 +337,77 @@ namespace MML
 		// iterations=1 indicates single-pass evaluation (10 function calls)
 		return IntegrationResult(result, 0.0, 1, true);
 	}
-	
-	// Legacy interface for backward compatibility (returns raw Real)
-	static Real IntegrateGauss10Raw(const IRealFunction& func, const Real a, const Real b)
+
+	/**
+	 * @brief Unified integration function with explicit method selection.
+	 *
+	 * This is the recommended way to perform 1D integration - explicitly specify
+	 * the integration method rather than relying on global state.
+	 *
+	 * @param func The function to integrate
+	 * @param a Lower bound of integration
+	 * @param b Upper bound of integration
+	 * @param method Integration method to use (default: TRAP)
+	 * @param eps Desired relative accuracy (not used for GAUSS10)
+	 * @return IntegrationResult with value, error estimate, iterations, convergence status
+	 *
+	 * Example:
+	 * @code
+	 *   auto result = Integrate(f, 0.0, 1.0, SIMPSON, 1e-8);
+	 *   if (!result.converged) { ... }
+	 * @endcode
+	 */
+	static IntegrationResult Integrate(const IRealFunction& func, Real a, Real b,
+	                                   IntegrationMethod method = TRAP,
+	                                   Real eps = Defaults::TrapezoidIntegrationEPS)
 	{
-		return IntegrateGauss10(func, a, b).value;
+		switch (method)
+		{
+		case TRAP:
+			return IntegrateTrap(func, a, b, eps);
+		case SIMPSON:
+			return IntegrateSimpson(func, a, b, eps);
+		case ROMBERG:
+			return IntegrateRomberg(func, a, b, eps);
+		case GAUSS10:
+			return IntegrateGauss10(func, a, b);
+		default:
+			return IntegrateTrap(func, a, b, eps);
+		}
 	}
 
-	// Default integration function pointer - use Trap method
-	static inline IntegrationResult(*Integrate)(const MML::IRealFunction& f, Real a, Real b, Real eps) = IntegrateTrap;
-	
-	// Legacy function pointer for backward compatibility
-	static inline Real IntegrateLegacy(const MML::IRealFunction& f, Real a, Real b, Real eps) {
-		return IntegrateTrap(f, a, b, eps).value;
+	/**
+	 * @brief Template-based integration with compile-time method selection.
+	 *
+	 * Zero-overhead method selection using compile-time dispatch.
+	 * Use this when the method is known at compile time for best performance.
+	 *
+	 * @tparam Method Integration method (compile-time constant)
+	 * @param func The function to integrate
+	 * @param a Lower bound of integration
+	 * @param b Upper bound of integration
+	 * @param eps Desired relative accuracy
+	 * @return IntegrationResult with value, error estimate, iterations, convergence status
+	 *
+	 * Example:
+	 * @code
+	 *   auto result = Integrate<SIMPSON>(f, 0.0, 1.0, 1e-10);
+	 * @endcode
+	 */
+	template<IntegrationMethod Method = TRAP>
+	static IntegrationResult Integrate(const IRealFunction& func, Real a, Real b,
+	                                   Real eps = Defaults::TrapezoidIntegrationEPS)
+	{
+		if constexpr (Method == TRAP)
+			return IntegrateTrap(func, a, b, eps);
+		else if constexpr (Method == SIMPSON)
+			return IntegrateSimpson(func, a, b, eps);
+		else if constexpr (Method == ROMBERG)
+			return IntegrateRomberg(func, a, b, eps);
+		else if constexpr (Method == GAUSS10)
+			return IntegrateGauss10(func, a, b);
+		else
+			return IntegrateTrap(func, a, b, eps);
 	}
 }
 

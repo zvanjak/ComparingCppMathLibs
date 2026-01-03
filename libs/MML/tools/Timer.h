@@ -1,7 +1,23 @@
+///////////////////////////////////////////////////////////////////////////////////////////
+///                         MinimalMathLibrary (MML)                                  ///
+///                                                                                   ///
+///  File:        Timer.h                                                             ///
+///  Description: High-resolution timer for performance measurement                   ///
+///               RAII-based timing with millisecond and microsecond precision        ///
+///                                                                                   ///
+///  Copyright:   (c) 2024-2025 Zvonimir Vanjak                                       ///
+///  License:     Licensed under MML dual-license (see LICENSE.md)                    ///
+///               - Free for non-commercial use                                       ///
+///               - Commercial license available                                      ///
+///////////////////////////////////////////////////////////////////////////////////////////
 #if !defined MML_TIMER_H
 #define MML_TIMER_H
 
 #include "MMLBase.h"
+
+#include <chrono>
+#include <string>
+#include <vector>
 
 namespace MML
 {

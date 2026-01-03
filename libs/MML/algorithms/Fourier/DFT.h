@@ -1,8 +1,21 @@
+///////////////////////////////////////////////////////////////////////////////////////////
+///                         MinimalMathLibrary (MML)                                  ///
+///                                                                                   ///
+///  File:        DFT.h                                                               ///
+///  Description: Discrete Fourier Transform (reference O(n²) implementation)         ///
+///               Forward and inverse DFT for complex signals                         ///
+///                                                                                   ///
+///  Copyright:   (c) 2024-2025 Zvonimir Vanjak                                       ///
+///  License:     Licensed under MML dual-license (see LICENSE.md)                    ///
+///               - Free for non-commercial use                                       ///
+///               - Commercial license available                                      ///
+///////////////////////////////////////////////////////////////////////////////////////////
 #if !defined MML_DFT_H
 #define MML_DFT_H
 
-#include "../../MMLBase.h"
-#include "../../base/Vector.h"
+#include "MMLBase.h"
+
+#include "base/Vector.h"
 
 namespace MML
 {

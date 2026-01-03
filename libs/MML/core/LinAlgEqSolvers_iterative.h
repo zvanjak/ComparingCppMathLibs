@@ -1,3 +1,15 @@
+///////////////////////////////////////////////////////////////////////////////////////////
+///                         MinimalMathLibrary (MML)                                  ///
+///                                                                                   ///
+///  File:        LinAlgEqSolvers_iterative.h                                         ///
+///  Description: Iterative linear system solvers (Jacobi, Gauss-Seidel, SOR, CG)     ///
+///               For large sparse systems where direct methods are impractical       ///
+///                                                                                   ///
+///  Copyright:   (c) 2024-2025 Zvonimir Vanjak                                       ///
+///  License:     Licensed under MML dual-license (see LICENSE.md)                    ///
+///               - Free for non-commercial use                                       ///
+///               - Commercial license available                                      ///
+///////////////////////////////////////////////////////////////////////////////////////////
 #if !defined MML_LINEAR_ALG_EQ_SOLVERS_ITERATIVE_H
 #define MML_LINEAR_ALG_EQ_SOLVERS_ITERATIVE_H
 
@@ -141,9 +153,9 @@ namespace MML
 		{
 			auto result = Solve(A, b, Vector<Real>(), tol, maxIter);
 			if (!result.converged)
-				throw std::runtime_error("JacobiSolver::SolveSimple - failed to converge after " + 
-				                         std::to_string(result.iterations) + " iterations, residual = " + 
-				                         std::to_string(result.residual));
+				throw ConvergenceError("JacobiSolver::SolveSimple - failed to converge after " + 
+				                       std::to_string(result.iterations) + " iterations",
+				                       result.iterations, result.residual);
 			return result.solution;
 		}
 	};
@@ -261,9 +273,9 @@ namespace MML
 		{
 			auto result = Solve(A, b, Vector<Real>(), tol, maxIter);
 			if (!result.converged)
-				throw std::runtime_error("GaussSeidelSolver::SolveSimple - failed to converge after " + 
-				                         std::to_string(result.iterations) + " iterations, residual = " + 
-				                         std::to_string(result.residual));
+				throw ConvergenceError("GaussSeidelSolver::SolveSimple - failed to converge after " + 
+				                       std::to_string(result.iterations) + " iterations",
+				                       result.iterations, result.residual);
 			return result.solution;
 		}
 	};
@@ -325,7 +337,7 @@ namespace MML
 		{
 			// Validate omega
 			if (omega <= 0.0 || omega >= 2.0)
-				throw std::invalid_argument("SORSolver::Solve - omega must be in (0, 2), got " + std::to_string(omega));
+				throw NumericalMethodError("SORSolver::Solve - omega must be in (0, 2), got " + std::to_string(omega));
 			
 			int n = A.RowNum();
 			
@@ -421,9 +433,9 @@ namespace MML
 		{
 			auto result = Solve(A, b, omega, Vector<Real>(), tol, maxIter);
 			if (!result.converged)
-				throw std::runtime_error("SORSolver::SolveSimple - failed to converge after " + 
-				                         std::to_string(result.iterations) + " iterations, residual = " + 
-				                         std::to_string(result.residual));
+				throw ConvergenceError("SORSolver::SolveSimple - failed to converge after " + 
+				                       std::to_string(result.iterations) + " iterations",
+				                       result.iterations, result.residual);
 			return result.solution;
 		}
 		

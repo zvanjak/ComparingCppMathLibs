@@ -1,4 +1,16 @@
-#ifndef MML_CONVOLUTION_H
+///////////////////////////////////////////////////////////////////////////////////////////
+///                         MinimalMathLibrary (MML)                                  ///
+///                                                                                   ///
+///  File:        Convolution.h                                                       ///
+///  Description: Fast convolution and deconvolution via FFT                          ///
+///               Circular and linear convolution, Wiener deconvolution               ///
+///                                                                                   ///
+///  Copyright:   (c) 2024-2025 Zvonimir Vanjak                                       ///
+///  License:     Licensed under MML dual-license (see LICENSE.md)                    ///
+///               - Free for non-commercial use                                       ///
+///               - Commercial license available                                      ///
+///////////////////////////////////////////////////////////////////////////////////////////
+#if !defined MML_CONVOLUTION_H
 #define MML_CONVOLUTION_H
 
 #include "../../MMLBase.h"

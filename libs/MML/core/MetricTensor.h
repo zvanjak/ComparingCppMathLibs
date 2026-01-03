@@ -1,3 +1,15 @@
+///////////////////////////////////////////////////////////////////////////////////////////
+///                         MinimalMathLibrary (MML)                                  ///
+///                                                                                   ///
+///  File:        MetricTensor.h                                                      ///
+///  Description: Metric tensor calculations for curvilinear coordinates              ///
+///               Jacobians, Christoffel symbols, geodesics                           ///
+///                                                                                   ///
+///  Copyright:   (c) 2024-2025 Zvonimir Vanjak                                       ///
+///  License:     Licensed under MML dual-license (see LICENSE.md)                    ///
+///               - Free for non-commercial use                                       ///
+///               - Commercial license available                                      ///
+///////////////////////////////////////////////////////////////////////////////////////////
 #if !defined  MML_METRIC_TENSOR_H
 #define MML_METRIC_TENSOR_H
 
@@ -8,6 +20,7 @@
 #include "base/MatrixNM.h"
 
 #include "core/Derivation.h"
+#include "core/Derivation/DerivationTensorField.h"
 
 namespace MML
 {
@@ -49,7 +62,7 @@ namespace MML
 
 		Real GetChristoffelSymbolFirstKind(int i, int j, int k, const VectorN<Real, N>& pos) const
 		{
-			MetricTensorField<N>& g = *this;
+			const MetricTensorField<N>& g = *this;
 
 			Real gamma_ijk = 0.0;
 			for (int m = 0; m < N; m++)
@@ -60,7 +73,7 @@ namespace MML
 		}
 		Real GetChristoffelSymbolSecondKind(int i, int j, int k, const VectorN<Real, N>& pos) const
 		{
-			MetricTensorField<N>& g = *this;
+			const MetricTensorField<N>& g = *this;
 
 			// Γⁱⱼₖ = ½ gⁱˡ (∂ⱼgₗₖ + ∂ₖgₗⱼ - ∂ₗgⱼₖ)
 			// Need contravariant metric gⁱˡ to raise the index
@@ -69,9 +82,9 @@ namespace MML
 			Real gamma_ijk = 0.0;
 			for (int l = 0; l < N; l++)
 			{
-				Real coef1 = Derivation::DerivePartial<N>(g, l, k, j, pos, nullptr);  // ∂ⱼgₗₖ
-				Real coef2 = Derivation::DerivePartial<N>(g, l, j, k, pos, nullptr);  // ∂ₖgₗⱼ
-				Real coef3 = Derivation::DerivePartial<N>(g, j, k, l, pos, nullptr);  // ∂ₗgⱼₖ
+				Real coef1 = Derivation::NDer4Partial<N>(g, l, k, j, pos, nullptr);  // ∂ⱼgₗₖ
+				Real coef2 = Derivation::NDer4Partial<N>(g, l, j, k, pos, nullptr);  // ∂ₖgₗⱼ
+				Real coef3 = Derivation::NDer4Partial<N>(g, j, k, l, pos, nullptr);  // ∂ₗgⱼₖ
 
 				gamma_ijk += 0.5 * g_contravar[i][l] * (coef1 + coef2 - coef3);
 			}
@@ -81,8 +94,6 @@ namespace MML
 		VectorN<Real, N> CovariantDerivativeContravar(const IVectorFunction<N>& func, int j, 
 																									const VectorN<Real, N>& pos) const
 		{
-			MetricTensorField<N> &g = *this;
-
 			VectorN<Real, N> ret;
 			VectorN<Real, N> vec_val = func(pos);
 
@@ -99,8 +110,6 @@ namespace MML
 		Real CovariantDerivativeContravarComp(const IVectorFunction<N>& func, int i, int j, 
 																					const VectorN<Real, N>& pos) const
 		{
-			MetricTensorField<N>& g = *this;
-
 			Real ret = Derivation::DeriveVecPartial<N>(func, i, j, pos, nullptr);
 
 			for (int k = 0; k < N; k++)
@@ -112,8 +121,6 @@ namespace MML
 		VectorN<Real, N> CovariantDerivativeCovar(const IVectorFunction<N>& func, int j, 
 																							const VectorN<Real, N>& pos) const
 		{
-			MetricTensorField<N>& g = *this;
-
 			VectorN<Real, N> ret;
 			VectorN<Real, N> vec_val = func(pos);
 
@@ -130,8 +137,6 @@ namespace MML
 		Real CovariantDerivativeCovarComp(const IVectorFunction<N>& func, int i, int j, 
 																			const VectorN<Real, N>& pos) const
 		{
-			MetricTensorField<N>& g = *this;
-
 			Real comp_val = Derivation::DeriveVecPartial<N>(func, i, j, pos, nullptr);
 
 			for (int k = 0; k < N; k++)

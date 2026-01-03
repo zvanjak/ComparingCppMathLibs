@@ -1,9 +1,24 @@
+///////////////////////////////////////////////////////////////////////////////////////////
+///                         MinimalMathLibrary (MML)                                  ///
+///                                                                                   ///
+///  File:        MatrixNM.h                                                          ///
+///  Description: Fixed-size NxM matrix template for compile-time dimensions          ///
+///               Static allocation, optimized operations for small matrices          ///
+///                                                                                   ///
+///  Copyright:   (c) 2024-2025 Zvonimir Vanjak                                       ///
+///  License:     Licensed under MML dual-license (see LICENSE.md)                    ///
+///               - Free for non-commercial use                                       ///
+///               - Commercial license available                                      ///
+///////////////////////////////////////////////////////////////////////////////////////////
 #if !defined  MML_MATRIXNM_H
 #define MML_MATRIXNM_H
 
 #include "MMLBase.h"
-
 #include "VectorN.h"
+
+#include <initializer_list>
+#include <iomanip>
+#include <iostream>
 
 namespace MML
 {

@@ -1,3 +1,15 @@
+///////////////////////////////////////////////////////////////////////////////////////////
+///                         MinimalMathLibrary (MML)                                  ///
+///                                                                                   ///
+///  File:        Quaternions.h                                                       ///
+///  Description: Quaternion class for 3D rotations and orientation                   ///
+///               SLERP interpolation, conversion to/from Euler angles                ///
+///                                                                                   ///
+///  Copyright:   (c) 2024-2025 Zvonimir Vanjak                                       ///
+///  License:     Licensed under MML dual-license (see LICENSE.md)                    ///
+///               - Free for non-commercial use                                       ///
+///               - Commercial license available                                      ///
+///////////////////////////////////////////////////////////////////////////////////////////
 #if !defined MML_QUATERNIONS_H
 #define MML_QUATERNIONS_H
 
@@ -319,7 +331,7 @@ namespace MML
 		{
 			Real normSq = NormSquared();
 			if (normSq < PrecisionValues<Real>::QuaternionZeroThreshold)
-				throw std::runtime_error("Cannot invert zero quaternion");
+				throw QuaternionError("Cannot invert zero quaternion");
 			
 			Real invNormSq = 1.0 / normSq;
 			return Quaternion(_data[0] * invNormSq,
@@ -333,7 +345,7 @@ namespace MML
 		{
 			Real norm = Norm();
 			if (norm < PrecisionValues<Real>::QuaternionZeroThreshold)
-				throw std::runtime_error("Cannot normalize zero quaternion");
+				throw QuaternionError("Cannot normalize zero quaternion");
 			
 			Real invNorm = 1.0 / norm;
 			_data[0] *= invNorm;

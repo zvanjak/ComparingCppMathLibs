@@ -1,3 +1,15 @@
+///////////////////////////////////////////////////////////////////////////////////////////
+///                         MinimalMathLibrary (MML)                                  ///
+///                                                                                   ///
+///  File:        Geometry2D.h                                                        ///
+///  Description: 2D geometry classes (Triangle2D, Polygon2D, Circle, Ellipse)        ///
+///               Intersection, area, perimeter calculations                          ///
+///                                                                                   ///
+///  Copyright:   (c) 2024-2025 Zvonimir Vanjak                                       ///
+///  License:     Licensed under MML dual-license (see LICENSE.md)                    ///
+///               - Free for non-commercial use                                       ///
+///               - Commercial license available                                      ///
+///////////////////////////////////////////////////////////////////////////////////////////
 #if !defined MML_GEOMETRY_2D_H
 #define MML_GEOMETRY_2D_H
 
@@ -8,14 +20,19 @@
 
 namespace MML
 {
-	// Geometry epsilon for floating-point comparisons
-	namespace {
-		constexpr Real GEOMETRY_EPSILON = 1e-10;
-		
-		inline bool AreEqual(Real a, Real b, Real eps = GEOMETRY_EPSILON) {
-			return std::abs(a - b) < eps;
-		}
+	/// @brief Helper function for floating-point comparisons with tolerance
+	/// @param a First value
+	/// @param b Second value
+	/// @param eps Tolerance (default: GEOMETRY_EPSILON)
+	/// @return True if |a - b| < eps
+	inline bool AreEqual(Real a, Real b, Real eps = Constants::GEOMETRY_EPSILON) {
+		return std::abs(a - b) < eps;
 	}
+
+	/// @brief 2D infinite line defined by a point and direction vector
+	/// @details Represents an infinite line in 2D space using parametric form: P(t) = point + t * direction.
+	///          The direction is automatically normalized to a unit vector.
+	///          Provides methods for point distance, closest point, perpendicular lines, and line-line intersection.
 	class Line2D
 	{
 	private:
@@ -23,13 +40,18 @@ namespace MML
 		Vector2Cartesian _direction;					// unit vector in line direction
 
 	public:
-		// Constructors
+		/// @brief Constructs a line from a point and direction vector
+		/// @param pnt A point on the line
+		/// @param dir Direction vector (will be normalized)
 		Line2D(const Point2Cartesian& pnt, const Vector2Cartesian& dir)
 		{
 			_point = pnt;
 			_direction = dir.GetAsUnitVector();
 		}
 
+		/// @brief Constructs a line through two points
+		/// @param a First point on the line
+		/// @param b Second point on the line
 		Line2D(const Point2Cartesian& a, const Point2Cartesian& b)
 		{
 			Vector2Cartesian dir(a, b);
@@ -37,14 +59,19 @@ namespace MML
 			_direction = dir.GetAsUnitVector();
 		}
 
-		// Accessors
+		/// @brief Gets the start point (const version)
 		Point2Cartesian   StartPoint() const { return _point; }
+		/// @brief Gets the start point (mutable reference)
 		Point2Cartesian&  StartPoint() { return _point; }
 
+		/// @brief Gets the unit direction vector (const version)
 		Vector2Cartesian  Direction() const { return _direction; }
+		/// @brief Gets the unit direction vector (mutable reference)
 		Vector2Cartesian& Direction() { return _direction; }
 
-		// Point on line at parameter t
+		/// @brief Gets point on line at parameter t
+		/// @param t Parameter value (signed distance along direction)
+		/// @return Point at StartPoint + t * Direction
 		Point2Cartesian operator()(Real t) const
 		{
 			Vector2Cartesian dist = t * _direction;
@@ -52,7 +79,9 @@ namespace MML
 			return ret;
 		}
 
-		// Distance from point to line
+		/// @brief Calculates perpendicular distance from point to line
+		/// @param p The point
+		/// @return Shortest distance from p to the line
 		Real DistanceToPoint(const Point2Cartesian& p) const
 		{
 			Vector2Cartesian v(_point, p);
@@ -61,7 +90,9 @@ namespace MML
 			return std::abs(cross);
 		}
 
-		// Closest point on line to given point
+		/// @brief Finds the closest point on the line to a given point
+		/// @param p The point
+		/// @return Point on line closest to p
 		Point2Cartesian ClosestPoint(const Point2Cartesian& p) const
 		{
 			Vector2Cartesian v(_point, p);
@@ -70,7 +101,9 @@ namespace MML
 			return (*this)(t);
 		}
 
-		// Create perpendicular line through given point
+		/// @brief Creates a perpendicular line through a given point
+		/// @param throughPoint The point through which the perpendicular passes
+		/// @return Line perpendicular to this one, passing through throughPoint
 		Line2D Perpendicular(const Point2Cartesian& throughPoint) const
 		{
 			// Perpendicular direction in 2D: rotate 90 degrees
@@ -78,20 +111,26 @@ namespace MML
 			return Line2D(throughPoint, perpDir);
 		}
 
-		// Check if point lies on line (within epsilon tolerance)
-		bool Contains(const Point2Cartesian& p, Real epsilon = GEOMETRY_EPSILON) const
+		/// @brief Checks if a point lies on the line
+		/// @param p The point to test
+		/// @param epsilon Tolerance for the test
+		/// @return True if point is within epsilon of the line
+		bool Contains(const Point2Cartesian& p, Real epsilon = Constants::GEOMETRY_EPSILON) const
 		{
 			return DistanceToPoint(p) < epsilon;
 		}
 
-		// Intersection with another line (returns false if parallel)
+		/// @brief Tests for intersection with another line
+		/// @param other The other line
+		/// @param intersection Optional output parameter for intersection point
+		/// @return True if lines intersect (not parallel), false if parallel
 		bool Intersects(const Line2D& other, Point2Cartesian* intersection = nullptr) const
 		{
 			// Lines: P1 + t*D1 and P2 + s*D2
 			// Solve: P1 + t*D1 = P2 + s*D2
 			Real det = _direction.X() * other._direction.Y() - _direction.Y() * other._direction.X();
 			
-			if (std::abs(det) < GEOMETRY_EPSILON)
+			if (std::abs(det) < Constants::GEOMETRY_EPSILON)
 				return false; // Parallel or coincident
 			
 			if (intersection) {
@@ -104,6 +143,10 @@ namespace MML
 		}
 	};
 
+	/// @brief 2D line segment defined by two endpoints
+	/// @details Represents a finite line segment in 2D space between two points.
+	///          Provides methods for point-on-segment access, distance calculations,
+	///          closest point computation, and segment-segment intersection tests.
 	class SegmentLine2D
 	{
 	private:
@@ -111,52 +154,67 @@ namespace MML
 		Point2Cartesian _point2;
 
 	public:
-		// Constructors
+		/// @brief Constructs a segment from two endpoints
+		/// @param pnt1 Start point
+		/// @param pnt2 End point
 		SegmentLine2D(const Point2Cartesian& pnt1, const Point2Cartesian& pnt2) : _point1(pnt1), _point2(pnt2)
 		{ }
 
+		/// @brief Constructs a segment from a start point, direction, and length
+		/// @param pnt1 Start point
+		/// @param direction Direction vector (not necessarily unit)
+		/// @param t Length parameter (endpoint = pnt1 + direction * t)
 		SegmentLine2D(const Point2Cartesian& pnt1, const Vector2Cartesian& direction, Real t) : _point1(pnt1)
 		{
 			_point2 = pnt1 + direction * t;
 		}
 
-		// Accessors
+		/// @brief Gets the start point (const version)
 		Point2Cartesian  StartPoint() const { return _point1; }
+		/// @brief Gets the start point (mutable reference)
 		Point2Cartesian& StartPoint() { return _point1; }
 
+		/// @brief Gets the end point (const version)
 		Point2Cartesian  EndPoint()  const { return _point2; }
+		/// @brief Gets the end point (mutable reference)
 		Point2Cartesian& EndPoint() { return _point2; }
 
-		// Point on segment at parameter t ∈ [0,1]
+		/// @brief Gets a point on the segment at parameter t ∈ [0,1]
+		/// @param t Parameter value (0 = start, 1 = end)
+		/// @return Point on segment at the specified parameter
+		/// @throws GeometryError if t is outside [0,1]
 		Point2Cartesian PointOnSegment(Real t) const
 		{
 			if (t < 0.0 || t > 1.0)
-				throw std::invalid_argument("SegmentLine2D::PointOnSegment t must be in [0,1]");
+				throw GeometryError("SegmentLine2D::PointOnSegment t must be in [0,1]");
 
 			Vector2Cartesian dist = t * Direction();
 			Point2Cartesian ret = _point1 + dist;
 			return ret;
 		}
 
-		// Basic properties
+		/// @brief Gets the length of the segment
 		Real                Length()    const { return _point1.Dist(_point2); }
+		/// @brief Gets the direction vector from start to end (not normalized)
 		Vector2Cartesian    Direction() const { return Vector2Cartesian(_point1, _point2); }
 		
-		// Midpoint of segment
+		/// @brief Gets the midpoint of the segment
 		Point2Cartesian Midpoint() const
 		{
 			return Point2Cartesian((_point1.X() + _point2.X()) / 2.0,
 			                      (_point1.Y() + _point2.Y()) / 2.0);
 		}
 
-		// Distance from point to segment
+		/// @brief Calculates the distance from a point to the segment
+		/// @param p The point
+		/// @return Shortest distance from p to any point on the segment
 		Real DistanceToPoint(const Point2Cartesian& p) const
 		{
 			Vector2Cartesian v(_point1, _point2);
 			Vector2Cartesian w(_point1, p);
 			
 			Real lenSq = v.NormL2() * v.NormL2();
-			if (lenSq < GEOMETRY_EPSILON)
+			if (lenSq < Constants::GEOMETRY_EPSILON)
 				return _point1.Dist(p); // Degenerate segment
 			
 			// Project w onto v
@@ -167,14 +225,16 @@ namespace MML
 			return p.Dist(projection);
 		}
 
-		// Closest point on segment to given point
+		/// @brief Finds the closest point on the segment to a given point
+		/// @param p The point
+		/// @return Point on segment closest to p
 		Point2Cartesian ClosestPoint(const Point2Cartesian& p) const
 		{
 			Vector2Cartesian v(_point1, _point2);
 			Vector2Cartesian w(_point1, p);
 			
 			Real lenSq = v.NormL2() * v.NormL2();
-			if (lenSq < GEOMETRY_EPSILON)
+			if (lenSq < Constants::GEOMETRY_EPSILON)
 				return _point1; // Degenerate segment
 			
 			Real t = (w.X() * v.X() + w.Y() * v.Y()) / lenSq;
@@ -183,7 +243,10 @@ namespace MML
 			return _point1 + v * t;
 		}
 
-		// Segment-segment intersection test
+		/// @brief Tests for intersection with another segment
+		/// @param other The other segment
+		/// @param intersection Optional output parameter for intersection point
+		/// @return True if segments intersect (proper intersection)
 		bool Intersects(const SegmentLine2D& other, Point2Cartesian* intersection = nullptr) const
 		{
 			Vector2Cartesian r = Direction();
@@ -194,7 +257,7 @@ namespace MML
 			Real pqxr = pq.X() * r.Y() - pq.Y() * r.X();
 			
 			// Check if parallel
-			if (std::abs(rxs) < GEOMETRY_EPSILON) {
+			if (std::abs(rxs) < Constants::GEOMETRY_EPSILON) {
 				return false; // Parallel or collinear (collinear overlap not handled)
 			}
 			
@@ -214,7 +277,11 @@ namespace MML
 		}
 	};
 
-	// Triangle2D - Professional 2D triangle class with cached side lengths
+	/// @brief 2D triangle defined by three vertices
+	/// @details Professional 2D triangle class with cached side lengths for efficiency.
+	///          Provides comprehensive geometric computations including area (signed and unsigned),
+	///          perimeter, centroid, circumcenter, incenter, circumradius, inradius, angles,
+	///          point containment tests, and triangle classification (right, isosceles, equilateral).
 	class Triangle2D
 	{
 	private:
@@ -222,6 +289,7 @@ namespace MML
 		mutable Real _a, _b, _c; // Cached side lengths
 		mutable bool _sidesComputed;
 
+		/// @brief Computes and caches side lengths on demand
 		void ComputeSides() const
 		{
 			if (!_sidesComputed) {
@@ -233,28 +301,38 @@ namespace MML
 		}
 
 	public:
-		// Constructor
+		/// @brief Constructs a triangle from three vertices
+		/// @param pnt1 First vertex
+		/// @param pnt2 Second vertex
+		/// @param pnt3 Third vertex
 		Triangle2D(const Point2Cartesian& pnt1, const Point2Cartesian& pnt2, const Point2Cartesian& pnt3) 
 			: _pnt1(pnt1), _pnt2(pnt2), _pnt3(pnt3), _a(0), _b(0), _c(0), _sidesComputed(false)
 		{ }
 
-		// Vertex accessors
+		/// @brief Gets first vertex (const version)
 		Point2Cartesian  Pnt1() const { return _pnt1; }
+		/// @brief Gets first vertex (mutable reference, invalidates cache)
 		Point2Cartesian& Pnt1() { _sidesComputed = false; return _pnt1; }
+		/// @brief Gets second vertex (const version)
 		Point2Cartesian  Pnt2() const { return _pnt2; }
+		/// @brief Gets second vertex (mutable reference, invalidates cache)
 		Point2Cartesian& Pnt2() { _sidesComputed = false; return _pnt2; }
+		/// @brief Gets third vertex (const version)
 		Point2Cartesian  Pnt3() const { return _pnt3; }
+		/// @brief Gets third vertex (mutable reference, invalidates cache)
 		Point2Cartesian& Pnt3() { _sidesComputed = false; return _pnt3; }
 
-		// Side lengths (cached for efficiency)
+		/// @brief Gets length of side a (P1 to P2)
 		Real A() const { ComputeSides(); return _a; }
+		/// @brief Gets length of side b (P2 to P3)
 		Real B() const { ComputeSides(); return _b; }
+		/// @brief Gets length of side c (P3 to P1)
 		Real C() const { ComputeSides(); return _c; }
 
-		// Perimeter
+		/// @brief Calculates the perimeter
 		Real Perimeter() const { return A() + B() + C(); }
 
-		// Area using Heron's formula
+		/// @brief Calculates the area using Heron's formula
 		Real Area() const
 		{
 			Real a = A(), b = B(), c = C();
@@ -262,7 +340,7 @@ namespace MML
 			return std::sqrt(s * (s - a) * (s - b) * (s - c));
 		}
 
-		// Signed area (positive = CCW, negative = CW)
+		/// @brief Calculates the signed area (positive = CCW, negative = CW)
 		Real SignedArea() const
 		{
 			Real area = (_pnt2.X() - _pnt1.X()) * (_pnt3.Y() - _pnt1.Y()) -
@@ -270,22 +348,24 @@ namespace MML
 			return area / 2.0;
 		}
 
-		// Centroid (geometric center)
+		/// @brief Calculates the centroid (geometric center)
+		/// @return Point at (P1 + P2 + P3) / 3
 		Point2Cartesian Centroid() const
 		{
 			return Point2Cartesian((_pnt1.X() + _pnt2.X() + _pnt3.X()) / 3.0,
 			                      (_pnt1.Y() + _pnt2.Y() + _pnt3.Y()) / 3.0);
 		}
 
-		// Circumcenter (center of circumscribed circle)
+		/// @brief Calculates the circumcenter (center of circumscribed circle)
+		/// @throws GeometryError if triangle is degenerate
 		Point2Cartesian Circumcenter() const
 		{
 			Real D = 2.0 * (_pnt1.X() * (_pnt2.Y() - _pnt3.Y()) +
 			               _pnt2.X() * (_pnt3.Y() - _pnt1.Y()) +
 			               _pnt3.X() * (_pnt1.Y() - _pnt2.Y()));
 			
-			if (std::abs(D) < GEOMETRY_EPSILON)
-				throw std::runtime_error("Triangle2D::Circumcenter - degenerate triangle");
+			if (std::abs(D) < Constants::GEOMETRY_EPSILON)
+				throw GeometryError("Triangle2D::Circumcenter - degenerate triangle");
 			
 			Real p1Sq = _pnt1.X() * _pnt1.X() + _pnt1.Y() * _pnt1.Y();
 			Real p2Sq = _pnt2.X() * _pnt2.X() + _pnt2.Y() * _pnt2.Y();
@@ -302,26 +382,28 @@ namespace MML
 			return Point2Cartesian(ux, uy);
 		}
 
-		// Circumradius (radius of circumscribed circle)
+		/// @brief Calculates the circumradius (radius of circumscribed circle)
+		/// @throws GeometryError if triangle is degenerate
 		Real CircumRadius() const
 		{
 			Real a = A(), b = B(), c = C();
 			Real area = Area();
 			
-			if (area < GEOMETRY_EPSILON)
-				throw std::runtime_error("Triangle2D::CircumRadius - degenerate triangle");
+			if (area < Constants::GEOMETRY_EPSILON)
+				throw GeometryError("Triangle2D::CircumRadius - degenerate triangle");
 			
 			return (a * b * c) / (4.0 * area);
 		}
 
-		// Incenter (center of inscribed circle)
+		/// @brief Calculates the incenter (center of inscribed circle)
+		/// @throws GeometryError if triangle is degenerate
 		Point2Cartesian Incenter() const
 		{
 			Real a = A(), b = B(), c = C();
 			Real perimeter = a + b + c;
 			
-			if (perimeter < GEOMETRY_EPSILON)
-				throw std::runtime_error("Triangle2D::Incenter - degenerate triangle");
+			if (perimeter < Constants::GEOMETRY_EPSILON)
+				throw GeometryError("Triangle2D::Incenter - degenerate triangle");
 			
 			Real x = (a * _pnt3.X() + b * _pnt1.X() + c * _pnt2.X()) / perimeter;
 			Real y = (a * _pnt3.Y() + b * _pnt1.Y() + c * _pnt2.Y()) / perimeter;
@@ -329,20 +411,21 @@ namespace MML
 			return Point2Cartesian(x, y);
 		}
 
-		// Inradius (radius of inscribed circle)
+		/// @brief Calculates the inradius (radius of inscribed circle)
+		/// @throws GeometryError if triangle is degenerate
 		Real InRadius() const
 		{
 			Real area = Area();
 			Real s = Perimeter() / 2.0;
 			
-			if (s < GEOMETRY_EPSILON)
-				throw std::runtime_error("Triangle2D::InRadius - degenerate triangle");
+			if (s < Constants::GEOMETRY_EPSILON)
+				throw GeometryError("Triangle2D::InRadius - degenerate triangle");
 			
 			return area / s;
 		}
 
-		// Angles in radians
-		Real AngleA() const // Angle at vertex 3 (pnt3) - opposite to side a
+		/// @brief Calculates angle A at vertex 3 (opposite to side a) in radians
+		Real AngleA() const
 		{
 			Real a = A(), b = B(), c = C();
 			// Law of cosines: a² = b² + c² - 2bc·cos(A)
@@ -350,22 +433,27 @@ namespace MML
 			return std::acos(std::clamp(cosA, REAL(-1.0), REAL(1.0)));
 		}
 
-		Real AngleB() const // Angle at vertex 1 (pnt1) - opposite to side b
+		/// @brief Calculates angle B at vertex 1 (opposite to side b) in radians
+		Real AngleB() const
 		{
 			Real a = A(), b = B(), c = C();
 			Real cosB = (a * a + c * c - b * b) / (2.0 * a * c);
 			return std::acos(std::clamp(cosB, REAL(-1.0), REAL(1.0)));
 		}
 
-		Real AngleC() const // Angle at vertex 2 (pnt2) - opposite to side c
+		/// @brief Calculates angle C at vertex 2 (opposite to side c) in radians
+		Real AngleC() const
 		{
 			Real a = A(), b = B(), c = C();
 			Real cosC = (a * a + b * b - c * c) / (2.0 * a * b);
 			return std::acos(std::clamp(cosC, REAL(-1.0), REAL(1.0)));
 		}
 
-		// Point containment using barycentric coordinates
-		bool Contains(const Point2Cartesian& p, Real epsilon = GEOMETRY_EPSILON) const
+		/// @brief Tests if a point is inside the triangle using barycentric coordinates
+		/// @param p The point to test
+		/// @param epsilon Tolerance for boundary cases
+		/// @return True if point is inside or on the boundary
+		bool Contains(const Point2Cartesian& p, Real epsilon = Constants::GEOMETRY_EPSILON) const
 		{
 			// Compute barycentric coordinates
 			Real denom = (_pnt2.Y() - _pnt3.Y()) * (_pnt1.X() - _pnt3.X()) +
@@ -386,8 +474,9 @@ namespace MML
 			return (a >= -epsilon) && (b >= -epsilon) && (c >= -epsilon);
 		}
 
-		// Triangle classification with epsilon tolerance
-		bool IsRight(Real epsilon = GEOMETRY_EPSILON) const
+		/// @brief Tests if the triangle is a right triangle
+		/// @param epsilon Tolerance for the test
+		bool IsRight(Real epsilon = Constants::GEOMETRY_EPSILON) const
 		{
 			Real a = A(), b = B(), c = C();
 			Real aSq = a * a, bSq = b * b, cSq = c * c;
@@ -397,38 +486,47 @@ namespace MML
 			       AreEqual(bSq + cSq, aSq, epsilon);
 		}
 
-		bool IsIsosceles(Real epsilon = GEOMETRY_EPSILON) const
+		/// @brief Tests if the triangle is isosceles (at least two equal sides)
+		/// @param epsilon Tolerance for the test
+		bool IsIsosceles(Real epsilon = Constants::GEOMETRY_EPSILON) const
 		{
 			Real a = A(), b = B(), c = C();
 			return AreEqual(a, b, epsilon) || AreEqual(a, c, epsilon) || AreEqual(b, c, epsilon);
 		}
 
-		bool IsEquilateral(Real epsilon = GEOMETRY_EPSILON) const
+		/// @brief Tests if the triangle is equilateral (all sides equal)
+		/// @param epsilon Tolerance for the test
+		bool IsEquilateral(Real epsilon = Constants::GEOMETRY_EPSILON) const
 		{
 			Real a = A(), b = B(), c = C();
 			return AreEqual(a, b, epsilon) && AreEqual(a, c, epsilon);
 		}
 
-		// Orientation
+		/// @brief Tests if vertices are ordered counter-clockwise
 		bool IsCounterClockwise() const
 		{
 			return SignedArea() > 0.0;
 		}
 
+		/// @brief Tests if vertices are ordered clockwise
 		bool IsClockwise() const
 		{
 			return SignedArea() < 0.0;
 		}
 	};
 
-	// Polygon2D - Professional computational geometry polygon class
-	// Represents a 2D polygon as an ordered sequence of vertices
+	/// @brief 2D polygon defined by an ordered sequence of vertices
+	/// @details Professional computational geometry polygon class supporting
+	///          simple and convex polygons. Provides comprehensive operations
+	///          including area (shoelace formula), centroid, bounding box,
+	///          point containment (ray casting and winding number), convexity test,
+	///          simplicity test, and basic triangularization.
 	class Polygon2D
 	{
 	private:
 		std::vector<Point2Cartesian> _vertices;
 
-		// Helper: Check if two line segments intersect (proper intersection, not endpoint touching)
+		/// @brief Helper for segment intersection test (proper intersection only)
 		static bool SegmentsIntersect(const Point2Cartesian& p1, const Point2Cartesian& p2,
 		                              const Point2Cartesian& p3, const Point2Cartesian& p4)
 		{
@@ -448,40 +546,54 @@ namespace MML
 		}
 
 	public:
-		// Constructors
+		/// @brief Default constructor - creates empty polygon
 		Polygon2D() {}
 		
+		/// @brief Constructs polygon from vector of vertices
+		/// @param vertices The vertices in order
 		Polygon2D(const std::vector<Point2Cartesian>& vertices) : _vertices(vertices) {}
 		
+		/// @brief Constructs polygon from initializer list
+		/// @param list The vertices in order
 		Polygon2D(std::initializer_list<Point2Cartesian> list) : _vertices(list) {}
 
-		// Vertex access
+		/// @brief Gets the number of vertices
 		int NumVertices() const { return static_cast<int>(_vertices.size()); }
 		
+		/// @brief Gets const reference to vertices vector
 		const std::vector<Point2Cartesian>& Vertices() const { return _vertices; }
+		/// @brief Gets mutable reference to vertices vector
 		std::vector<Point2Cartesian>& Vertices() { return _vertices; }
 		
+		/// @brief Index operator for vertex access (const)
 		const Point2Cartesian& operator[](int i) const { return _vertices[i]; }
+		/// @brief Index operator for vertex access (mutable)
 		Point2Cartesian& operator[](int i) { return _vertices[i]; }
 		
+		/// @brief Gets vertex by index with bounds checking
+		/// @throws VectorAccessBoundsError if index out of range
 		const Point2Cartesian& Vertex(int i) const { 
 			if (i < 0 || i >= NumVertices())
-				throw std::out_of_range("Polygon2D::Vertex - index out of range");
+				throw VectorAccessBoundsError("Polygon2D::Vertex - index out of range", i, NumVertices());
 			return _vertices[i]; 
 		}
 		
+		/// @brief Adds a vertex to the polygon
 		void AddVertex(const Point2Cartesian& p) { _vertices.push_back(p); }
 		
+		/// @brief Removes all vertices
 		void Clear() { _vertices.clear(); }
 
-		// Edge access - returns directed edge as segment
+		/// @brief Gets edge as a segment
+		/// @param i Edge index (0 to NumVertices-1)
+		/// @throws VectorAccessBoundsError if index out of range
 		SegmentLine2D Edge(int i) const {
 			if (i < 0 || i >= NumVertices())
-				throw std::out_of_range("Polygon2D::Edge - index out of range");
+				throw VectorAccessBoundsError("Polygon2D::Edge - index out of range", i, NumVertices());
 			return SegmentLine2D(_vertices[i], _vertices[(i + 1) % NumVertices()]);
 		}
 
-		// Basic properties
+		/// @brief Calculates the perimeter
 		Real Perimeter() const {
 			if (NumVertices() < 2) return 0.0;
 			
@@ -493,7 +605,8 @@ namespace MML
 			return perimeter;
 		}
 
-		// Signed area using shoelace formula (positive = counterclockwise, negative = clockwise)
+		/// @brief Calculates the signed area using shoelace formula
+		/// @return Positive for CCW, negative for CW orientation
 		Real SignedArea() const {
 			if (NumVertices() < 3) return 0.0;
 			
@@ -506,15 +619,16 @@ namespace MML
 			return area / 2.0;
 		}
 
-		// Unsigned area
+		/// @brief Calculates the unsigned area
 		Real Area() const {
 			return std::abs(SignedArea());
 		}
 
-		// Centroid (geometric center)
+		/// @brief Calculates the centroid (geometric center)
+		/// @throws GeometryError if polygon is empty or degenerate
 		Point2Cartesian Centroid() const {
 			if (NumVertices() == 0)
-				throw std::runtime_error("Polygon2D::Centroid - empty polygon");
+				throw GeometryError("Polygon2D::Centroid - empty polygon");
 			
 			if (NumVertices() == 1)
 				return _vertices[0];
@@ -537,8 +651,8 @@ namespace MML
 			}
 			
 			signedArea /= 2.0;
-			if (std::abs(signedArea) < GEOMETRY_EPSILON)
-				throw std::runtime_error("Polygon2D::Centroid - degenerate polygon (zero area)");
+			if (std::abs(signedArea) < Constants::GEOMETRY_EPSILON)
+				throw GeometryError("Polygon2D::Centroid - degenerate polygon (zero area)");
 			
 			cx /= (6.0 * signedArea);
 			cy /= (6.0 * signedArea);
@@ -546,18 +660,23 @@ namespace MML
 			return Point2Cartesian(cx, cy);
 		}
 
-		// Bounding box
+		/// @brief Axis-aligned bounding box structure
 		struct BoundingBox {
 			Real minX, maxX, minY, maxY;
 			
+			/// @brief Gets the width of the bounding box
 			Real Width() const { return maxX - minX; }
+			/// @brief Gets the height of the bounding box
 			Real Height() const { return maxY - minY; }
+			/// @brief Gets the center of the bounding box
 			Point2Cartesian Center() const { return Point2Cartesian((minX + maxX) / 2.0, (minY + maxY) / 2.0); }
 		};
 		
+		/// @brief Computes the axis-aligned bounding box
+		/// @throws GeometryError if polygon is empty
 		BoundingBox GetBoundingBox() const {
 			if (NumVertices() == 0)
-				throw std::runtime_error("Polygon2D::GetBoundingBox - empty polygon");
+				throw GeometryError("Polygon2D::GetBoundingBox - empty polygon");
 			
 			BoundingBox box;
 			box.minX = box.maxX = _vertices[0].X();
@@ -573,21 +692,22 @@ namespace MML
 			return box;
 		}
 
-		// Orientation: counterclockwise (CCW) or clockwise (CW)
+		/// @brief Tests if vertices are ordered counter-clockwise
 		bool IsCounterClockwise() const {
 			return SignedArea() > 0.0;
 		}
 		
+		/// @brief Tests if vertices are ordered clockwise
 		bool IsClockwise() const {
 			return SignedArea() < 0.0;
 		}
 
-		// Reverse vertex order
+		/// @brief Reverses the vertex order
 		void Reverse() {
 			std::reverse(_vertices.begin(), _vertices.end());
 		}
 
-		// Simple polygon check - no self-intersections (excluding consecutive edges)
+		/// @brief Tests if the polygon is simple (no self-intersections)
 		bool IsSimple() const {
 			int n = NumVertices();
 			if (n < 3) return false;
@@ -613,7 +733,7 @@ namespace MML
 			return true;
 		}
 
-		// Convex polygon check
+		/// @brief Tests if the polygon is convex
 		bool IsConvex() const {
 			int n = NumVertices();
 			if (n < 3) return false;
@@ -631,8 +751,8 @@ namespace MML
 				Vector2Cartesian v2(p1, p2);
 				Real cross = v1.X() * v2.Y() - v1.Y() * v2.X();
 				
-				if (cross > GEOMETRY_EPSILON) hasPositive = true;
-				if (cross < -GEOMETRY_EPSILON) hasNegative = true;
+				if (cross > Constants::GEOMETRY_EPSILON) hasPositive = true;
+				if (cross < -Constants::GEOMETRY_EPSILON) hasNegative = true;
 				
 				// If we have both signs, polygon is not convex
 				if (hasPositive && hasNegative)
@@ -642,8 +762,10 @@ namespace MML
 			return true;
 		}
 
-		// Point-in-polygon test using ray-casting algorithm
-		// Works for simple polygons (both convex and non-convex)
+		/// @brief Tests if a point is inside the polygon using ray-casting
+		/// @details Works for simple polygons (both convex and non-convex)
+		/// @param point The point to test
+		/// @return True if point is inside the polygon
 		bool Contains(const Point2Cartesian& point) const {
 			int n = NumVertices();
 			if (n < 3) return false;
@@ -669,7 +791,10 @@ namespace MML
 			return (intersections % 2) == 1;
 		}
 
-		// Winding number algorithm for point-in-polygon (more robust than ray-casting)
+		/// @brief Computes the winding number for a point
+		/// @details More robust than ray-casting for complex polygons
+		/// @param point The point to test
+		/// @return Winding number (non-zero means inside)
 		int WindingNumber(const Point2Cartesian& point) const {
 			int n = NumVertices();
 			if (n < 3) return 0;
@@ -702,13 +827,16 @@ namespace MML
 			return wn;
 		}
 
-		// Legacy compatibility
+		/// @brief Legacy alias for Vertices()
 		std::vector<Point2Cartesian> Points() const { return _vertices; }
+		/// @brief Legacy alias for Vertices() (mutable)
 		std::vector<Point2Cartesian>& Points() { return _vertices; }
+		/// @brief Legacy alias for Contains()
 		bool IsInside(const Point2Cartesian& pnt) const { return Contains(pnt); }
 
-		// Triangularization (ear clipping algorithm for simple polygons)
-		// Note: This is a basic implementation - for production use, consider more robust algorithms
+		/// @brief Decomposes polygon into triangles
+		/// @details Uses fan triangulation (works correctly for convex polygons)
+		/// @return Vector of triangles covering the polygon
 		std::vector<Triangle2D> Triangularization() const {
 			std::vector<Triangle2D> triangles;
 			int n = NumVertices();
@@ -726,6 +854,448 @@ namespace MML
 			}
 			
 			return triangles;
+		}
+	};
+
+	/// @brief Circle positioned in 2D space with center and radius
+	/// @details Provides comprehensive circle operations including point containment,
+	///          closest point, tangent vectors, arc/sector calculations, and
+	///          intersection tests with other circles and lines.
+	class Circle2D
+	{
+	private:
+		Point2Cartesian _center;
+		Real _radius;
+
+	public:
+		/// @brief Default constructor - unit circle at origin
+		Circle2D() : _center(0, 0), _radius(1) {}
+		/// @brief Constructs a circle from center point and radius
+		/// @param center Center point
+		/// @param radius Radius (must be non-negative)
+		/// @throws GeometryError if radius is negative
+		Circle2D(const Point2Cartesian& center, Real radius) : _center(center), _radius(radius)
+		{
+			if (radius < 0)
+				throw GeometryError("Circle2D - radius must be non-negative");
+		}
+		/// @brief Constructs a circle from center coordinates and radius
+		/// @param centerX Center x-coordinate
+		/// @param centerY Center y-coordinate
+		/// @param radius Radius (must be non-negative)
+		/// @throws GeometryError if radius is negative
+		Circle2D(Real centerX, Real centerY, Real radius) : _center(centerX, centerY), _radius(radius)
+		{
+			if (radius < 0)
+				throw GeometryError("Circle2D - radius must be non-negative");
+		}
+
+		/// @brief Creates a circle from two diameter endpoints
+		static Circle2D FromDiameter(const Point2Cartesian& p1, const Point2Cartesian& p2)
+		{
+			Point2Cartesian center((p1.X() + p2.X()) / 2, (p1.Y() + p2.Y()) / 2);
+			Real radius = p1.Dist(p2) / 2;
+			return Circle2D(center, radius);
+		}
+
+		/// @brief Creates the circumcircle of three points
+		static Circle2D FromThreePoints(const Point2Cartesian& p1, const Point2Cartesian& p2, const Point2Cartesian& p3)
+		{
+			// Circumcircle of triangle
+			Triangle2D tri(p1, p2, p3);
+			return Circle2D(tri.Circumcenter(), tri.CircumRadius());
+		}
+
+		/// @brief Creates a unit circle centered at origin
+		static Circle2D UnitCircle() { return Circle2D(Point2Cartesian(0, 0), 1); }
+
+		/// @brief Gets the center (const version)
+		Point2Cartesian  Center() const { return _center; }
+		/// @brief Gets the center (mutable reference)
+		Point2Cartesian& Center() { return _center; }
+		/// @brief Gets the radius (const version)
+		Real  Radius() const { return _radius; }
+		/// @brief Gets the radius (mutable reference)
+		Real& Radius() { return _radius; }
+		/// @brief Gets the diameter
+		Real  Diameter() const { return 2 * _radius; }
+
+		/// @brief Calculates the area
+		Real Area() const { return Constants::PI * _radius * _radius; }
+		/// @brief Calculates the circumference
+		Real Circumference() const { return 2 * Constants::PI * _radius; }
+		/// @brief Alias for Circumference()
+		Real Perimeter() const { return Circumference(); }
+
+		/// @brief Gets the point on the circle at angle theta
+		/// @param theta Angle from positive x-axis (in radians)
+		Point2Cartesian PointAt(Real theta) const
+		{
+			return Point2Cartesian(_center.X() + _radius * std::cos(theta),
+			                       _center.Y() + _radius * std::sin(theta));
+		}
+
+		/// @brief Calculates arc length for given central angle
+		/// @param theta Central angle in radians
+		Real ArcLength(Real theta) const { return _radius * std::abs(theta); }
+
+		/// @brief Calculates sector area for given central angle
+		/// @param theta Central angle in radians
+		Real SectorArea(Real theta) const { return 0.5 * _radius * _radius * std::abs(theta); }
+
+		/// @brief Calculates chord length for given central angle
+		/// @param theta Central angle in radians
+		Real ChordLength(Real theta) const { return 2 * _radius * std::sin(std::abs(theta) / 2); }
+
+		/// @brief Gets distance from center to a point
+		Real DistanceFromCenter(const Point2Cartesian& p) const { return _center.Dist(p); }
+
+		/// @brief Gets signed distance from circle boundary to point
+		/// @return Negative if inside, positive if outside
+		Real SignedDistance(const Point2Cartesian& p) const { return DistanceFromCenter(p) - _radius; }
+		/// @brief Gets absolute distance from circle boundary to point
+		Real DistanceToPoint(const Point2Cartesian& p) const { return std::abs(SignedDistance(p)); }
+
+		/// @brief Tests if a point is inside or on the circle
+		/// @param p The point to test
+		/// @param epsilon Tolerance for boundary cases
+		bool Contains(const Point2Cartesian& p, Real epsilon = Constants::GEOMETRY_EPSILON) const
+		{
+			return DistanceFromCenter(p) <= _radius + epsilon;
+		}
+
+		/// @brief Tests if a point is on the circle boundary
+		/// @param p The point to test
+		/// @param epsilon Tolerance for the test
+		bool IsOnBoundary(const Point2Cartesian& p, Real epsilon = Constants::GEOMETRY_EPSILON) const
+		{
+			return std::abs(DistanceFromCenter(p) - _radius) < epsilon;
+		}
+
+		/// @brief Finds the closest point on the circle to a given point
+		/// @param p The point
+		/// @return Point on circle closest to p
+		Point2Cartesian ClosestPoint(const Point2Cartesian& p) const
+		{
+			Real dist = DistanceFromCenter(p);
+			if (dist < Constants::GEOMETRY_EPSILON)
+			{
+				// Point at center - return arbitrary point on circle
+				return PointAt(0);
+			}
+			// Scale vector from center to point to radius length
+			Real scale = _radius / dist;
+			return Point2Cartesian(_center.X() + scale * (p.X() - _center.X()),
+			                       _center.Y() + scale * (p.Y() - _center.Y()));
+		}
+
+		/// @brief Gets the tangent vector at angle theta
+		/// @param theta Angle in radians
+		/// @return Unit tangent vector (perpendicular to radius)
+		Vector2Cartesian TangentAt(Real theta) const
+		{
+			return Vector2Cartesian(-std::sin(theta), std::cos(theta));
+		}
+
+		/// @brief Tests for intersection with another circle
+		bool Intersects(const Circle2D& other) const
+		{
+			Real d = _center.Dist(other._center);
+			return d <= _radius + other._radius && d >= std::abs(_radius - other._radius);
+		}
+
+		/// @brief Tests for intersection with a line
+		bool Intersects(const Line2D& line) const
+		{
+			return line.DistanceToPoint(_center) <= _radius;
+		}
+
+		/// @brief Gets the axis-aligned bounding box
+		Polygon2D::BoundingBox GetBoundingBox() const
+		{
+			Polygon2D::BoundingBox box;
+			box.minX = _center.X() - _radius;
+			box.maxX = _center.X() + _radius;
+			box.minY = _center.Y() - _radius;
+			box.maxY = _center.Y() + _radius;
+			return box;
+		}
+
+		/// @brief Creates a translated copy of the circle
+		/// @param v Translation vector
+		Circle2D Translated(const Vector2Cartesian& v) const
+		{
+			return Circle2D(_center + v, _radius);
+		}
+
+		/// @brief Creates a scaled copy of the circle (from center)
+		/// @param factor Scale factor (must be positive)
+		/// @throws GeometryError if factor is not positive
+		Circle2D Scaled(Real factor) const
+		{
+			if (factor <= 0)
+				throw GeometryError("Circle2D::Scaled - factor must be positive");
+			return Circle2D(_center, _radius * factor);
+		}
+	};
+
+	/// @brief 2D axis-aligned bounding box (AABB)
+	/// @details Represents a rectangular region aligned with the coordinate axes.
+	///          Provides comprehensive operations including point/box containment,
+	///          distance calculations, intersection/union, and transformation methods.
+	class Box2D
+	{
+	private:
+		Point2Cartesian _min;  // Bottom-left corner
+		Point2Cartesian _max;  // Top-right corner
+
+	public:
+		/// @brief Default constructor - unit box from (0,0) to (1,1)
+		Box2D() : _min(0, 0), _max(1, 1) {}
+		
+		/// @brief Constructs a box from corner points
+		/// @param min Bottom-left corner
+		/// @param max Top-right corner
+		Box2D(const Point2Cartesian& min, const Point2Cartesian& max) : _min(min), _max(max)
+		{
+			Normalize();
+		}
+		
+		/// @brief Constructs a box from coordinates
+		/// @param minX Minimum x-coordinate
+		/// @param minY Minimum y-coordinate
+		/// @param maxX Maximum x-coordinate
+		/// @param maxY Maximum y-coordinate
+		Box2D(Real minX, Real minY, Real maxX, Real maxY) : _min(minX, minY), _max(maxX, maxY)
+		{
+			Normalize();
+		}
+
+		/// @brief Creates a box from center and dimensions
+		static Box2D FromCenterAndSize(const Point2Cartesian& center, Real width, Real height)
+		{
+			Real halfW = width / 2;
+			Real halfH = height / 2;
+			return Box2D(center.X() - halfW, center.Y() - halfH,
+			            center.X() + halfW, center.Y() + halfH);
+		}
+
+		/// @brief Creates a box from center and half-extents
+		static Box2D FromCenterAndHalfExtents(const Point2Cartesian& center, Real halfWidth, Real halfHeight)
+		{
+			return Box2D(center.X() - halfWidth, center.Y() - halfHeight,
+			            center.X() + halfWidth, center.Y() + halfHeight);
+		}
+
+		/// @brief Creates a bounding box for a set of points
+		/// @throws GeometryError if points vector is empty
+		static Box2D FromPoints(const std::vector<Point2Cartesian>& points)
+		{
+			if (points.empty())
+				throw GeometryError("Box2D::FromPoints - empty point set");
+			
+			Real minX = points[0].X(), maxX = points[0].X();
+			Real minY = points[0].Y(), maxY = points[0].Y();
+			
+			for (size_t i = 1; i < points.size(); ++i)
+			{
+				minX = std::min(minX, points[i].X());
+				maxX = std::max(maxX, points[i].X());
+				minY = std::min(minY, points[i].Y());
+				maxY = std::max(maxY, points[i].Y());
+			}
+			
+			return Box2D(minX, minY, maxX, maxY);
+		}
+
+		/// @brief Creates a unit box from (0,0) to (1,1)
+		static Box2D UnitBox() { return Box2D(0, 0, 1, 1); }
+
+		/// @brief Ensures min <= max for all coordinates
+		void Normalize()
+		{
+			if (_min.X() > _max.X()) std::swap(_min.X(), _max.X());
+			if (_min.Y() > _max.Y()) std::swap(_min.Y(), _max.Y());
+		}
+
+		/// @brief Gets the minimum corner (const version)
+		Point2Cartesian  Min() const { return _min; }
+		/// @brief Gets the minimum corner (mutable reference)
+		Point2Cartesian& Min() { return _min; }
+		/// @brief Gets the maximum corner (const version)
+		Point2Cartesian  Max() const { return _max; }
+		/// @brief Gets the maximum corner (mutable reference)
+		Point2Cartesian& Max() { return _max; }
+
+		/// @brief Gets the minimum x-coordinate
+		Real MinX() const { return _min.X(); }
+		/// @brief Gets the minimum y-coordinate
+		Real MinY() const { return _min.Y(); }
+		/// @brief Gets the maximum x-coordinate
+		Real MaxX() const { return _max.X(); }
+		/// @brief Gets the maximum y-coordinate
+		Real MaxY() const { return _max.Y(); }
+
+		/// @brief Gets the width
+		Real Width() const { return _max.X() - _min.X(); }
+		/// @brief Gets the height
+		Real Height() const { return _max.Y() - _min.Y(); }
+		/// @brief Gets the size as a vector
+		Vector2Cartesian Size() const { return Vector2Cartesian(Width(), Height()); }
+		/// @brief Gets the half-extents
+		Vector2Cartesian HalfExtents() const { return Vector2Cartesian(Width() / 2, Height() / 2); }
+		/// @brief Gets the diagonal length
+		Real Diagonal() const { return std::sqrt(Width() * Width() + Height() * Height()); }
+		/// @brief Gets the aspect ratio (width/height)
+		Real AspectRatio() const { return Width() / Height(); }
+
+		/// @brief Calculates the area
+		Real Area() const { return Width() * Height(); }
+		/// @brief Calculates the perimeter
+		Real Perimeter() const { return 2 * (Width() + Height()); }
+
+		/// @brief Gets the center point
+		Point2Cartesian Center() const
+		{
+			return Point2Cartesian((_min.X() + _max.X()) / 2, (_min.Y() + _max.Y()) / 2);
+		}
+
+		/// @brief Gets the bottom-left corner
+		Point2Cartesian BottomLeft() const { return _min; }
+		/// @brief Gets the bottom-right corner
+		Point2Cartesian BottomRight() const { return Point2Cartesian(_max.X(), _min.Y()); }
+		/// @brief Gets the top-left corner
+		Point2Cartesian TopLeft() const { return Point2Cartesian(_min.X(), _max.Y()); }
+		/// @brief Gets the top-right corner
+		Point2Cartesian TopRight() const { return _max; }
+
+		/// @brief Gets all four corners as a vector
+		std::vector<Point2Cartesian> Corners() const
+		{
+			return { BottomLeft(), BottomRight(), TopRight(), TopLeft() };
+		}
+
+		/// @brief Converts to a polygon
+		Polygon2D ToPolygon() const
+		{
+			return Polygon2D({ BottomLeft(), BottomRight(), TopRight(), TopLeft() });
+		}
+
+		/// @brief Tests if a point is inside the box
+		/// @param p The point to test
+		/// @param epsilon Tolerance for boundary cases
+		bool Contains(const Point2Cartesian& p, Real epsilon = Constants::GEOMETRY_EPSILON) const
+		{
+			return p.X() >= _min.X() - epsilon && p.X() <= _max.X() + epsilon &&
+			       p.Y() >= _min.Y() - epsilon && p.Y() <= _max.Y() + epsilon;
+		}
+
+		/// @brief Tests if another box is fully contained within this box
+		/// @param other The box to test
+		/// @param epsilon Tolerance for boundary cases
+		bool Contains(const Box2D& other, Real epsilon = Constants::GEOMETRY_EPSILON) const
+		{
+			return other._min.X() >= _min.X() - epsilon && other._max.X() <= _max.X() + epsilon &&
+			       other._min.Y() >= _min.Y() - epsilon && other._max.Y() <= _max.Y() + epsilon;
+		}
+
+		/// @brief Calculates distance from point to box
+		/// @param p The point
+		/// @return Distance (0 if inside)
+		Real DistanceToPoint(const Point2Cartesian& p) const
+		{
+			Real dx = std::max({ _min.X() - p.X(), REAL(0.0), p.X() - _max.X() });
+			Real dy = std::max({ _min.Y() - p.Y(), REAL(0.0), p.Y() - _max.Y() });
+			return std::sqrt(dx * dx + dy * dy);
+		}
+
+		/// @brief Finds the closest point on the box boundary to a given point
+		/// @param p The point
+		/// @return Point on box closest to p
+		Point2Cartesian ClosestPoint(const Point2Cartesian& p) const
+		{
+			return Point2Cartesian(std::clamp(p.X(), _min.X(), _max.X()),
+			                       std::clamp(p.Y(), _min.Y(), _max.Y()));
+		}
+
+		/// @brief Tests for intersection with another box
+		bool Intersects(const Box2D& other) const
+		{
+			return _min.X() <= other._max.X() && _max.X() >= other._min.X() &&
+			       _min.Y() <= other._max.Y() && _max.Y() >= other._min.Y();
+		}
+
+		/// @brief Computes the intersection of two boxes
+		/// @return Intersection box, or empty box (0,0,0,0) if no intersection
+		Box2D Intersection(const Box2D& other) const
+		{
+			Real minX = std::max(_min.X(), other._min.X());
+			Real minY = std::max(_min.Y(), other._min.Y());
+			Real maxX = std::min(_max.X(), other._max.X());
+			Real maxY = std::min(_max.Y(), other._max.Y());
+			
+			if (minX > maxX || minY > maxY)
+				return Box2D(0, 0, 0, 0);  // Empty box
+			
+			return Box2D(minX, minY, maxX, maxY);
+		}
+
+		/// @brief Computes the union of two boxes
+		/// @return Smallest box containing both boxes
+		Box2D Union(const Box2D& other) const
+		{
+			return Box2D(std::min(_min.X(), other._min.X()),
+			            std::min(_min.Y(), other._min.Y()),
+			            std::max(_max.X(), other._max.X()),
+			            std::max(_max.Y(), other._max.Y()));
+		}
+
+		/// @brief Expands the box to include a point
+		/// @param p The point to include
+		void ExpandToInclude(const Point2Cartesian& p)
+		{
+			_min.X() = std::min(_min.X(), p.X());
+			_min.Y() = std::min(_min.Y(), p.Y());
+			_max.X() = std::max(_max.X(), p.X());
+			_max.Y() = std::max(_max.Y(), p.Y());
+		}
+
+		/// @brief Creates a box expanded by a uniform margin
+		/// @param margin Expansion amount in all directions
+		Box2D Expanded(Real margin) const
+		{
+			return Box2D(_min.X() - margin, _min.Y() - margin,
+			            _max.X() + margin, _max.Y() + margin);
+		}
+
+		/// @brief Tests if the box is degenerate (zero area)
+		/// @param epsilon Tolerance for the test
+		bool IsDegenerate(Real epsilon = Constants::GEOMETRY_EPSILON) const
+		{
+			return Width() < epsilon || Height() < epsilon;
+		}
+
+		/// @brief Creates a translated copy of the box
+		/// @param v Translation vector
+		Box2D Translated(const Vector2Cartesian& v) const
+		{
+			return Box2D(_min + v, _max + v);
+		}
+
+		/// @brief Creates a scaled copy of the box (from center)
+		/// @param factor Scale factor
+		Box2D Scaled(Real factor) const
+		{
+			Point2Cartesian c = Center();
+			Vector2Cartesian half = HalfExtents();
+			return Box2D::FromCenterAndHalfExtents(c, half.X() * factor, half.Y() * factor);
+		}
+
+		/// @brief Tests for intersection with a circle
+		bool Intersects(const Circle2D& circle) const
+		{
+			Point2Cartesian closest = ClosestPoint(circle.Center());
+			return circle.Center().Dist(closest) <= circle.Radius();
 		}
 	};
 }

@@ -1,3 +1,15 @@
+///////////////////////////////////////////////////////////////////////////////////////////
+///                         MinimalMathLibrary (MML)                                  ///
+///                                                                                   ///
+///  File:        Polynom.h                                                           ///
+///  Description: Polynomial class with arithmetic, evaluation, differentiation       ///
+///               Root finding and algebraic operations                               ///
+///                                                                                   ///
+///  Copyright:   (c) 2024-2025 Zvonimir Vanjak                                       ///
+///  License:     Licensed under MML dual-license (see LICENSE.md)                    ///
+///               - Free for non-commercial use                                       ///
+///               - Commercial license available                                      ///
+///////////////////////////////////////////////////////////////////////////////////////////
 #if !defined  MML_POLYNOM_H
 #define MML_POLYNOM_H
 
@@ -149,6 +161,11 @@ namespace MML
 		bool operator==(const Polynom& b) const
 		{
 			return IsEqual(b);
+		}
+
+		bool operator!=(const Polynom& b) const
+		{
+			return !IsEqual(b);
 		}
 
 		Polynom operator+(const Polynom& b) const

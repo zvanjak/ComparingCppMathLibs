@@ -1,3 +1,15 @@
+///////////////////////////////////////////////////////////////////////////////////////////
+///                         MinimalMathLibrary (MML)                                  ///
+///                                                                                   ///
+///  File:        Serializer.h                                                        ///
+///  Description: Data serialization utilities for MML objects                        ///
+///               JSON, CSV, and binary export/import for vectors, matrices, etc.     ///
+///                                                                                   ///
+///  Copyright:   (c) 2024-2025 Zvonimir Vanjak                                       ///
+///  License:     Licensed under MML dual-license (see LICENSE.md)                    ///
+///               - Free for non-commercial use                                       ///
+///               - Commercial license available                                      ///
+///////////////////////////////////////////////////////////////////////////////////////////
 #if !defined  MML_SERIALIZER_H
 #define MML_SERIALIZER_H
 
@@ -7,6 +19,11 @@
 
 #include "base/InterpolatedFunction.h"
 #include "base/ODESystemSolution.h"
+
+#include <fstream>
+#include <iomanip>
+#include <string>
+#include <vector>
 
 namespace MML
 {
@@ -70,11 +87,7 @@ namespace MML
 			try
 			{
 				file.precision(precision);
-				file << "REAL_FUNCTION" << std::endl;
-				file << title << std::endl;
-				file << "x1: " << x1 << std::endl;
-				file << "x2: " << x2 << std::endl;
-				file << "NumPoints: " << numPoints << std::endl;
+				WriteRealFuncHeader(file, "REAL_FUNCTION", title, x1, x2, numPoints);
 
 				Real step = (x2 - x1) / (numPoints - 1);
 				for (int i = 0; i < numPoints; i++)
@@ -125,11 +138,7 @@ namespace MML
 			try
 			{
 				file.precision(precision);
-				file << "REAL_FUNCTION" << std::endl;
-				file << title << std::endl;
-				file << "x1: " << points[0] << std::endl;
-				file << "x2: " << points[points.size() - 1] << std::endl;
-				file << "NumPoints: " << points.size() << std::endl;
+				WriteRealFuncHeader(file, "REAL_FUNCTION", title, points[0], points[points.size() - 1], static_cast<int>(points.size()));
 
 				for (int i = 0; i < points.size(); i++)
 				{
@@ -182,11 +191,7 @@ namespace MML
 			try
 			{
 				file.precision(precision);
-				file << "REAL_FUNCTION_EQUALLY_SPACED" << std::endl;
-				file << title << std::endl;
-				file << "x1: " << x1 << std::endl;
-				file << "x2: " << x2 << std::endl;
-				file << "NumPoints: " << numPoints << std::endl;
+				WriteRealFuncHeader(file, "REAL_FUNCTION_EQUALLY_SPACED", title, x1, x2, numPoints);
 
 				Real step = (x2 - x1) / (numPoints - 1);
 				for (int i = 0; i < numPoints; i++)
@@ -201,6 +206,22 @@ namespace MML
 			{
 				return {false, SerializeError::WRITE_FAILED, std::string("Write error: ") + e.what()};
 			}
+		}
+
+		// Helper function for writing real function headers
+		static bool WriteRealFuncHeader(std::ofstream& file, std::string type, std::string title,
+																Real x1, Real x2, int numPoints)
+		{
+			if (!file.is_open())
+				return false;
+
+			file << type << std::endl;
+			file << title << std::endl;
+			file << "x1: " << x1 << std::endl;
+			file << "x2: " << x2 << std::endl;
+			file << "NumPoints: " << numPoints << std::endl;
+
+			return true;
 		}
 
 		// serializing multiple functions in a single files
@@ -273,7 +294,7 @@ namespace MML
 
 				for (int i = 0; i < numPoints; i++)
 				{
-					double x = x1 + (x2 - x1) * i / (numPoints - 1);
+					Real x = x1 + (x2 - x1) * i / (numPoints - 1);
 					file << x << " ";
 
 					for (int j = 0; j < funcs.size(); j++)
@@ -314,7 +335,7 @@ namespace MML
 
 				for (int i = 0; i < numPoints; i++)
 				{
-					double x = x1 + (x2 - x1) * i / (numPoints - 1);
+					Real x = x1 + (x2 - x1) * i / (numPoints - 1);
 					file << x << " ";
 
 					for (int j = 0; j < funcs.size(); j++)
@@ -356,7 +377,7 @@ namespace MML
 
 				for (int i = 0; i < numPoints; i++)
 				{
-					double x = x1 + (x2 - x1) * i / (numPoints - 1);
+					Real x = x1 + (x2 - x1) * i / (numPoints - 1);
 					file << x << " ";
 
 					for (int j = 0; j < funcs.size(); j++)
@@ -398,7 +419,7 @@ namespace MML
 
 				for (int i = 0; i < numPoints; i++)
 				{
-					double x = x1 + (x2 - x1) * i / (numPoints - 1);
+					Real x = x1 + (x2 - x1) * i / (numPoints - 1);
 					file << x << " ";
 
 					for (int j = 0; j < funcs.size(); j++)
@@ -415,6 +436,23 @@ namespace MML
 			}
 		}
 
+		// Helper function for writing parametric curve headers
+		static bool WriteParamCurveHeader(std::ofstream& file, std::string type, std::string title,
+																			Real t1, Real t2, int numPoints)
+		{
+			if (!file.is_open())
+				return false;
+
+			file << type << std::endl;
+			if (!title.empty())
+				file << title << std::endl;
+			file << "t1: " << t1 << std::endl;
+			file << "t2: " << t2 << std::endl;
+			file << "NumPoints: " << numPoints << std::endl;
+
+			return true;
+		}
+
 		// Parametric curve serialization
 		template<int N>
 		static bool SaveParamCurve(const IRealToVectorFunction<N>& f, std::string inType, std::string title, 
@@ -424,11 +462,7 @@ namespace MML
 			if (!file.is_open())
 				return false;
 
-			file << inType << std::endl;
-			file << title << std::endl;
-			file << "t1: " << t1 << std::endl;
-			file << "t2: " << t2 << std::endl;
-			file << "NumPoints: " << numPoints << std::endl;
+			WriteParamCurveHeader(file, inType, title, t1, t2, numPoints);
 
 			Real delta = (t2 - t1) / (numPoints - 1);
 			for (Real t = t1; t <= t2; t += delta)
@@ -450,11 +484,8 @@ namespace MML
 			if (!file.is_open())
 				return false;
 
-			file << inType << std::endl;
-			file << title << std::endl;
-			file << "t1: " << points[0] << std::endl;
-			file << "t2: " << points[points.size() - 1] << std::endl;
-			file << "NumPoints: " << points.size() << std::endl;
+			WriteParamCurveHeader(file, inType, title, points[0], points[points.size() - 1], static_cast<int>(points.size()));
+
 			for (int i = 0; i < points.size(); i++)
 			{
 				Real t = points[i];
@@ -476,11 +507,7 @@ namespace MML
 			if (!file.is_open())
 				return false;
 
-			file << inType << std::endl;
-			file << title << std::endl;
-			file << "t1: " << t1 << std::endl;
-			file << "t2: " << t2 << std::endl;
-			file << "NumPoints: " << numPoints << std::endl;
+			WriteParamCurveHeader(file, inType, title, t1, t2, numPoints);
 
 			Real delta = (t2 - t1) / (numPoints - 1);
 			for (int i = 0; i < numPoints; i++)
@@ -502,11 +529,9 @@ namespace MML
 			std::ofstream file(fileName);
 			if (!file.is_open())
 				return false;
-			file << inType << std::endl;
-			file << title << std::endl;
-			file << "t1: " << points[0] << std::endl;
-			file << "t2: " << points[points.size() - 1] << std::endl;
-			file << "NumPoints: " << points.size() << std::endl;
+
+			WriteParamCurveHeader(file, inType, title, points[0], points[points.size() - 1], static_cast<int>(points.size()));
+
 			for (int i = 0; i < points.size(); i++)
 			{
 				Real t = points[i];
@@ -536,11 +561,11 @@ namespace MML
 		 * @example
 		 *   Vector<Real> xs = {0, 1, 2, 1, 0};
 		 *   Vector<Real> ys = {0, 1.732, 0, -1.732, 0};
-		 *   auto result = Serializer::SaveAsParamCurve2D(xs, ys, "curve.txt", 0, 2*M_PI);
+		 *   auto result = Serializer::SaveAsParamCurve2D(xs, ys, "Pentagon", "curve.txt", 0, 2*M_PI);
 		 */
 		// save parametric curve in 2D as a list of points
 		static SerializeResult SaveAsParamCurve2D(const Vector<Real>& vec_x, const Vector<Real>& vec_y, 
-													std::string fileName, Real t1 = 0.0, Real t2 = 1.0)
+													std::string title, std::string fileName, Real t1 = 0.0, Real t2 = 1.0)
 		{
 			// Validate parameters
 			if (fileName.empty()) {
@@ -562,10 +587,8 @@ namespace MML
 			}
 
 			try {
-				file << "PARAMETRIC_CURVE_CARTESIAN_2D" << std::endl;
-				file << "t1: " << t1 << std::endl;
-				file << "t2: " << t2 << std::endl;
-				file << "NumPoints: " << vec_x.size() << std::endl;
+				WriteParamCurveHeader(file, "PARAMETRIC_CURVE_CARTESIAN_2D", title, t1, t2, static_cast<int>(vec_x.size()));
+
 				for (int i = 0; i < vec_x.size(); i++)
 				{
 					Real t = t1 + (t2 - t1) * i / (vec_x.size() - 1);
@@ -741,6 +764,15 @@ namespace MML
 			}
 		}
 
+		///////////////////////////////////////////////////////////////////////////////////////
+		// Vector field header writer - centralizes header generation for all vector field types
+		///////////////////////////////////////////////////////////////////////////////////////
+		static void WriteVectorFieldHeader(std::ofstream& file, const std::string& type, const std::string& title)
+		{
+			file << type << std::endl;
+			file << title << std::endl;
+		}
+
 		// 2D vector function serialization
 		static SerializeResult SaveVectorFunc2D( const IVectorFunction<2>& f, std::string inType, std::string title,
 																	Real x1_start, Real x1_end, int numPointsX1,
@@ -760,8 +792,8 @@ namespace MML
 
 			try
 			{
-				file << inType << std::endl;
-				file << title << std::endl;
+				WriteVectorFieldHeader(file, inType, title);
+
 				Real stepX = (x1_end - x1_start) / (numPointsX1 - 1);
 				Real stepY = (x2_end - x2_start) / (numPointsX2 - 1);
 				for (int i = 0; i < numPointsX1; i++)
@@ -802,8 +834,8 @@ namespace MML
 
 			try
 			{
-				file << inType << std::endl;
-				file << title << std::endl;
+				WriteVectorFieldHeader(file, inType, title);
+
 				Real stepX = (x1_end - x1_start) / (numPointsX1 - 1);
 				Real stepY = (x2_end - x2_start) / (numPointsX2 - 1);
 				for (int i = 0; i < numPointsX1; i++)
@@ -859,8 +891,7 @@ namespace MML
 
 			try
 			{
-				file << inType << std::endl;
-				file << title << std::endl;
+				WriteVectorFieldHeader(file, inType, title);
 
 				Real stepX = (x1_end - x1_start) / (numPointsX1 - 1);
 				Real stepY = (x2_end - x2_start) / (numPointsX2 - 1);
@@ -907,8 +938,7 @@ namespace MML
 
 			try
 			{
-				file << inType << std::endl;
-				file << title << std::endl;
+				WriteVectorFieldHeader(file, inType, title);
 
 				Real stepX = (x1_end - x1_start) / (numPointsX1 - 1);
 				Real stepY = (x2_end - x2_start) / (numPointsX2 - 1);
@@ -965,10 +995,10 @@ namespace MML
 																							 std::string title, std::string fileName)
 		{
 			// Validate parameters
-			if (sol.getSysDym() <= 0)
+			if (sol.getSysDim() <= 0)
 				return {false, SerializeError::INVALID_PARAMETERS, "ODE solution dimension must be positive"};
-			if (compInd < 0 || compInd >= sol.getSysDym())
-				return {false, SerializeError::INVALID_PARAMETERS, "component index out of range [0, " + std::to_string(sol.getSysDym() - 1) + "]"};
+			if (compInd < 0 || compInd >= sol.getSysDim())
+				return {false, SerializeError::INVALID_PARAMETERS, "component index out of range [0, " + std::to_string(sol.getSysDim() - 1) + "]"};
 			if (fileName.empty())
 				return {false, SerializeError::INVALID_PARAMETERS, "fileName cannot be empty"};
 
@@ -978,11 +1008,7 @@ namespace MML
 
 			try
 			{
-				file << "REAL_FUNCTION" << std::endl;
-				file << title << std::endl;
-				file << "x1: " << sol.getT1() << std::endl;
-				file << "x2: " << sol.getT2() << std::endl;
-				file << "NumPoints: " << sol.getTotalSavedSteps() << std::endl;
+				WriteRealFuncHeader(file, "REAL_FUNCTION", title, sol.getT1(), sol.getT2(), sol.getTotalSavedSteps());
 				
 				for (int i = 0; i < sol.getTotalSavedSteps(); i++)
 				{
@@ -1001,8 +1027,8 @@ namespace MML
 		static SerializeResult SaveODESolutionAsMultiFunc(const ODESystemSolution& sol, std::string title, std::vector<std::string> legend, std::string fileName)
 		{
 			// Validate parameters
-			if (legend.size() != sol.getSysDym())
-				return {false, SerializeError::INVALID_PARAMETERS, "legend size (" + std::to_string(legend.size()) + ") must match ODE dimension (" + std::to_string(sol.getSysDym()) + ")"};
+			if (legend.size() != sol.getSysDim())
+				return {false, SerializeError::INVALID_PARAMETERS, "legend size (" + std::to_string(legend.size()) + ") must match ODE dimension (" + std::to_string(sol.getSysDim()) + ")"};
 			if (fileName.empty())
 				return {false, SerializeError::INVALID_PARAMETERS, "fileName cannot be empty"};
 
@@ -1012,12 +1038,12 @@ namespace MML
 
 			try
 			{
-				WriteRealMultiFuncHeader(file, title, sol.getSysDym(), legend, sol.getT1(), sol.getT2(), sol.getTotalSavedSteps());
+				WriteRealMultiFuncHeader(file, title, sol.getSysDim(), legend, sol.getT1(), sol.getT2(), sol.getTotalSavedSteps());
 
 				for (int i = 0; i < sol.getTotalSavedSteps(); i++)
 				{
 					file << sol.getTValues()[i] << " ";
-					for (int j = 0; j < sol.getSysDym(); j++)
+					for (int j = 0; j < sol.getSysDim(); j++)
 					{
 						file << sol.getXValues()[j][i] << " ";
 					}
@@ -1036,10 +1062,10 @@ namespace MML
 																							int ind1, int ind2, std::string title)
 		{
 			// Validate parameters
-			if (sol.getSysDym() <= 0)
+			if (sol.getSysDim() <= 0)
 				return {false, SerializeError::INVALID_PARAMETERS, "ODE solution dimension must be positive"};
-			if (ind1 < 0 || ind1 >= sol.getSysDym() || ind2 < 0 || ind2 >= sol.getSysDym())
-				return {false, SerializeError::INVALID_PARAMETERS, "component indices out of range [0, " + std::to_string(sol.getSysDym() - 1) + "]"};
+			if (ind1 < 0 || ind1 >= sol.getSysDim() || ind2 < 0 || ind2 >= sol.getSysDim())
+				return {false, SerializeError::INVALID_PARAMETERS, "component indices out of range [0, " + std::to_string(sol.getSysDim() - 1) + "]"};
 			if (fileName.empty())
 				return {false, SerializeError::INVALID_PARAMETERS, "fileName cannot be empty"};
 
@@ -1049,12 +1075,7 @@ namespace MML
 
 			try
 			{
-				file << "PARAMETRIC_CURVE_CARTESIAN_2D" << std::endl;
-				
-				file << title << std::endl;
-				file << "t1: " << sol.getT1() << std::endl;
-				file << "t2: " << sol.getT2() << std::endl;
-				file << "NumPoints: " << sol.getTotalSavedSteps() << std::endl;
+				WriteParamCurveHeader(file, "PARAMETRIC_CURVE_CARTESIAN_2D", title, sol.getT1(), sol.getT2(), sol.getTotalSavedSteps());
 				
 				for (int i = 0; i < sol.getTotalSavedSteps(); i++)
 				{
@@ -1077,10 +1098,10 @@ namespace MML
 																							int ind1, int ind2, int ind3, std::string title)
 		{
 			// Validate parameters
-			if (sol.getSysDym() <= 0)
+			if (sol.getSysDim() <= 0)
 				return {false, SerializeError::INVALID_PARAMETERS, "ODE solution dimension must be positive"};
-			if (ind1 < 0 || ind1 >= sol.getSysDym() || ind2 < 0 || ind2 >= sol.getSysDym() || ind3 < 0 || ind3 >= sol.getSysDym())
-				return {false, SerializeError::INVALID_PARAMETERS, "component indices out of range [0, " + std::to_string(sol.getSysDym() - 1) + "]"};
+			if (ind1 < 0 || ind1 >= sol.getSysDim() || ind2 < 0 || ind2 >= sol.getSysDim() || ind3 < 0 || ind3 >= sol.getSysDim())
+				return {false, SerializeError::INVALID_PARAMETERS, "component indices out of range [0, " + std::to_string(sol.getSysDim() - 1) + "]"};
 			if (fileName.empty())
 				return {false, SerializeError::INVALID_PARAMETERS, "fileName cannot be empty"};
 
@@ -1090,12 +1111,7 @@ namespace MML
 
 			try
 			{
-				file << "PARAMETRIC_CURVE_CARTESIAN_3D" << std::endl;
-
-				file << title << std::endl;
-				file << "t1: " << sol.getT1() << std::endl;
-				file << "t2: " << sol.getT2() << std::endl;
-				file << "NumPoints: " << sol.getTotalSavedSteps() << std::endl;
+				WriteParamCurveHeader(file, "PARAMETRIC_CURVE_CARTESIAN_3D", title, sol.getT1(), sol.getT2(), sol.getTotalSavedSteps());
 
 				for (int i = 0; i < sol.getTotalSavedSteps(); i++)
 				{

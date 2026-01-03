@@ -1,1239 +1,1276 @@
-#if !defined  MML_MATRIX_H
+///////////////////////////////////////////////////////////////////////////////////////////
+///                         MinimalMathLibrary (MML)                                  ///
+///                                                                                   ///
+///  File:        Matrix.h                                                            ///
+///  Description: Generic matrix class with arithmetic, decompositions, utilities     ///
+///               Supports real and complex types, row/column operations              ///
+///                                                                                   ///
+///  Copyright:   (c) 2024-2025 Zvonimir Vanjak                                       ///
+///  License:     Licensed under MML dual-license (see LICENSE.md)                    ///
+///               - Free for non-commercial use                                       ///
+///               - Commercial license available                                      ///
+///////////////////////////////////////////////////////////////////////////////////////////
+#if !defined MML_MATRIX_H
 #define MML_MATRIX_H
 
 #include <memory>
+#include <vector>
+#include <algorithm>
+#include <iomanip>
+#include <fstream>
+#include <sstream>
+#include <complex>
+#include <type_traits>
 
 #include "MMLBase.h"
-
 #include "Vector.h"
 
 namespace MML
 {
+	// Forward declarations
+	template<class Type> class Matrix;
+	template<class Type> class MatrixViewNew;
+
+	///////////////////////////////////////////////////////////////////////////////////////////
+	///                               MatrixViewNew - Lightweight view                       ///
+	///////////////////////////////////////////////////////////////////////////////////////////
+	
+	/// @brief Lightweight non-owning view into a Matrix block
+	/// @details Provides strided access to a rectangular subregion of a Matrix without copying.
+	///          Used for efficient submatrix operations.
+	/// @tparam Type Element type
 	template<class Type>
-	class MatrixView {
-		Type* data;
-		int rows, cols, stride;
+	class MatrixViewNew {
+		Type* _data;
+		int _rows, _cols, _stride;
 	public:
-		MatrixView(Type* data_, int rows_, int cols_, int stride_)
-			: data(data_), rows(rows_), cols(cols_), stride(stride_) {
-		}
+		/// @brief Construct view into matrix data
+		/// @param data Pointer to first element of the view
+		/// @param rows Number of rows in view
+		/// @param cols Number of columns in view
+		/// @param stride Row stride (number of columns in parent matrix)
+		MatrixViewNew(Type* data, int rows, int cols, int stride)
+			: _data(data), _rows(rows), _cols(cols), _stride(stride) {}
 
-		// Element access
-		Type& operator()(int i, int j) { return data[i * stride + j]; }
-		const Type& operator()(int i, int j) const { return data[i * stride + j]; }
+		/// @brief Element access (row-major with stride)
+		Type& operator()(int i, int j) { return _data[i * _stride + j]; }
+		/// @brief Element access (const)
+		const Type& operator()(int i, int j) const { return _data[i * _stride + j]; }
 
-		int RowNum() const { return rows; }
-		int ColNum() const { return cols; }
-
-		// Optional: iterators for flat traversal
-		// ... (can be added as needed)
+		/// @brief Get number of rows
+		int RowNum() const { return _rows; }
+		/// @brief Get number of columns
+		int ColNum() const { return _cols; }
 	};
 
+	///////////////////////////////////////////////////////////////////////////////////////////
+	///                                      Matrix                                          ///
+	///////////////////////////////////////////////////////////////////////////////////////////
+	
+	/// @brief Generic matrix class template for numerical computations
+	/// @details Modern implementation using contiguous std::vector storage (row-major).
+	///
+	///          Key features:
+	///          - std::vector for automatic memory management (RAII)
+	///          - Exception-safe (no manual new/delete)
+	///          - Better cache locality (flat storage vs Type**)
+	///          - Move semantics automatic and efficient
+	///          - Full arithmetic operations (+, -, *, /)
+	///          - Matrix properties (trace, transpose, inverse)
+	///          - Row/column extraction and manipulation
+	///          - Iterator support for STL algorithms
+	///
+	/// @tparam Type Element type (typically Real, Complex, or arithmetic types)
 	template<class Type>
 	class Matrix
 	{
 	private:
 		// Allocation safety limits
-		static constexpr int MAX_DIMENSION = 100000;  // Maximum rows or columns
-		static constexpr size_t MAX_ELEMENTS = 100000000;  // ~800MB for doubles, prevents OOM
-		
-		int  _rows;
-		int  _cols;
-		Type** _data;
+		static constexpr int MAX_DIMENSION = 100000;
+		static constexpr size_t MAX_ELEMENTS = 100000000;  ///< ~800MB for doubles
 
-		void Init(int rows, int cols)
+		int _rows;
+		int _cols;
+		std::vector<Type> _data;  // Flat row-major storage
+
+		// Index calculation (row-major)
+		inline size_t idx(int i, int j) const { return static_cast<size_t>(i) * _cols + j; }
+
+		// Validate dimensions for allocation
+		void ValidateDimensions(int rows, int cols) const
 		{
-			// 1. Dimension sanity check
-			if (rows <= 0 || cols < 0)
-				throw MatrixDimensionError("Matrix::Init - rowNum and colNum must be positive", rows, cols, -1, -1);
+			if (rows < 0 || cols < 0)
+				throw MatrixDimensionError("Matrix - dimensions cannot be negative", rows, cols, -1, -1);
 			
 			if (rows > MAX_DIMENSION || cols > MAX_DIMENSION)
-				throw MatrixDimensionError("Matrix::Init - dimensions exceed maximum limit", rows, cols, MAX_DIMENSION, MAX_DIMENSION);
+				throw MatrixDimensionError("Matrix - dimensions exceed maximum limit", rows, cols, MAX_DIMENSION, MAX_DIMENSION);
 			
-			// 2. Integer overflow protection
-			// Check if multiplication would overflow before doing it
+			// Integer overflow protection
 			size_t numElements = static_cast<size_t>(rows) * static_cast<size_t>(cols);
 			if (cols > 0 && numElements / static_cast<size_t>(cols) != static_cast<size_t>(rows))
-				throw std::overflow_error("Matrix::Init - size calculation overflow");
+				throw std::overflow_error("Matrix - size calculation overflow");
 			
-			// 3. Memory limit check (prevent OOM crashes)
 			if (numElements > MAX_ELEMENTS)
-				throw std::bad_alloc();  // Standard exception for allocation limit exceeded
-
-			_rows = rows;
-			_cols = cols;
-			int numElem = rows * cols;
-
-			// Exception-safe allocation using RAII
-			// Allocate pointer array first
-			std::unique_ptr<Type*[]> tempPtrArray(new Type*[rows]);
-			
-			// Then allocate data block - if this throws, tempPtrArray is automatically cleaned up
-			std::unique_ptr<Type[]> tempDataBlock(numElem > 0 ? new Type[numElem] : nullptr);
-			
-			// Setup row pointers to point into contiguous data block
-			for (int i = 0; i < rows; i++)
-				tempPtrArray[i] = tempDataBlock.get() + (i * cols);
-			
-			// All allocations succeeded - transfer ownership to member variables
-			_data = tempPtrArray.release();
-			// Note: we don't call tempDataBlock.release() because _data[0] already points to it
-			// The data block is now owned by the first element of _data array
-			(void)tempDataBlock.release();  // Explicitly release to prevent double-free
-		}
-		void ReleaseMemory()
-		{
-			if (_data != NULL) {
-				delete[](_data[0]);
-				delete[](_data);
-			}
+				throw std::bad_alloc();
 		}
 
 		bool IsMatrixTypeComplex() const
 		{
 			return std::is_same_v<Type, std::complex<double>> ||
-				std::is_same_v<Type, std::complex<float>> ||
-				std::is_same_v<Type, std::complex<long double>>;
+			       std::is_same_v<Type, std::complex<float>> ||
+			       std::is_same_v<Type, std::complex<long double>>;
 		}
 
 	public:
-		typedef Type value_type;      // make Type available externally
+		typedef Type value_type;  ///< Element type alias for STL compatibility
 
 		///////////////////////          Constructors and destructor       //////////////////////
-		explicit Matrix() : _rows(0), _cols(0), _data{ nullptr } {}
+		
+		/// @brief Default constructor - creates empty matrix
+		Matrix() : _rows(0), _cols(0), _data() {}
+		
+		/// @brief Construct matrix of given dimensions
+		/// @param rows Number of rows (must be non-negative)
+		/// @param cols Number of columns (must be non-negative)
+		/// @throws MatrixDimensionError if dimensions are negative or exceed limits
+		/// @details Elements initialized to zero for numeric types
 		explicit Matrix(int rows, int cols) : _rows(rows), _cols(cols)
 		{
-			Init(rows, cols);
+			if (rows < 0 || cols < 0) {
+				throw MatrixDimensionError("Matrix: negative dimensions not allowed");
+			}
+			if (rows == 0 || cols == 0) {
+				_rows = 0;
+				_cols = 0;
+				return;
+			}
+			ValidateDimensions(rows, cols);
+			
 			if constexpr (is_MML_simple_numeric<Type>) {
-				for (int i = 0; i < _rows; ++i)
-					for (int j = 0; j < _cols; ++j)
-						_data[i][j] = 0;
+				_data.resize(static_cast<size_t>(rows) * cols, Type{0});
+			} else {
+				_data.resize(static_cast<size_t>(rows) * cols);
 			}
 		}
+		
+		/// @brief Construct matrix with uniform fill value
+		/// @param rows Number of rows
+		/// @param cols Number of columns
+		/// @param val Value to fill all elements with
+		/// @throws MatrixDimensionError if dimensions are invalid
 		explicit Matrix(int rows, int cols, const Type& val) : _rows(rows), _cols(cols)
 		{
-			Init(rows, cols);
-			for (int i = 0; i < _rows; ++i)
-				for (int j = 0; j < _cols; ++j)
-					_data[i][j] = val;
+			if (rows < 0 || cols < 0) {
+				throw MatrixDimensionError("Matrix: negative dimensions not allowed");
+			}
+			if (rows == 0 || cols == 0) {
+				_rows = 0;
+				_cols = 0;
+				return;
+			}
+			ValidateDimensions(rows, cols);
+			_data.resize(static_cast<size_t>(rows) * cols, val);
 		}
-		// Constructor from std::vector<std::vector<Type>>
-		explicit Matrix(const std::vector<std::vector<Type>>& values) {
+		
+		/// @brief Construct from nested std::vector (2D array)
+		/// @param values 2D vector where values[i][j] is element at row i, column j
+		/// @throws MatrixDimensionError if rows have inconsistent sizes
+		explicit Matrix(const std::vector<std::vector<Type>>& values)
+		{
 			if (values.empty() || values[0].empty()) {
 				_rows = 0;
 				_cols = 0;
-				_data = nullptr;
 				return;
 			}
 			_rows = static_cast<int>(values.size());
 			_cols = static_cast<int>(values[0].size());
-
-			Init(_rows, _cols);
-
+			ValidateDimensions(_rows, _cols);
+			
+			_data.reserve(static_cast<size_t>(_rows) * _cols);
 			for (int i = 0; i < _rows; ++i) {
 				if (static_cast<int>(values[i].size()) != _cols)
-					throw MatrixDimensionError("Matrix::Matrix(std::vector<std::vector<Type>>): inconsistent row sizes", _rows, _cols, i, static_cast<int>(values[i].size()));
+					throw MatrixDimensionError("Matrix - inconsistent row sizes", _rows, _cols, i, static_cast<int>(values[i].size()));
 				for (int j = 0; j < _cols; ++j)
-					_data[i][j] = values[i][j];
+					_data.push_back(values[i][j]);
 			}
 		}
-		// Constructor from std::array<std::array<Type, Cols>, Rows>
+		
+		/// @brief Construct from std::array (compile-time sized)
+		/// @tparam Rows Number of rows (compile-time)
+		/// @tparam Cols Number of columns (compile-time)
 		template <std::size_t Rows, std::size_t Cols>
 		explicit Matrix(const std::array<std::array<Type, Cols>, Rows>& arr)
 			: _rows(static_cast<int>(Rows)), _cols(static_cast<int>(Cols))
 		{
-			Init(_rows, _cols);
-			for (int i = 0; i < _rows; ++i)
-				for (int j = 0; j < _cols; ++j)
-					_data[i][j] = arr[i][j];
+			ValidateDimensions(_rows, _cols);
+			_data.reserve(static_cast<size_t>(_rows) * _cols);
+			for (size_t i = 0; i < Rows; ++i)
+				for (size_t j = 0; j < Cols; ++j)
+					_data.push_back(arr[i][j]);
 		}
-		// Constructor from a pointer to continuous 2D array (can be in row-, or column-wise memory layout)
-		explicit Matrix(int rows, int cols, Type* val, bool isRowWise = true) : _rows(rows), _cols(cols)
+		
+		/// @brief Construct from raw pointer to contiguous data
+		/// @param rows Number of rows
+		/// @param cols Number of columns
+		/// @param val Pointer to data array
+		/// @param isRowWise If true, data is row-major; if false, column-major
+		explicit Matrix(int rows, int cols, Type* val, bool isRowWise = true)
+			: _rows(rows), _cols(cols)
 		{
-			Init(rows, cols);
-
-			if (isRowWise)
-				for (int i = 0; i < _rows; ++i)
-					for (int j = 0; j < _cols; ++j)
-						_data[i][j] = *val++;
-			else
-				for (int j = 0; j < _cols; ++j)
-					for (int i = 0; i < _rows; ++i)
-						_data[i][j] = *val++;
-		}
-		// in strict mode, you must supply ALL necessary values for complete matrix initialization
-		explicit Matrix(int rows, int cols, std::initializer_list<Type> values, bool strictMode = true) : _rows(rows), _cols(cols)
-		{
-			Init(rows, cols);
-
-			auto val = values.begin();
-			for (int i = 0; i < _rows; ++i)
-				for (int j = 0; j < _cols; ++j)
-					if (val != values.end())
-						_data[i][j] = *val++;
-					else {
-						if (strictMode)
-							throw MatrixDimensionError("Matrix::Matrix - not enough values in initializer list", _rows, _cols, -1, -1);
-						else
-							_data[i][j] = Type{ 0 };
-					}
-		}
-
-		Matrix(const Matrix& m) : _rows(m._rows), _cols(m._cols)
-		{
-			if (m._rows == 0 || m._cols == 0) {
-				_data = nullptr;
+			if (rows < 0 || cols < 0) {
+				throw MatrixDimensionError("Matrix: negative dimensions not allowed");
+			}
+			if (rows == 0 || cols == 0) {
+				_rows = 0;
+				_cols = 0;
 				return;
 			}
-
-			Init(m._rows, m._cols);
-
-			for (int i = 0; i < _rows; ++i)
-				for (int j = 0; j < _cols; ++j)
-					_data[i][j] = m._data[i][j];
+			ValidateDimensions(rows, cols);
+			_data.resize(static_cast<size_t>(rows) * cols);
+			
+			if (isRowWise) {
+				std::copy(val, val + static_cast<size_t>(rows) * cols, _data.begin());
+			} else {
+				// Column-wise: need to transpose during copy
+				for (int j = 0; j < cols; ++j)
+					for (int i = 0; i < rows; ++i)
+						_data[idx(i, j)] = *val++;
+			}
 		}
-		// creating submatrix from given matrix 'm'
+		
+		/// @brief Construct from initializer list (row-major order)
+		/// @param rows Number of rows
+		/// @param cols Number of columns
+		/// @param values Initializer list with rows*cols elements
+		/// @param strictMode If true, throws if list size doesn't match dimensions
+		/// @throws MatrixDimensionError if strictMode and size mismatch
+		explicit Matrix(int rows, int cols, std::initializer_list<Type> values, bool strictMode = true)
+			: _rows(rows), _cols(cols)
+		{
+			if (rows < 0 || cols < 0) {
+				throw MatrixDimensionError("Matrix: negative dimensions not allowed");
+			}
+			if (rows == 0 || cols == 0) {
+				_rows = 0;
+				_cols = 0;
+				return;
+			}
+			ValidateDimensions(rows, cols);
+			
+			size_t totalSize = static_cast<size_t>(rows) * cols;
+			if (strictMode && values.size() != totalSize)
+				throw MatrixDimensionError("Matrix - initializer list size mismatch", rows, cols, -1, -1);
+			
+			if constexpr (is_MML_simple_numeric<Type>) {
+				_data.resize(totalSize, Type{0});
+			} else {
+				_data.resize(totalSize);
+			}
+			
+			auto it = values.begin();
+			for (size_t i = 0; i < totalSize && it != values.end(); ++i, ++it)
+				_data[i] = *it;
+		}
+		
+		/// @brief Copy constructor
+		Matrix(const Matrix& m) = default;
+		
+		/// @brief Move constructor
+		/// @details Source matrix is left in valid empty state
+		Matrix(Matrix&& m) noexcept 
+			: _data(std::move(m._data)), _rows(m._rows), _cols(m._cols)
+		{
+			m._rows = 0;
+			m._cols = 0;
+		}
+		
+		/// @brief Submatrix constructor - extract rectangular region
+		/// @param m Source matrix
+		/// @param ind_row Starting row index
+		/// @param ind_col Starting column index
+		/// @param row_num Number of rows to extract
+		/// @param col_num Number of columns to extract
+		/// @throws MatrixDimensionError if region is out of bounds
 		Matrix(const Matrix& m, int ind_row, int ind_col, int row_num, int col_num)
 		{
 			if (ind_row < 0 || ind_row >= m._rows || ind_col < 0 || ind_col >= m._cols)
-				throw MatrixDimensionError("Matrix::Matrix - invalid row or column index", m._rows, m._cols, ind_row, ind_col);
-
+				throw MatrixDimensionError("Matrix submatrix - invalid start indices", m._rows, m._cols, ind_row, ind_col);
 			if (row_num <= 0 || col_num <= 0)
-				throw MatrixDimensionError("Matrix::Matrix - rowNum and colNum must be positive", row_num, col_num, -1, -1);
-
+				throw MatrixDimensionError("Matrix submatrix - dimensions must be positive", row_num, col_num, -1, -1);
 			if (ind_row + row_num > m._rows || ind_col + col_num > m._cols)
-				throw MatrixDimensionError("Matrix::Matrix - submatrix out of bounds", m._rows, m._cols, ind_row, ind_col);
-
+				throw MatrixDimensionError("Matrix submatrix - out of bounds", m._rows, m._cols, ind_row + row_num, ind_col + col_num);
+			
 			_rows = row_num;
 			_cols = col_num;
-
-			Init(row_num, col_num);
-
-			for (int i = 0; i < _rows; ++i)
-				for (int j = 0; j < _cols; ++j)
-					_data[i][j] = m._data[ind_row + i][ind_col + j];
+			_data.reserve(static_cast<size_t>(row_num) * col_num);
+			
+			for (int i = 0; i < row_num; ++i)
+				for (int j = 0; j < col_num; ++j)
+					_data.push_back(m(ind_row + i, ind_col + j));
 		}
-		Matrix(Matrix&& m) noexcept : _data(nullptr), _rows(0), _cols(0)
+		
+		/// @brief Destructor (default - std::vector handles cleanup)
+		~Matrix() = default;
+
+		///////////////////////          Assignment operators              //////////////////////
+		
+		/// @brief Copy assignment
+		Matrix& operator=(const Matrix& m) = default;
+		
+		/// @brief Move assignment
+		Matrix& operator=(Matrix&& m) noexcept
 		{
-			_data = m._data;
-
-			_rows = m._rows;
-			_cols = m._cols;
-
-			m._rows = 0;
-			m._cols = 0;
-			m._data = nullptr;
-		}
-		~Matrix()
-		{
-			ReleaseMemory();
+			if (this != &m) {
+				_data = std::move(m._data);
+				_rows = m._rows;
+				_cols = m._cols;
+				m._rows = 0;
+				m._cols = 0;
+			}
+			return *this;
 		}
 
+		///////////////////////              Resize operations             //////////////////////
+		
+		/// @brief Resize the matrix
+		/// @param rows New number of rows
+		/// @param cols New number of columns
+		/// @param preserveElements If true, existing elements are preserved (up to new dimensions)
+		/// @throws MatrixDimensionError if dimensions are invalid
 		void Resize(int rows, int cols, bool preserveElements = false)
 		{
-			if (rows == RowNum() && cols == ColNum())      // nice :)
+			if (rows == _rows && cols == _cols)
 				return;
-
-			if (preserveElements == true)
-			{
-				if (rows <= 0 || cols <= 0)
-					throw MatrixDimensionError("Matrix::Resize - rowNum and colNum must be positive", rows, cols, -1, -1);
-
-				// Exception-safe: Create new matrix first before destroying old one
-				// This ensures strong exception guarantee - if Init() throws, old data is preserved
-				Matrix<Type> tempMatrix(rows, cols);
-				
-				// Copy elements from old to new
-				for (int i = 0; i < std::min(_rows, rows); ++i)
-					for (int j = 0; j < std::min(_cols, cols); ++j)
-						tempMatrix._data[i][j] = _data[i][j];
-				
-				// Swap with temp - old data will be cleaned up by tempMatrix destructor
-				std::swap(_data, tempMatrix._data);
-				std::swap(_rows, tempMatrix._rows);
-				std::swap(_cols, tempMatrix._cols);
-			}
-			else
-			{
-				if (rows <= 0 || cols <= 0)
-					throw MatrixDimensionError("Matrix::Resize - rowNum and colNum must be positive", rows, cols, -1, -1);
-
-				ReleaseMemory();
-
-				Init(rows, cols);
-
+			
+			if (rows <= 0 || cols <= 0)
+				throw MatrixDimensionError("Matrix::Resize - dimensions must be positive", rows, cols, -1, -1);
+			
+			ValidateDimensions(rows, cols);
+			
+			if (preserveElements) {
+				std::vector<Type> newData(static_cast<size_t>(rows) * cols, Type{0});
+				int minRows = std::min(_rows, rows);
+				int minCols = std::min(_cols, cols);
+				for (int i = 0; i < minRows; ++i)
+					for (int j = 0; j < minCols; ++j)
+						newData[static_cast<size_t>(i) * cols + j] = _data[idx(i, j)];
+				_data = std::move(newData);
+			} else {
 				if constexpr (is_MML_simple_numeric<Type>) {
-					for (int i = 0; i < _rows; ++i)
-						for (int j = 0; j < _cols; ++j)
-							_data[i][j] = 0;
+					_data.assign(static_cast<size_t>(rows) * cols, Type{0});
+				} else {
+					_data.resize(static_cast<size_t>(rows) * cols);
 				}
 			}
+			_rows = rows;
+			_cols = cols;
 		}
-		void MakeUnitMatrix(void)
+		
+		/// @brief Convert to identity matrix (in-place)
+		/// @throws MatrixDimensionError if matrix is not square
+		void MakeUnitMatrix()
 		{
-			if (_rows == _cols)
-			{
-				for (int i = 0; i < _rows; i++)
-					for (int j = 0; j < _cols; j++)
-						if (i == j)
-							_data[i][j] = 1;
-						else
-							_data[i][j] = 0;
-			}
-			else
-				throw MatrixDimensionError("Matrix::MakeUnitMatrix - must be square matrix", _rows, _cols, -1, -1);
+			if (_rows != _cols)
+				throw MatrixDimensionError("Matrix::MakeUnitMatrix - must be square", _rows, _cols, -1, -1);
+			
+			std::fill(_data.begin(), _data.end(), Type{0});
+			for (int i = 0; i < _rows; ++i)
+				_data[idx(i, i)] = Type{1};
 		}
 
-		// Static factory methods
+		///////////////////////          Static factory methods            //////////////////////
+		
+		/// @brief Create identity matrix
+		/// @param dim Matrix dimension (creates dim × dim identity)
+		/// @return Identity matrix I where I(i,i) = 1, I(i,j) = 0 for i≠j
 		static Matrix GetUnitMatrix(int dim)
 		{
 			if (dim <= 0)
 				throw MatrixDimensionError("Matrix::GetUnitMatrix - dimension must be positive", dim, dim, -1, -1);
-
-			Matrix unitMat(dim, dim);
-			unitMat.MakeUnitMatrix();
-
-			return unitMat;
+			
+			Matrix mat(dim, dim);
+			mat.MakeUnitMatrix();
+			return mat;
 		}
+		
+		/// @brief Create diagonal matrix from vector
+		/// @param diagValues Vector of diagonal elements
+		/// @return Diagonal matrix D where D(i,i) = diagValues[i]
 		static Matrix GetDiagonalMatrix(const Vector<Type>& diagValues)
 		{
-			if (diagValues.size() <= 0)
-				throw MatrixDimensionError("Matrix::GetDiagonalMatrix - vector size must be positive", diagValues.size(), diagValues.size(), -1, -1);
-			Matrix diagMat(diagValues.size(), diagValues.size());
-			for (int i = 0; i < diagValues.size(); ++i)
-				diagMat._data[i][i] = diagValues[i];
-			return diagMat;
+			int n = diagValues.size();
+			if (n <= 0)
+				throw MatrixDimensionError("Matrix::GetDiagonalMatrix - vector size must be positive", n, n, -1, -1);
+			
+			Matrix mat(n, n);
+			for (int i = 0; i < n; ++i)
+				mat(i, i) = diagValues[i];
+			return mat;
 		}
 
+		///////////////////////              Standard stuff                //////////////////////
+		
+		/// @brief Get number of rows
+		inline int RowNum() const { return _rows; }
+		/// @brief Get number of columns
+		inline int ColNum() const { return _cols; }
+		/// @brief Check if matrix is empty (zero dimensions)
+		inline bool IsEmpty() const { return _rows == 0 || _cols == 0; }
+		
+		/// @brief Direct access to underlying data (for algorithms that need it)
+		Type* data() { return _data.data(); }
+		/// @brief Direct access to underlying data (const)
+		const Type* data() const { return _data.data(); }
+
+		///////////////////////          Vector extraction                 //////////////////////
+		
+		/// @brief Extract a row as vector
+		/// @param rowInd Row index (0-based)
+		/// @return Vector containing row elements
+		/// @throws MatrixAccessBoundsError if index out of bounds
 		Vector<Type> VectorFromRow(int rowInd) const
 		{
-			if (rowInd < 0 || rowInd >= RowNum())
-				throw MatrixAccessBoundsError("VectorFromRow - invalid row index", rowInd, 0, RowNum(), ColNum());
-
-			Vector<Type> ret(ColNum());
-			for (int i = 0; i < ColNum(); i++)
-				ret[i] = (*this)(rowInd, i);
-
+			if (rowInd < 0 || rowInd >= _rows)
+				throw MatrixAccessBoundsError("VectorFromRow - invalid row index", rowInd, 0, _rows, _cols);
+			
+			Vector<Type> ret(_cols);
+			for (int j = 0; j < _cols; ++j)
+				ret[j] = (*this)(rowInd, j);
 			return ret;
 		}
+		
+		/// @brief Extract a column as vector
+		/// @param colInd Column index (0-based)
+		/// @return Vector containing column elements
+		/// @throws MatrixAccessBoundsError if index out of bounds
 		Vector<Type> VectorFromColumn(int colInd) const
 		{
-			if (colInd < 0 || colInd >= ColNum())
-				throw MatrixAccessBoundsError("VectorFromColumn - invalid column index", 0, colInd, RowNum(), ColNum());
-
-			Vector<Type> ret(RowNum());
-			for (int i = 0; i < RowNum(); i++)
+			if (colInd < 0 || colInd >= _cols)
+				throw MatrixAccessBoundsError("VectorFromColumn - invalid column index", 0, colInd, _rows, _cols);
+			
+			Vector<Type> ret(_rows);
+			for (int i = 0; i < _rows; ++i)
 				ret[i] = (*this)(i, colInd);
-
 			return ret;
 		}
+		
+		/// @brief Extract diagonal as vector (for square matrices)
+		/// @return Vector containing diagonal elements
+		/// @throws MatrixDimensionError if matrix is not square
 		Vector<Type> VectorFromDiagonal() const
 		{
-			if (RowNum() != ColNum())
-				throw MatrixDimensionError("VectorFromDiagonal - must be square matrix", RowNum(), ColNum(), -1, -1);
-
-			Vector<Type> ret(RowNum());
-			for (int i = 0; i < RowNum(); i++)
+			if (_rows != _cols)
+				throw MatrixDimensionError("VectorFromDiagonal - must be square", _rows, _cols, -1, -1);
+			
+			Vector<Type> ret(_rows);
+			for (int i = 0; i < _rows; ++i)
 				ret[i] = (*this)(i, i);
-
 			return ret;
+		}
+		
+		/// @brief Alias for VectorFromDiagonal()
+		Vector<Type> GetDiagonal() const { return VectorFromDiagonal(); }
+
+		///////////////////////          Matrix extraction                 //////////////////////
+		
+		/// @brief Extract lower triangular part
+		/// @param includeDiagonal If true, includes diagonal; if false, strictly lower
+		/// @return Lower triangular matrix
+		/// @throws MatrixDimensionError if matrix is not square
+		Matrix GetLower(bool includeDiagonal = true) const
+		{
+			if (_rows != _cols)
+				throw MatrixDimensionError("Matrix::GetLower - must be square", _rows, _cols, -1, -1);
+			
+			Matrix ret(_rows, _cols);
+			for (int i = 0; i < _rows; ++i) {
+				int jEnd = includeDiagonal ? i + 1 : i;
+				for (int j = 0; j < jEnd; ++j)
+					ret(i, j) = (*this)(i, j);
+			}
+			return ret;
+		}
+		
+		/// @brief Extract upper triangular part
+		/// @param includeDiagonal If true, includes diagonal; if false, strictly upper
+		/// @return Upper triangular matrix
+		/// @throws MatrixDimensionError if matrix is not square
+		Matrix GetUpper(bool includeDiagonal = true) const
+		{
+			if (_rows != _cols)
+				throw MatrixDimensionError("Matrix::GetUpper - must be square", _rows, _cols, -1, -1);
+			
+			Matrix ret(_rows, _cols);
+			for (int i = 0; i < _rows; ++i) {
+				int jStart = includeDiagonal ? i : i + 1;
+				for (int j = jStart; j < _cols; ++j)
+					ret(i, j) = (*this)(i, j);
+			}
+			return ret;
+		}
+		
+		/// @brief Extract rectangular submatrix
+		/// @param start_row Starting row index
+		/// @param start_col Starting column index
+		/// @param row_num Number of rows
+		/// @param col_num Number of columns
+		/// @return Submatrix copy
+		Matrix GetSubmatrix(int start_row, int start_col, int row_num, int col_num) const
+		{
+			return Matrix(*this, start_row, start_col, row_num, col_num);
+		}
+
+		///////////////////////          Row/column operations             //////////////////////
+		
+		/// @brief Initialize a row from a vector
+		/// @param rowInd Target row index
+		/// @param vec Source vector (must have size == ColNum())
+		/// @throws MatrixAccessBoundsError if row index invalid
+		/// @throws MatrixDimensionError if vector size doesn't match columns
+		void InitRowWithVector(int rowInd, const Vector<Type>& vec)
+		{
+			if (rowInd < 0 || rowInd >= _rows)
+				throw MatrixAccessBoundsError("InitRowWithVector - invalid row index", rowInd, 0, _rows, _cols);
+			if (vec.size() != _cols)
+				throw MatrixDimensionError("InitRowWithVector - vector size must match columns", _rows, _cols, vec.size(), -1);
+			
+			for (int j = 0; j < _cols; ++j)
+				_data[idx(rowInd, j)] = vec[j];
+		}
+		
+		/// @brief Initialize a column from a vector
+		/// @param colInd Target column index
+		/// @param vec Source vector (must have size == RowNum())
+		/// @throws MatrixAccessBoundsError if column index invalid
+		/// @throws MatrixDimensionError if vector size doesn't match rows
+		void InitColWithVector(int colInd, const Vector<Type>& vec)
+		{
+			if (colInd < 0 || colInd >= _cols)
+				throw MatrixAccessBoundsError("InitColWithVector - invalid column index", 0, colInd, _rows, _cols);
+			if (vec.size() != _rows)
+				throw MatrixDimensionError("InitColWithVector - vector size must match rows", _rows, _cols, vec.size(), -1);
+			
+			for (int i = 0; i < _rows; ++i)
+				_data[idx(i, colInd)] = vec[i];
+		}
+		
+		/// @brief Swap two rows
+		/// @param k First row index
+		/// @param l Second row index
+		void SwapRows(int k, int l)
+		{
+			if (k < 0 || k >= _rows || l < 0 || l >= _rows)
+				throw MatrixDimensionError("Matrix::SwapRows - invalid row index", _rows, _cols, k, l);
+			if (k == l) return;
+			
+			for (int j = 0; j < _cols; ++j)
+				std::swap(_data[idx(k, j)], _data[idx(l, j)]);
+		}
+		
+		/// @brief Swap two columns
+		/// @param k First column index
+		/// @param l Second column index
+		void SwapCols(int k, int l)
+		{
+			if (k < 0 || k >= _cols || l < 0 || l >= _cols)
+				throw MatrixDimensionError("Matrix::SwapCols - invalid column index", _rows, _cols, k, l);
+			if (k == l) return;
+			
+			for (int i = 0; i < _rows; ++i)
+				std::swap(_data[idx(i, k)], _data[idx(i, l)]);
 		}
 
 		///////////////////////              Creating views                //////////////////////
-		// Block view (submatrix)
-		MatrixView<Type> block(int startRow, int startCol, int numRows, int numCols) {
+		
+		/// @brief Create mutable view of a rectangular block
+		/// @param startRow Starting row index
+		/// @param startCol Starting column index
+		/// @param numRows Number of rows in block
+		/// @param numCols Number of columns in block
+		/// @return MatrixViewNew providing strided access to block
+		MatrixViewNew<Type> block(int startRow, int startCol, int numRows, int numCols)
+		{
 			if (startRow < 0 || startCol < 0 || numRows <= 0 || numCols <= 0 ||
-				startRow + numRows > _rows || startCol + numCols > _cols)
-				throw MatrixDimensionError("Matrix::block - invalid block parameters", _rows, _cols, startRow, startCol);
-			return MatrixView<Type>(&_data[startRow][startCol], numRows, numCols, _cols);
-		}
-		const MatrixView<Type> block(int startRow, int startCol, int numRows, int numCols) const {
-			if (startRow < 0 || startCol < 0 || numRows <= 0 || numCols <= 0 ||
-				startRow + numRows > _rows || startCol + numCols > _cols)
-				throw MatrixDimensionError("Matrix::block - invalid block parameters", _rows, _cols, startRow, startCol);
-			return MatrixView<Type>(&_data[startRow][startCol], numRows, numCols, _cols);
-		}
-
-		// Row view
-		MatrixView<Type> row_view(int rowIdx) {
-			if (rowIdx < 0 || rowIdx >= _rows)
-				throw MatrixAccessBoundsError("Matrix::row_view", rowIdx, 0, _rows, _cols);
-			return MatrixView<Type>(_data[rowIdx], 1, _cols, _cols);
-		}
-		const MatrixView<Type> row_view(int rowIdx) const {
-			if (rowIdx < 0 || rowIdx >= _rows)
-				throw MatrixAccessBoundsError("Matrix::row_view", rowIdx, 0, _rows, _cols);
-			return MatrixView<Type>(_data[rowIdx], 1, _cols, _cols);
-		}
-
-		// Column view
-		MatrixView<Type> col_view(int colIdx) {
-			if (colIdx < 0 || colIdx >= _cols)
-				throw MatrixAccessBoundsError("Matrix::col_view", 0, colIdx, _rows, _cols);
-			return MatrixView<Type>(&_data[0][colIdx], _rows, 1, _cols);
-		}
-		const MatrixView<Type> col_view(int colIdx) const {
-			if (colIdx < 0 || colIdx >= _cols)
-				throw MatrixAccessBoundsError("Matrix::col_view", 0, colIdx, _rows, _cols);
-			return MatrixView<Type>(&_data[0][colIdx], _rows, 1, _cols);
+			    startRow + numRows > _rows || startCol + numCols > _cols)
+				throw MatrixDimensionError("Matrix::block - invalid parameters", _rows, _cols, startRow, startCol);
+			return MatrixViewNew<Type>(&_data[idx(startRow, startCol)], numRows, numCols, _cols);
 		}
 		
-		///////////////////////              Standard stuff                //////////////////////
-		inline int RowNum() const { return _rows; }
-		inline int ColNum() const { return _cols; }
-
-		Vector<Type> GetDiagonal() const
+		/// @brief Create const view of a rectangular block
+		const MatrixViewNew<Type> block(int startRow, int startCol, int numRows, int numCols) const
 		{
-			return VectorFromDiagonal();
-		}
-		Matrix GetLower(bool includeDiagonal = true) const
-		{
-			if (RowNum() != ColNum())
-				throw MatrixDimensionError("Matrix::GetLower - must be square matrix", _rows, _cols, -1, -1);
-
-			Matrix ret(RowNum(), ColNum());
-			for (int i = 0; i < RowNum(); i++)
-			{
-				if (includeDiagonal)
-					for (int j = 0; j <= i; j++)
-						ret[i][j] = _data[i][j];
-				else
-					for (int j = 0; j < i; j++)
-						ret[i][j] = _data[i][j];
-			}
-
-			return ret;
-		}
-		Matrix GetUpper(bool includeDiagonal = true) const
-		{
-			if (RowNum() != ColNum())
-				throw MatrixDimensionError("Matrix::GetUpper - must be square matrix", _rows, _cols, -1, -1);
-
-			Matrix ret(RowNum(), ColNum());
-			for (int i = 0; i < RowNum(); i++)
-			{
-				if (includeDiagonal)
-					for (int j = i; j < ColNum(); j++)
-						ret[i][j] = _data[i][j];
-				else
-					for (int j = i + 1; j < ColNum(); j++)
-						ret[i][j] = _data[i][j];
-			}
-
-			return ret;
-		}
-		Matrix GetSubmatrix(int start_row_ind, int start_col_ind, int row_num, int col_num) const
-		{
-			if (start_row_ind < 0 || start_row_ind >= RowNum() || start_col_ind < 0 || start_col_ind >= ColNum())
-				throw MatrixDimensionError("Matrix::GetSubmatrix - invalid starting row or column index", _rows, _cols, start_row_ind, start_col_ind);
-			if (row_num <= 0 || col_num <= 0)
-				throw MatrixDimensionError("Matrix::GetSubmatrix - rowNum and colNum must be positive", row_num, col_num, -1, -1);
-			if (start_row_ind + row_num > RowNum() || start_col_ind + col_num > ColNum())
-				throw MatrixDimensionError("Matrix::GetSubmatrix - submatrix out of bounds", _rows, _cols, start_row_ind, start_col_ind);
-
-			return Matrix(*this, start_row_ind, start_col_ind, row_num, col_num);
-		}
-
-		void InitRowWithVector(int rowInd, const Vector<Type>& vec)
-		{
-			if (rowInd < 0 || rowInd >= RowNum())
-				throw MatrixAccessBoundsError("Matrix::InitRowWithVector - invalid row index", rowInd, 0, RowNum(), ColNum());
-			if (vec.size() != ColNum())
-				throw MatrixDimensionError("Matrix::InitRowWithVector - vector size must match column number", RowNum(), ColNum(), -1, -1);
-
-			for (int j = 0; j < ColNum(); j++)
-				_data[rowInd][j] = vec[j];
-		}
-		void InitColWithVector(int colInd, const Vector<Type>& vec)
-		{
-			if (colInd < 0 || colInd >= ColNum())
-				throw MatrixAccessBoundsError("Matrix::InitColumnWithVector - invalid column index", 0, colInd, RowNum(), ColNum());
-			if (vec.size() != RowNum())
-				throw MatrixDimensionError("Matrix::InitColumnWithVector - vector size must match row number", RowNum(), ColNum(), -1, -1);
-
-			for (int i = 0; i < RowNum(); i++)
-				_data[i][colInd] = vec[i];
-		}
-
-		void SwapRows(int k, int l)
-		{
-			if (k < 0 || k >= RowNum() || l < 0 || l >= RowNum())
-				throw MatrixDimensionError("Matrix::SwapRows - invalid row index", RowNum(), ColNum(), k, l);
-			if (k == l)
-				return;
-			for (int j = 0; j < ColNum(); j++)
-				std::swap(_data[k][j], _data[l][j]);
-		}
-		void SwapCols(int k, int l)
-		{
-			if (k < 0 || k >= ColNum() || l < 0 || l >= ColNum())
-				throw MatrixDimensionError("Matrix::SwapCols - invalid column index", RowNum(), ColNum(), k, l);
-			if (k == l)
-				return;
-			for (int i = 0; i < RowNum(); i++)
-				std::swap(_data[i][k], _data[i][l]);
+			if (startRow < 0 || startCol < 0 || numRows <= 0 || numCols <= 0 ||
+			    startRow + numRows > _rows || startCol + numCols > _cols)
+				throw MatrixDimensionError("Matrix::block - invalid parameters", _rows, _cols, startRow, startCol);
+			return MatrixViewNew<Type>(const_cast<Type*>(&_data[idx(startRow, startCol)]), numRows, numCols, _cols);
 		}
 
 		///////////////////////               Matrix properties            //////////////////////
+		
+		/// @brief Check if matrix is identity matrix
+		/// @param eps Tolerance for floating-point comparison
+		/// @return true if |M(i,i)-1| < eps and |M(i,j)| < eps for i≠j
 		bool IsUnit(double eps = Defaults::IsMatrixUnitTolerance) const
 		{
-			for (int i = 0; i < RowNum(); i++)
-				for (int j = 0; j < ColNum(); j++)
-					if (i != j && Abs((*this)[i][j]) > eps)
-						return false;
-
-			for (int i = 0; i < RowNum(); i++)
-				if (Abs((*this)[i][i] - Real{ 1.0 }) > eps)
-					return false;
-
+			if (_rows != _cols) return false;
+			
+			for (int i = 0; i < _rows; ++i) {
+				for (int j = 0; j < _cols; ++j) {
+					if (i == j) {
+						if (Abs((*this)(i, j) - Type{1}) > eps) return false;
+					} else {
+						if (Abs((*this)(i, j)) > eps) return false;
+					}
+				}
+			}
 			return true;
 		}
+		
+		/// @brief Check if matrix is diagonal
+		/// @param eps Tolerance for off-diagonal elements
+		/// @return true if |M(i,j)| < eps for all i≠j
 		bool IsDiagonal(double eps = Defaults::IsMatrixDiagonalTolerance) const
 		{
-			for (int i = 0; i < RowNum(); i++)
-				for (int j = 0; j < ColNum(); j++)
-					if (i != j && Abs((*this)[i][j]) > eps)
+			for (int i = 0; i < _rows; ++i)
+				for (int j = 0; j < _cols; ++j)
+					if (i != j && Abs((*this)(i, j)) > eps)
 						return false;
-
 			return true;
 		}
+		
+		/// @brief Check if matrix is diagonally dominant
+		/// @return true if |M(i,i)| ≥ Σ_{j≠i} |M(i,j)| for all rows
 		bool IsDiagDominant() const
 		{
-			for (int i = 0; i < RowNum(); i++)
-			{
-				Type sum = 0.0;
-				for (int j = 0; j < ColNum(); j++)
+			for (int i = 0; i < _rows; ++i) {
+				Type sum{0};
+				for (int j = 0; j < _cols; ++j)
 					if (i != j)
-						sum += Abs((*this)[i][j]);
-
-				if (Abs((*this)[i][i]) < sum)
+						sum += Abs((*this)(i, j));
+				if (Abs((*this)(i, i)) < sum)
 					return false;
 			}
 			return true;
 		}
+		
+		/// @brief Check if matrix is symmetric (M = Mᵀ)
+		/// @return true if M(i,j) = M(j,i) for all i,j
 		bool IsSymmetric() const
 		{
-			if (RowNum() != ColNum())
-				return false;
-
-			for (int i = 0; i < RowNum(); i++)
-				for (int j = i + 1; j < ColNum(); j++)
-					if ((*this)[i][j] != (*this)[j][i])
+			if (_rows != _cols) return false;
+			
+			for (int i = 0; i < _rows; ++i)
+				for (int j = i + 1; j < _cols; ++j)
+					if ((*this)(i, j) != (*this)(j, i))
 						return false;
-
 			return true;
 		}
+		
+		/// @brief Check if matrix is anti-symmetric (skew-symmetric)
+		/// @return true if M(i,j) = -M(j,i) (or -conj(M(j,i)) for complex)
 		bool IsAntiSymmetric() const
 		{
-			if (RowNum() != ColNum())
-				return false;
-			for (int i = 0; i < RowNum(); i++)
-				for (int j = i + 1; j < ColNum(); j++)
-				{
-					if (IsMatrixTypeComplex())
-					{
-						// for Complex types, we check for conjugate symmetry
-						if ((*this)[i][j] != -std::conj((*this)[j][i]))
+			if (_rows != _cols) return false;
+			
+			for (int i = 0; i < _rows; ++i) {
+				for (int j = i + 1; j < _cols; ++j) {
+					if (IsMatrixTypeComplex()) {
+						if ((*this)(i, j) != -std::conj((*this)(j, i)))
 							return false;
-					}
-					else
-					{
-						if ((*this)[i][j] != -(*this)[j][i])
+					} else {
+						if ((*this)(i, j) != -(*this)(j, i))
 							return false;
 					}
 				}
+			}
 			return true;
 		}
 
 		///////////////////////             Matrix norm calculations       //////////////////////
+		
+		/// @brief L1 norm (sum of absolute values of all elements)
 		Real NormL1() const
 		{
-			Real norm = 0;
-			for (int i = 0; i < RowNum(); i++)
-				for (int j = 0; j < ColNum(); j++)
-					norm += Abs(_data[i][j]);
+			Real norm{0};
+			for (const auto& elem : _data)
+				norm += Abs(elem);
 			return norm;
 		}
+		
+		/// @brief Frobenius norm: ||M||_F = √(Σ M(i,j)²)
 		Real NormL2() const
 		{
-			Real norm = 0;
-			for (int i = 0; i < RowNum(); i++)
-				for (int j = 0; j < ColNum(); j++)
-					norm += _data[i][j] * _data[i][j];
+			Real norm{0};
+			for (const auto& elem : _data)
+				norm += elem * elem;
 			return std::sqrt(norm);
 		}
+		
+		/// @brief L∞ norm (maximum absolute value of any element)
 		Real NormLInf() const
 		{
-			Real norm = 0;
-			for (int i = 0; i < RowNum(); i++)
-				for (int j = 0; j < ColNum(); j++)
-					norm = std::max(norm, Abs(_data[i][j]));
+			Real norm{0};
+			for (const auto& elem : _data)
+				norm = std::max(norm, static_cast<Real>(Abs(elem)));
 			return norm;
-		}
-
-		///////////////////////             Assignment operators           //////////////////////
-		Matrix& operator=(const Matrix& m)
-		{
-			if (this == &m)
-				return *this;
-
-			if (_rows != m._rows || _cols != m._cols)
-			{
-				ReleaseMemory();
-
-				if (m._rows == 0 || m._cols == 0) {
-					_rows = 0;
-					_cols = 0;
-					_data = nullptr;
-					return *this;
-				}
-
-				Init(m._rows, m._cols);
-			}
-
-			for (int i = 0; i < _rows; ++i)
-				for (int j = 0; j < _cols; ++j)
-					_data[i][j] = m._data[i][j];
-
-			return *this;
-		}
-		Matrix& operator=(Matrix&& m) noexcept
-		{
-			if (this == &m)
-				return *this;
-
-			std::swap(_data, m._data);
-			std::swap(_rows, m._rows);
-			std::swap(_cols, m._cols);
-
-			return *this;
 		}
 
 		///////////////////////               Access operators             //////////////////////
-		inline Type* operator[](int i) { return _data[i]; }
-		inline const Type* operator[](const int i) const { return _data[i]; }
-
-		inline Type  operator()(int i, int j) const { return _data[i][j]; }
-		inline Type& operator()(int i, int j) { return _data[i][j]; }
-
-		// version with checked access
-		Type  at(int i, int j) const
+		
+		/// @brief Primary element access - M(i,j)
+		inline Type  operator()(int i, int j) const { return _data[idx(i, j)]; }
+		/// @brief Primary element access (mutable)
+		inline Type& operator()(int i, int j)       { return _data[idx(i, j)]; }
+		
+		/// @brief Legacy row access - M[i][j] syntax
+		/// @details Returns pointer to row start for compatibility with mat[i][j] code
+		inline Type* operator[](int i)             { return &_data[idx(i, 0)]; }
+		/// @brief Legacy row access (const)
+		inline const Type* operator[](int i) const { return &_data[idx(i, 0)]; }
+		
+		/// @brief Bounds-checked element access
+		/// @throws MatrixAccessBoundsError if indices out of bounds
+		Type at(int i, int j) const
 		{
-			if (i < 0 || i >= RowNum() || j < 0 || j >= ColNum())
-				throw MatrixAccessBoundsError("Matrix::at", i, j, RowNum(), ColNum());
-
-			return _data[i][j];
+			if (i < 0 || i >= _rows || j < 0 || j >= _cols)
+				throw MatrixAccessBoundsError("Matrix::at", i, j, _rows, _cols);
+			return _data[idx(i, j)];
 		}
+		
+		/// @brief Bounds-checked element access (mutable)
+		/// @throws MatrixAccessBoundsError if indices out of bounds
 		Type& at(int i, int j)
 		{
-			if (i < 0 || i >= RowNum() || j < 0 || j >= ColNum())
-				throw MatrixAccessBoundsError("Matrix::at", i, j, RowNum(), ColNum());
-
-			return _data[i][j];
+			if (i < 0 || i >= _rows || j < 0 || j >= _cols)
+				throw MatrixAccessBoundsError("Matrix::at", i, j, _rows, _cols);
+			return _data[idx(i, j)];
 		}
 
 		///////////////////////             Iterator support               //////////////////////
-		// Flat iterator for Matrix (row-major order)
-		class iterator {
-			Type* ptr;
-		public:
-			using iterator_category = std::random_access_iterator_tag;
-			using value_type = Type;
-			using difference_type = std::ptrdiff_t;
-			using pointer = Type*;
-			using reference = Type&;
+		
+		/// @brief Flat iterators - traverse all elements in row-major order
+		auto begin()        { return _data.begin(); }
+		auto end()          { return _data.end(); }
+		auto begin() const  { return _data.begin(); }
+		auto end() const    { return _data.end(); }
+		auto cbegin() const { return _data.cbegin(); }
+		auto cend() const   { return _data.cend(); }
 
-			iterator(Type* p) : ptr(p) {}
-			iterator& operator++() { ++ptr; return *this; }
-			iterator operator++(int) { iterator tmp = *this; ++ptr; return tmp; }
-			iterator& operator--() { --ptr; return *this; }
-			iterator operator--(int) { iterator tmp = *this; --ptr; return tmp; }
-			iterator operator+(difference_type n) const { return iterator(ptr + n); }
-			iterator operator-(difference_type n) const { return iterator(ptr - n); }
-			difference_type operator-(const iterator& other) const { return ptr - other.ptr; }
-			bool operator==(const iterator& other) const { return ptr == other.ptr; }
-			bool operator!=(const iterator& other) const { return ptr != other.ptr; }
-			reference operator*() const { return *ptr; }
-			pointer operator->() const { return ptr; }
-		};
-
-		class const_iterator {
-			const Type* ptr;
-		public:
-			using iterator_category = std::random_access_iterator_tag;
-			using value_type = Type;
-			using difference_type = std::ptrdiff_t;
-			using pointer = const Type*;
-			using reference = const Type&;
-
-			const_iterator(const Type* p) : ptr(p) {}
-			const_iterator& operator++() { ++ptr; return *this; }
-			const_iterator operator++(int) { const_iterator tmp = *this; ++ptr; return tmp; }
-			const_iterator& operator--() { --ptr; return *this; }
-			const_iterator operator--(int) { const_iterator tmp = *this; --ptr; return tmp; }
-			const_iterator operator+(difference_type n) const { return const_iterator(ptr + n); }
-			const_iterator operator-(difference_type n) const { return const_iterator(ptr - n); }
-			difference_type operator-(const const_iterator& other) const { return ptr - other.ptr; }
-			bool operator==(const const_iterator& other) const { return ptr == other.ptr; }
-			bool operator!=(const const_iterator& other) const { return ptr != other.ptr; }
-			reference operator*() const { return *ptr; }
-			pointer operator->() const { return ptr; }
-		};
-
-		iterator begin() { return iterator(_rows && _cols ? &_data[0][0] : nullptr); }
-		iterator end() { return iterator(_rows && _cols ? &_data[0][0] + _rows * _cols : nullptr); }
-		const_iterator begin() const { return const_iterator(_rows && _cols ? &_data[0][0] : nullptr); }
-		const_iterator end()   const { return const_iterator(_rows && _cols ? &_data[0][0] + _rows * _cols : nullptr); }
-		const_iterator cbegin() const { return begin(); }
-		const_iterator cend()   const { return end(); }
-
-		// Row iterator: iterates over elements in a single row
-		class row_iterator {
-			Type* ptr;
-		public:
-			using iterator_category = std::random_access_iterator_tag;
-			using value_type = Type;
-			using difference_type = std::ptrdiff_t;
-			using pointer = Type*;
-			using reference = Type&;
-
-			row_iterator(Type* p) : ptr(p) {}
-			row_iterator& operator++() { ++ptr; return *this; }
-			row_iterator operator++(int) { row_iterator tmp = *this; ++ptr; return tmp; }
-			row_iterator& operator--() { --ptr; return *this; }
-			row_iterator operator--(int) { row_iterator tmp = *this; --ptr; return tmp; }
-			row_iterator operator+(difference_type n) const { return row_iterator(ptr + n); }
-			row_iterator operator-(difference_type n) const { return row_iterator(ptr - n); }
-			difference_type operator-(const row_iterator& other) const { return ptr - other.ptr; }
-			bool operator==(const row_iterator& other) const { return ptr == other.ptr; }
-			bool operator!=(const row_iterator& other) const { return ptr != other.ptr; }
-			reference operator*() const { return *ptr; }
-			pointer operator->() const { return ptr; }
-		};
-
-		// Column iterator: iterates over elements in a single column
-		class col_iterator {
-			Type* ptr;
-			int stride; // number of columns in the matrix
-		public:
-			using iterator_category = std::random_access_iterator_tag;
-			using value_type = Type;
-			using difference_type = std::ptrdiff_t;
-			using pointer = Type*;
-			using reference = Type&;
-
-			col_iterator(Type* p, int stride_) : ptr(p), stride(stride_) {}
-			col_iterator& operator++() { ptr += stride; return *this; }
-			col_iterator operator++(int) { col_iterator tmp = *this; ptr += stride; return tmp; }
-			col_iterator& operator--() { ptr -= stride; return *this; }
-			col_iterator operator--(int) { col_iterator tmp = *this; ptr -= stride; return tmp; }
-			bool operator==(const col_iterator& other) const { return ptr == other.ptr; }
-			bool operator!=(const col_iterator& other) const { return ptr != other.ptr; }
-			reference operator*() const { return *ptr; }
-			pointer operator->() const { return ptr; }
-		};
-
-		// Proxy for a row
+		/// @brief Row iterator proxy for range-based for loops
 		class row_range {
-			Type* row_ptr;
-			int cols;
+			Type* _ptr;
+			int _cols;
 		public:
-			row_range(Type* p, int n) : row_ptr(p), cols(n) {}
-			row_iterator begin() { return row_iterator(row_ptr); }
-			row_iterator end() { return row_iterator(row_ptr + cols); }
+			row_range(Type* ptr, int cols) : _ptr(ptr), _cols(cols) {}
+			Type* begin() { return _ptr; }
+			Type* end()   { return _ptr + _cols; }
 		};
+		
+		class const_row_range {
+			const Type* _ptr;
+			int _cols;
+		public:
+			const_row_range(const Type* ptr, int cols) : _ptr(ptr), _cols(cols) {}
+			const Type* begin() const { return _ptr; }
+			const Type* end() const   { return _ptr + _cols; }
+		};
+		
+		/// @brief Get iterable row range for range-based for
+		/// @param i Row index
+		/// @return row_range object for iteration
+		row_range row(int i)
+		{
+			if (i < 0 || i >= _rows)
+				throw MatrixAccessBoundsError("Matrix::row", i, 0, _rows, _cols);
+			return row_range(&_data[idx(i, 0)], _cols);
+		}
+		
+		/// @brief Get iterable row range (const)
+		const_row_range row(int i) const
+		{
+			if (i < 0 || i >= _rows)
+				throw MatrixAccessBoundsError("Matrix::row", i, 0, _rows, _cols);
+			return const_row_range(&_data[idx(i, 0)], _cols);
+		}
 
-		// Proxy for a column
+		/// @brief Column iterator (strided, forward-only)
+		class col_iterator {
+			Type* _ptr;
+			int _stride;
+		public:
+			using iterator_category = std::forward_iterator_tag;
+			using value_type = Type;
+			using difference_type = std::ptrdiff_t;
+			using pointer = Type*;
+			using reference = Type&;
+
+			col_iterator(Type* ptr, int stride) : _ptr(ptr), _stride(stride) {}
+			col_iterator& operator++() { _ptr += _stride; return *this; }
+			col_iterator operator++(int) { auto tmp = *this; _ptr += _stride; return tmp; }
+			bool operator==(const col_iterator& other) const { return _ptr == other._ptr; }
+			bool operator!=(const col_iterator& other) const { return _ptr != other._ptr; }
+			Type& operator*() { return *_ptr; }
+		};
+		
 		class col_range {
-			Type* col_ptr;
-			int rows, stride;
+			Type* _ptr;
+			int _rows, _stride;
 		public:
-			col_range(Type* p, int n, int stride_) : col_ptr(p), rows(n), stride(stride_) {}
-			col_iterator begin() { return col_iterator(col_ptr, stride); }
-			col_iterator end() { return col_iterator(col_ptr + rows * stride, stride); }
+			col_range(Type* ptr, int rows, int stride) : _ptr(ptr), _rows(rows), _stride(stride) {}
+			col_iterator begin() { return col_iterator(_ptr, _stride); }
+			col_iterator end()   { return col_iterator(_ptr + _rows * _stride, _stride); }
 		};
-
-		row_range row(int rowInd) {
-			if (rowInd < 0 || rowInd >= _rows) throw MatrixAccessBoundsError("Matrix::row", rowInd, 0, _rows, _cols);
-			return row_range(_data[rowInd], _cols);
-		}
-		col_range col(int colInd) {
-			if (colInd < 0 || colInd >= _cols) throw MatrixAccessBoundsError("Matrix::col", 0, colInd, _rows, _cols);
-			return col_range(&_data[0][colInd], _rows, _cols);
-		}
-
-		// Const row and column accessors
-		const row_range row(int rowInd) const {
-			if (rowInd < 0 || rowInd >= _rows) throw MatrixAccessBoundsError("Matrix::row", rowInd, 0, _rows, _cols);
-			return row_range(_data[rowInd], _cols);
-		}
-		const col_range col(int colInd) const {
-			if (colInd < 0 || colInd >= _cols) throw MatrixAccessBoundsError("Matrix::col", 0, colInd, _rows, _cols);
-			return col_range(&_data[0][colInd], _rows, _cols);
+		
+		/// @brief Get iterable column range
+		/// @param j Column index
+		/// @return col_range object for strided iteration
+		col_range col(int j)
+		{
+			if (j < 0 || j >= _cols)
+				throw MatrixAccessBoundsError("Matrix::col", 0, j, _rows, _cols);
+			return col_range(&_data[j], _rows, _cols);
 		}
 
 		///////////////////////              Equality operations           //////////////////////
+		
+		/// @brief Exact equality comparison
 		bool operator==(const Matrix& b) const
 		{
 			if (_rows != b._rows || _cols != b._cols)
 				return false;
-
-			for (int i = 0; i < _rows; i++)
-				for (int j = 0; j < _cols; j++)
-					if (_data[i][j] != b._data[i][j])
-						return false;
-
-			return true;
+			return _data == b._data;
 		}
-		bool operator!=(const Matrix& b) const
+		
+		/// @brief Exact inequality
+		bool operator!=(const Matrix& b) const { return !(*this == b); }
+		
+		/// @brief Approximate equality with tolerance
+		/// @param b Matrix to compare with
+		/// @param eps Maximum allowed difference per element
+		bool IsEqualTo(const Matrix& b, Type eps = Defaults::MatrixIsEqualTolerance) const
 		{
-			return !(*this == b);
-		}
-
-		bool IsEqualTo(const Matrix<Type>& b, Type eps = Defaults::MatrixIsEqualTolerance) const
-		{
-			if (RowNum() != b.RowNum() || ColNum() != b.ColNum())
+			if (_rows != b._rows || _cols != b._cols)
 				return false;
-
-			for (int i = 0; i < RowNum(); i++)
-				for (int j = 0; j < ColNum(); j++)
-				{
-					if (Abs(_data[i][j] - b._data[i][j]) > eps)
-						return false;
-				}
-
+			
+			for (size_t i = 0; i < _data.size(); ++i)
+				if (Abs(_data[i] - b._data[i]) > eps)
+					return false;
 			return true;
 		}
+		
+		/// @brief Static version of IsEqualTo
 		static bool AreEqual(const Matrix& a, const Matrix& b, Type eps = Defaults::MatrixIsEqualTolerance)
 		{
 			return a.IsEqualTo(b, eps);
 		}
 
 		///////////////////////              Arithmetic operators          //////////////////////
-		Matrix  operator-() const            // unary minus
+		
+		/// @brief Unary negation
+		Matrix operator-() const
 		{
-			Matrix temp(_rows, _cols);
-			for (int i = 0; i < _rows; i++)
-				for (int j = 0; j < _cols; j++)
-					temp._data[i][j] = -_data[i][j];
-
-			return temp;
+			Matrix ret(_rows, _cols);
+			for (size_t i = 0; i < _data.size(); ++i)
+				ret._data[i] = -_data[i];
+			return ret;
 		}
-
-		Matrix  operator+(const Matrix& b) const
+		
+		/// @brief Matrix addition
+		/// @throws MatrixDimensionError if dimensions don't match
+		Matrix operator+(const Matrix& b) const
 		{
 			if (_rows != b._rows || _cols != b._cols)
-				throw MatrixDimensionError("Matrix::operator+() - must be same dim", _rows, _cols, b._rows, b._cols);
-
-			Matrix temp(_rows, _cols);
-			for (int i = 0; i < _rows; i++)
-				for (int j = 0; j < _cols; j++)
-					temp._data[i][j] = b._data[i][j] + _data[i][j];
-
-			return temp;
+				throw MatrixDimensionError("Matrix::operator+ - dimensions must match", _rows, _cols, b._rows, b._cols);
+			
+			Matrix ret(_rows, _cols);
+			for (size_t i = 0; i < _data.size(); ++i)
+				ret._data[i] = _data[i] + b._data[i];
+			return ret;
 		}
+		
+		/// @brief In-place matrix addition
 		Matrix& operator+=(const Matrix& b)
 		{
 			if (_rows != b._rows || _cols != b._cols)
-				throw MatrixDimensionError("Matrix::operator+=() - must be same dim", _rows, _cols, b._rows, b._cols);
-			for (int i = 0; i < _rows; i++)
-				for (int j = 0; j < _cols; j++)
-					_data[i][j] += b._data[i][j];
+				throw MatrixDimensionError("Matrix::operator+= - dimensions must match", _rows, _cols, b._rows, b._cols);
+			
+			for (size_t i = 0; i < _data.size(); ++i)
+				_data[i] += b._data[i];
 			return *this;
 		}
-		Matrix  operator-(const Matrix& b) const
+		
+		/// @brief Matrix subtraction
+		/// @throws MatrixDimensionError if dimensions don't match
+		Matrix operator-(const Matrix& b) const
 		{
 			if (_rows != b._rows || _cols != b._cols)
-				throw MatrixDimensionError("Matrix::operator-() - must be same dim", _rows, _cols, b._rows, b._cols);
-
-			Matrix temp(_rows, _cols);
-			for (int i = 0; i < _rows; i++)
-				for (int j = 0; j < _cols; j++)
-					temp._data[i][j] = _data[i][j] - b._data[i][j];
-
-			return temp;
+				throw MatrixDimensionError("Matrix::operator- - dimensions must match", _rows, _cols, b._rows, b._cols);
+			
+			Matrix ret(_rows, _cols);
+			for (size_t i = 0; i < _data.size(); ++i)
+				ret._data[i] = _data[i] - b._data[i];
+			return ret;
 		}
+		
+		/// @brief In-place matrix subtraction
 		Matrix& operator-=(const Matrix& b)
 		{
 			if (_rows != b._rows || _cols != b._cols)
-				throw MatrixDimensionError("Matrix::operator-=() - must be same dim", _rows, _cols, b._rows, b._cols);
-			for (int i = 0; i < _rows; i++)
-				for (int j = 0; j < _cols; j++)
-					_data[i][j] -= b._data[i][j];
+				throw MatrixDimensionError("Matrix::operator-= - dimensions must match", _rows, _cols, b._rows, b._cols);
+			
+			for (size_t i = 0; i < _data.size(); ++i)
+				_data[i] -= b._data[i];
 			return *this;
 		}
-		Matrix  operator*(const Matrix& b) const
+		
+		/// @brief Matrix multiplication: C = A * B
+		/// @throws MatrixDimensionError if A.cols != B.rows
+		Matrix operator*(const Matrix& b) const
 		{
-			if (ColNum() != b.RowNum())
-				throw MatrixDimensionError("Matrix::operator*() - a.colNum must be equal to b.rowNum", _rows, _cols, b._rows, b._cols);
-
-			Matrix	ret(RowNum(), b.ColNum());
-			for (int i = 0; i < ret.RowNum(); i++)
-				for (int j = 0; j < ret.ColNum(); j++)
-				{
-					ret._data[i][j] = 0;
-					for (int k = 0; k < ColNum(); k++)
-						ret._data[i][j] += _data[i][k] * b._data[k][j];
+			if (_cols != b._rows)
+				throw MatrixDimensionError("Matrix::operator* - a.cols must equal b.rows", _rows, _cols, b._rows, b._cols);
+			
+			Matrix ret(_rows, b._cols);
+			for (int i = 0; i < _rows; ++i) {
+				for (int j = 0; j < b._cols; ++j) {
+					Type sum{0};
+					for (int k = 0; k < _cols; ++k)
+						sum += (*this)(i, k) * b(k, j);
+					ret(i, j) = sum;
 				}
-
-			return	ret;
-		}
-
-		Matrix  operator*(const Type& b) const
-		{
-			int	i, j;
-			Matrix	ret(RowNum(), ColNum());
-
-			for (i = 0; i < RowNum(); i++)
-				for (j = 0; j < ColNum(); j++)
-					ret[i][j] = _data[i][j] * b;
-
+			}
 			return ret;
 		}
-		Matrix& operator*=(const Type& b)
+		
+		/// @brief Scalar multiplication: M * s
+		Matrix operator*(const Type& scalar) const
 		{
-			for (int i = 0; i < RowNum(); i++)
-				for (int j = 0; j < ColNum(); j++)
-					_data[i][j] *= b;
+			Matrix ret(_rows, _cols);
+			for (size_t i = 0; i < _data.size(); ++i)
+				ret._data[i] = _data[i] * scalar;
+			return ret;
+		}
+		
+		/// @brief In-place scalar multiplication
+		Matrix& operator*=(const Type& scalar)
+		{
+			for (auto& elem : _data)
+				elem *= scalar;
 			return *this;
 		}
-		Matrix  operator/(const Type& b) const
+		
+		/// @brief Scalar division: M / s
+		Matrix operator/(const Type& scalar) const
 		{
-			Matrix	ret(RowNum(), ColNum());
-
-			for (int i = 0; i < RowNum(); i++)
-				for (int j = 0; j < ColNum(); j++)
-					ret[i][j] = _data[i][j] / b;
-
+			Matrix ret(_rows, _cols);
+			for (size_t i = 0; i < _data.size(); ++i)
+				ret._data[i] = _data[i] / scalar;
 			return ret;
 		}
-		Matrix& operator/=(const Type& b)
+		
+		/// @brief In-place scalar division
+		Matrix& operator/=(const Type& scalar)
 		{
-			for (int i = 0; i < RowNum(); i++)
-				for (int j = 0; j < ColNum(); j++)
-					_data[i][j] /= b;
+			for (auto& elem : _data)
+				elem /= scalar;
 			return *this;
 		}
-
-		Vector<Type> operator*(const Vector<Type>& b) const
+		
+		/// @brief Matrix-vector multiplication: M * v
+		/// @throws MatrixDimensionError if cols != vector size
+		Vector<Type> operator*(const Vector<Type>& v) const
 		{
-			if (ColNum() != b.size())
-				throw MatrixDimensionError("operator*(Mat a, Vec b) - a.colNum must be equal to vector size", _rows, _cols, (int)b.size(), -1);
-
-			Vector<Type>	ret(RowNum());
-			for (int i = 0; i < RowNum(); i++)
-			{
-				ret[i] = 0;
-				for (int j = 0; j < ColNum(); j++)
-					ret[i] += _data[i][j] * b[j];
+			if (_cols != v.size())
+				throw MatrixDimensionError("Matrix * Vector - cols must equal vector size", _rows, _cols, v.size(), -1);
+			
+			Vector<Type> ret(_rows);
+			for (int i = 0; i < _rows; ++i) {
+				Type sum{0};
+				for (int j = 0; j < _cols; ++j)
+					sum += (*this)(i, j) * v[j];
+				ret[i] = sum;
 			}
-
 			return ret;
 		}
-
-		friend Matrix operator*(const Type& a, const Matrix<Type>& b)
+		
+		/// @brief Scalar * Matrix (commutative)
+		friend Matrix operator*(const Type& scalar, const Matrix& m)
 		{
-			int	i, j;
-			Matrix	ret(b.RowNum(), b.ColNum());
-
-			for (i = 0; i < b.RowNum(); i++)
-				for (j = 0; j < b.ColNum(); j++)
-					ret[i][j] = a * b._data[i][j];
-
-			return ret;
+			return m * scalar;
 		}
-		friend Vector<Type> operator*(const Vector<Type>& a, const Matrix<Type>& b)
+		
+		/// @brief Vector * Matrix multiplication: vᵀ * M
+		friend Vector<Type> operator*(const Vector<Type>& v, const Matrix& m)
 		{
-			if (a.size() != b.RowNum())
-			{
-				//std::string error = std::format("Hello {}!\n", "world");
-				throw MatrixDimensionError("operator*(Vec a, Mat b) - vector size must be equal to b.rowNum", (int)a.size(), -1, b._rows, b._cols);
+			if (v.size() != m._rows)
+				throw MatrixDimensionError("Vector * Matrix - vector size must equal rows", v.size(), -1, m._rows, m._cols);
+			
+			Vector<Type> ret(m._cols);
+			for (int j = 0; j < m._cols; ++j) {
+				Type sum{0};
+				for (int i = 0; i < m._rows; ++i)
+					sum += v[i] * m(i, j);
+				ret[j] = sum;
 			}
-
-			Vector<Type>	ret(b.ColNum());
-			for (int i = 0; i < b.ColNum(); i++)
-			{
-				ret[i] = 0;
-				for (int j = 0; j < b.RowNum(); j++)
-					ret[i] += a[j] * b(j, i);
-			}
-
 			return ret;
 		}
 
 		///////////////////////            Trace, Inverse & Transpose      //////////////////////
-		Type   Trace() const
+		
+		/// @brief Calculate matrix trace (sum of diagonal elements)
+		/// @return tr(M) = Σ M(i,i)
+		/// @throws MatrixDimensionError if matrix is not square
+		Type Trace() const
 		{
-			if (RowNum() != ColNum())
-				throw MatrixDimensionError("Matrix::Trace - must be square matrix", _rows, _cols, -1, -1);
-
-			Type sum = 0;
-			for (int i = 0; i < RowNum(); i++)
-				sum += _data[i][i];
-
+			if (_rows != _cols)
+				throw MatrixDimensionError("Matrix::Trace - must be square", _rows, _cols, -1, -1);
+			
+			Type sum{0};
+			for (int i = 0; i < _rows; ++i)
+				sum += (*this)(i, i);
 			return sum;
 		}
-
-		void   Invert()
+		
+		/// @brief Invert matrix in-place using Gauss-Jordan elimination
+		/// @throws MatrixDimensionError if matrix is not square
+		/// @throws SingularMatrixError if matrix is singular
+		void Invert()
 		{
-			if (RowNum() != ColNum())
-				throw MatrixDimensionError("Matrix::Invert - must be square matrix", _rows, _cols, -1, -1);
-
+			if (_rows != _cols)
+				throw MatrixDimensionError("Matrix::Invert - must be square", _rows, _cols, -1, -1);
+			
+			// Gauss-Jordan elimination with pivoting
+			int n = _rows;
 			Matrix& a = *this;
-			Matrix  b(RowNum(), 1);      // dummy rhs
-
-			b(0, 0) = 1.0;
-
-			int i, icol, irow, j, k, l, ll;
-			Type dum, pivinv;
-			Real big;
-
-			int n = a.RowNum();
-			int m = b.ColNum();
-			std::vector<int> indxc(n), indxr(n), ipiv(n);
-			for (j = 0; j < n; j++) ipiv[j] = 0;
-			for (i = 0; i < n; i++) {
-				big = 0.0;
-				for (j = 0; j < n; j++)
-					if (ipiv[j] != 1)
-						for (k = 0; k < n; k++) {
+			std::vector<int> indxc(n), indxr(n), ipiv(n, 0);
+			
+			for (int i = 0; i < n; ++i) {
+				Real big{0};
+				int irow = 0, icol = 0;
+				
+				// Find pivot
+				for (int j = 0; j < n; ++j) {
+					if (ipiv[j] != 1) {
+						for (int k = 0; k < n; ++k) {
 							if (ipiv[k] == 0) {
-								if (Abs(a[j][k]) >= big) {
-									big = Abs(a[j][k]);
+								if (Abs(a(j, k)) >= big) {
+									big = Abs(a(j, k));
 									irow = j;
 									icol = k;
 								}
 							}
 						}
-				++(ipiv[icol]);
-				if (irow != icol) {
-					for (l = 0; l < n; l++) std::swap(a[irow][l], a[icol][l]);
-					for (l = 0; l < m; l++) std::swap(b[irow][l], b[icol][l]);
+					}
 				}
+				++ipiv[icol];
+				
+				// Swap rows if needed
+				if (irow != icol) {
+					for (int l = 0; l < n; ++l)
+						std::swap(a(irow, l), a(icol, l));
+				}
+				
 				indxr[i] = irow;
 				indxc[i] = icol;
-
-				if (a[icol][icol] == 0.0)
-					throw SingularMatrixError("Matrix::Invert, Singular Matrix");
-
-				pivinv = 1.0 / a[icol][icol];
-				a[icol][icol] = 1.0;
-				for (l = 0; l < n; l++) a[icol][l] *= pivinv;
-				for (l = 0; l < m; l++) b[icol][l] *= pivinv;
-				for (ll = 0; ll < n; ll++)
+				
+				if (a(icol, icol) == Type{0})
+					throw SingularMatrixError("Matrix::Invert - Singular Matrix");
+				
+				Type pivinv = Type{1} / a(icol, icol);
+				a(icol, icol) = Type{1};
+				for (int l = 0; l < n; ++l)
+					a(icol, l) *= pivinv;
+				
+				for (int ll = 0; ll < n; ++ll) {
 					if (ll != icol) {
-						dum = a[ll][icol];
-						a[ll][icol] = 0.0;
-						for (l = 0; l < n; l++) a[ll][l] -= a[icol][l] * dum;
-						for (l = 0; l < m; l++) b[ll][l] -= b[icol][l] * dum;
+						Type dum = a(ll, icol);
+						a(ll, icol) = Type{0};
+						for (int l = 0; l < n; ++l)
+							a(ll, l) -= a(icol, l) * dum;
 					}
+				}
 			}
-			for (l = n - 1; l >= 0; l--) {
-				if (indxr[l] != indxc[l])
-					for (k = 0; k < n; k++)
-						std::swap(a[k][indxr[l]], a[k][indxc[l]]);
+			
+			// Unscramble columns
+			for (int l = n - 1; l >= 0; --l) {
+				if (indxr[l] != indxc[l]) {
+					for (int k = 0; k < n; ++k)
+						std::swap(a(k, indxr[l]), a(k, indxc[l]));
+				}
 			}
 		}
+		
+		/// @brief Get inverse matrix (returns copy)
+		/// @throws SingularMatrixError if matrix is singular
 		Matrix GetInverse() const
 		{
-			if (RowNum() != ColNum())
-				throw MatrixDimensionError("Matrix::GetInverse - must be square matrix", _rows, _cols, -1, -1);
-
-			Matrix a(*this);              // making a copy, where inverse will be stored at the end
-			a.Invert();
-
-			return a;
+			Matrix ret(*this);
+			ret.Invert();
+			return ret;
 		}
-
-		void   Transpose()
+		
+		/// @brief Transpose matrix in-place (only for square matrices)
+		/// @throws MatrixDimensionError if matrix is not square
+		void Transpose()
 		{
-			if (RowNum() != ColNum())
-				throw MatrixDimensionError("Matrix::Transpose - in-place Transpose possible only for square matrix", _rows, _cols, -1, -1);
-
-			for (int i = 0; i < RowNum(); i++)
-				for (int j = i + 1; j < ColNum(); j++)
-					std::swap(_data[i][j], _data[j][i]);
+			if (_rows != _cols)
+				throw MatrixDimensionError("Matrix::Transpose - in-place requires square matrix", _rows, _cols, -1, -1);
+			
+			for (int i = 0; i < _rows; ++i)
+				for (int j = i + 1; j < _cols; ++j)
+					std::swap(_data[idx(i, j)], _data[idx(j, i)]);
 		}
+		
+		/// @brief Get transpose matrix (returns copy, works for any dimensions)
+		/// @return Mᵀ where Mᵀ(i,j) = M(j,i)
 		Matrix GetTranspose() const
 		{
-			Matrix ret(ColNum(), RowNum());
-
-			for (int i = 0; i < ColNum(); i++)
-				for (int j = 0; j < RowNum(); j++)
-					ret[i][j] = _data[j][i];
-
+			Matrix ret(_cols, _rows);
+			for (int i = 0; i < _rows; ++i)
+				for (int j = 0; j < _cols; ++j)
+					ret(j, i) = (*this)(i, j);
 			return ret;
 		}
 
 		///////////////////////                    I/O                    //////////////////////
-		// New formatted print with MatrixPrintFormat
+		
+		/// @brief Print matrix to stream with formatting options
+		/// @param stream Output stream
+		/// @param fmt Format options (width, precision, brackets, etc.)
 		void Print(std::ostream& stream, const MatrixPrintFormat& fmt = MatrixPrintFormat::Default()) const
 		{
-			// Handle empty matrix
-			if (RowNum() == 0 || ColNum() == 0) {
+			if (IsEmpty()) {
 				if (fmt.showHeader)
-					stream << "Rows: " << RowNum() << " Cols: " << ColNum() << " - Empty matrix" << std::endl;
+					stream << "Rows: " << _rows << " Cols: " << _cols << " - Empty matrix" << std::endl;
 				return;
 			}
 
-			// Show header if requested
-			if (fmt.showHeader) {
-				stream << "Rows: " << RowNum() << " Cols: " << ColNum() << std::endl;
-			}
+			if (fmt.showHeader)
+				stream << "Rows: " << _rows << " Cols: " << _cols << std::endl;
 
-			// Set formatting flags
 			std::ios_base::fmtflags oldFlags = stream.flags();
 			if (fmt.scientific)
 				stream << std::scientific;
 			else if (fmt.fixed)
 				stream << std::fixed;
 
-			// Compact mode - print on one line for small matrices
-			if (fmt.compactMode && RowNum() <= 3 && ColNum() <= 3) {
-				if (fmt.showBrackets)
-					stream << "[";
-				for (int i = 0; i < RowNum(); i++) {
-					if (i > 0) stream << "; ";
-					for (int j = 0; j < ColNum(); j++) {
-						if (j > 0) stream << fmt.delimiter;
-						stream << std::setw(fmt.width) << std::setprecision(fmt.precision) << _data[i][j];
-					}
+			for (int i = 0; i < _rows; ++i) {
+				if (fmt.showBrackets) stream << "[ ";
+				for (int j = 0; j < _cols; ++j) {
+					stream << std::setw(fmt.width) << std::setprecision(fmt.precision) << (*this)(i, j);
+					if (j < _cols - 1) stream << fmt.delimiter;
 				}
-				if (fmt.showBrackets)
-					stream << "]";
-				stream << std::endl;
+				if (fmt.showBrackets) stream << " ]";
+				if (i < _rows - 1) stream << std::endl;
 			}
-			else {
-				// Normal multi-line mode
-				for (int i = 0; i < RowNum(); i++)
-				{
-					if (fmt.showBrackets)
-						stream << "[ ";
-					for (int j = 0; j < ColNum(); j++)
-					{
-						stream << std::setw(fmt.width) << std::setprecision(fmt.precision) << _data[i][j];
-						if (j < ColNum() - 1)
-							stream << fmt.delimiter;
-					}
-					if (fmt.showBrackets)
-						stream << " ]";
-					if (i < RowNum() - 1)
-						stream << std::endl;
-				}
-			}
-
-			// Restore original flags
+			
 			stream.flags(oldFlags);
 		}
-
-		// Legacy print methods (backward compatibility)
-		void   Print(std::ostream& stream, int width, int precision) const
+		
+		/// @brief Print with specified width and precision
+		void Print(std::ostream& stream, int width, int precision) const
 		{
 			MatrixPrintFormat fmt = MatrixPrintFormat::Default();
 			fmt.width = width;
 			fmt.precision = precision;
-			fmt.fixed = false;  // Legacy behavior: use general formatting
+			fmt.fixed = false;
 			Print(stream, fmt);
 		}
-		void   Print(std::ostream& stream, int width, int precision, Real zeroThreshold) const
+		
+		/// @brief Print with zero threshold (values below threshold printed as 0)
+		void Print(std::ostream& stream, int width, int precision, Real threshold) const
 		{
-			// Handle empty matrix
-			if (RowNum() == 0 || ColNum() == 0) {
-				stream << "Rows: " << RowNum() << " Cols: " << ColNum() << " - Empty matrix" << std::endl;
-				return;
-			}
-
-			stream << "Rows: " << RowNum() << " Cols: " << ColNum() << std::endl;
-
-			for (int i = 0; i < RowNum(); i++)
-			{
-				stream << "[ ";
-				for (int j = 0; j < ColNum(); j++)
-				{
-					Type value{ 0 };
-					if (Abs(_data[i][j]) > zeroThreshold)
-						value = _data[i][j];
-
-					stream << std::setw(width) << std::setprecision(precision) << value;
-					if (j < ColNum() - 1)
-						stream << ", ";
+			// Create a temporary copy with thresholded values
+			Matrix<Type> temp(*this);
+			if constexpr (is_MML_simple_numeric<Type>) {
+				for (int i = 0; i < _rows; ++i) {
+					for (int j = 0; j < _cols; ++j) {
+						if (std::abs(static_cast<Real>(temp(i, j))) < threshold) {
+							temp(i, j) = Type{0};
+						}
+					}
 				}
-				stream << " ]";
-				if (i < RowNum() - 1)
-					stream << std::endl;
 			}
+			// Use the standard Print function for consistent formatting
+			temp.Print(stream, width, precision);
 		}
-
+		
+		/// @brief Stream output operator
 		friend std::ostream& operator<<(std::ostream& stream, const Matrix& a)
 		{
 			a.Print(stream, 10, 3);
-
 			return stream;
 		}
+		
+		/// @brief Convert to string representation
 		std::string to_string(int width, int precision) const
 		{
 			std::stringstream str;
-
 			Print(str, width, precision);
-
 			return str.str();
 		}
 
-		static bool LoadFromFile(std::string inFileName, Matrix& outMat)
+		///////////////////////              File I/O                      //////////////////////
+		
+		/// @brief Load matrix from text file (space-separated values)
+		/// @param filename Path to input file
+		/// @param outMat Matrix to populate
+		/// @return true if successful
+		static bool LoadFromFile(const std::string& filename, Matrix& outMat)
 		{
-			std::ifstream file(inFileName);
-
-			if (file.is_open())
-			{
-				int rows, cols;
-				file >> rows >> cols;
-
-				outMat.Resize(rows, cols);
-				for (int i = 0; i < outMat.RowNum(); i++)
-					for (int j = 0; j < outMat.ColNum(); j++)
-						file >> outMat[i][j];
-
-				file.close();
-			}
-			else {
-				std::cerr << "Error: could not open file " << inFileName << " for reading." << std::endl;
-				return false;
-			}
-
-			return true;
-		}
-		static bool SaveToFile(const Matrix& mat, std::string inFileName)
-		{
-			std::ofstream file(inFileName);
-
-			if (file.is_open())
-			{
-				file << mat.RowNum() << " " << mat.ColNum() << std::endl;
-				for (int i = 0; i < mat.RowNum(); i++)
-				{
-					for (int j = 0; j < mat.ColNum(); j++)
-						file << mat(i, j) << " ";
-					file << std::endl;
-				}
-				file.close();
-			}
-			else {
-				std::cerr << "Error: could not create file " << inFileName << " for writing." << std::endl;
-				return false;
-			}
-
-			return true;
-		}
-
-		// Load a matrix from a CSV file (comma-separated values)
-		static bool LoadFromCSV(const std::string& filename, Matrix& outMat) {
 			std::ifstream file(filename);
 			if (!file.is_open()) {
 				std::cerr << "Error: could not open file " << filename << " for reading." << std::endl;
 				return false;
 			}
+			
+			int rows, cols;
+			file >> rows >> cols;
+			outMat.Resize(rows, cols);
+			
+			for (int i = 0; i < rows; ++i)
+				for (int j = 0; j < cols; ++j)
+					file >> outMat(i, j);
+			
+			file.close();
+			return true;
+		}
+		
+		/// @brief Save matrix to text file
+		/// @param mat Matrix to save
+		/// @param filename Path to output file
+		/// @return true if successful
+		static bool SaveToFile(const Matrix& mat, const std::string& filename)
+		{
+			std::ofstream file(filename);
+			if (!file.is_open()) {
+				std::cerr << "Error: could not create file " << filename << " for writing." << std::endl;
+				return false;
+			}
+			
+			file << mat._rows << " " << mat._cols << std::endl;
+			for (int i = 0; i < mat._rows; ++i) {
+				for (int j = 0; j < mat._cols; ++j)
+					file << mat(i, j) << " ";
+				file << std::endl;
+			}
+			
+			file.close();
+			return true;
+		}
+		
+		/// @brief Load matrix from CSV file
+		/// @param filename Path to CSV file
+		/// @param outMat Matrix to populate
+		/// @return true if successful
+		static bool LoadFromCSV(const std::string& filename, Matrix& outMat)
+		{
+			std::ifstream file(filename);
+			if (!file.is_open()) return false;
+			
 			std::vector<std::vector<Type>> data;
 			std::string line;
+			
 			while (std::getline(file, line)) {
 				std::vector<Type> row;
 				std::stringstream ss(line);
@@ -1247,255 +1284,55 @@ namespace MML
 				if (!row.empty())
 					data.push_back(row);
 			}
+			
 			file.close();
 			if (data.empty()) return false;
-			int rows = static_cast<int>(data.size());
-			int cols = static_cast<int>(data[0].size());
-			outMat.Resize(rows, cols);
-			for (int i = 0; i < rows; ++i)
-				for (int j = 0; j < cols; ++j)
-					outMat[i][j] = data[i][j];
+			
+			outMat = Matrix(data);
 			return true;
 		}
-
-		// Save a matrix to a CSV file (comma-separated values)
-		static bool SaveToCSV(const Matrix& mat, const std::string& filename) {
+		
+		/// @brief Save matrix to CSV file
+		/// @param mat Matrix to save
+		/// @param filename Path to CSV file
+		/// @return true if successful
+		static bool SaveToCSV(const Matrix& mat, const std::string& filename)
+		{
 			std::ofstream file(filename);
-			if (!file.is_open()) {
-				std::cerr << "Error: could not create file " << filename << " for writing." << std::endl;
-				return false;
-			}
-			for (int i = 0; i < mat.RowNum(); ++i) {
-				for (int j = 0; j < mat.ColNum(); ++j) {
+			if (!file.is_open()) return false;
+			
+			for (int i = 0; i < mat._rows; ++i) {
+				for (int j = 0; j < mat._cols; ++j) {
 					file << mat(i, j);
-					if (j < mat.ColNum() - 1)
-						file << ",";
+					if (j < mat._cols - 1) file << ",";
 				}
 				file << "\n";
 			}
-			file.close();
-			return true;
-		}
-
-		// Save a matrix to a simple JSON array of arrays
-		static bool SaveToJSON(const Matrix& mat, const std::string& filename) {
-			std::ofstream file(filename);
-			if (!file.is_open()) {
-				std::cerr << "Error: could not create file " << filename << " for writing." << std::endl;
-				return false;
-			}
-			file << "[";
-			for (int i = 0; i < mat.RowNum(); ++i) {
-				file << "[";
-				for (int j = 0; j < mat.ColNum(); ++j) {
-					file << mat(i, j);
-					if (j < mat.ColNum() - 1)
-						file << ",";
-				}
-				file << "]";
-				if (i < mat.RowNum() - 1)
-					file << ",";
-			}
-			file << "]\n";
-			file.close();
-			return true;
-		}
-
-		// Load a matrix from a simple JSON array of arrays (no error checking, expects valid format)
-		static bool LoadFromJSON(const std::string& filename, Matrix& outMat) {
-			std::ifstream file(filename);
-			if (!file.is_open()) {
-				std::cerr << "Error: could not open file " << filename << " for reading." << std::endl;
-				return false;
-			}
-			std::string content((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
-			file.close();
-			std::vector<std::vector<Type>> data;
-			size_t pos = 0;
-			while ((pos = content.find('[')) != std::string::npos) {
-				size_t end = content.find(']', pos);
-				if (end == std::string::npos) break;
-				std::string rowStr = content.substr(pos + 1, end - pos - 1);
-				std::vector<Type> row;
-				std::stringstream ss(rowStr);
-				std::string cell;
-				while (std::getline(ss, cell, ',')) {
-					std::stringstream cellStream(cell);
-					Type value;
-					cellStream >> value;
-					row.push_back(value);
-				}
-				if (!row.empty())
-					data.push_back(row);
-				content = content.substr(end + 1);
-			}
-			if (data.empty()) return false;
-			int rows = static_cast<int>(data.size());
-			int cols = static_cast<int>(data[0].size());
-			outMat.Resize(rows, cols);
-			for (int i = 0; i < rows; ++i)
-				for (int j = 0; j < cols; ++j)
-					outMat[i][j] = data[i][j];
-			return true;
-		}
-
-		// Save a matrix to a MATLAB .m file (as a variable assignment)
-		static bool SaveToMatlab(const Matrix& mat, const std::string& filename, const std::string& varName = "A") {
-			std::ofstream file(filename);
-			if (!file.is_open()) {
-				std::cerr << "Error: could not create file " << filename << " for writing." << std::endl;
-				return false;
-			}
-			file << varName << " = [";
-			for (int i = 0; i < mat.RowNum(); ++i) {
-				for (int j = 0; j < mat.ColNum(); ++j) {
-					file << mat(i, j);
-					if (j < mat.ColNum() - 1)
-						file << " ";
-				}
-				if (i < mat.RowNum() - 1)
-					file << "; ";
-			}
-			file << "];\n";
-			file.close();
-			return true;
-		}
-
-		// Load a matrix from a MATLAB .m file (expects a single variable assignment, e.g., A = [1 2; 3 4];)
-		// Only supports numeric types, no error checking for malformed files
-		static bool LoadFromMatlab(const std::string& filename, Matrix& outMat) {
-			std::ifstream file(filename);
-			if (!file.is_open()) {
-				std::cerr << "Error: could not open file " << filename << " for reading." << std::endl;
-				return false;
-			}
-			std::string line, content;
-			while (std::getline(file, line)) {
-				auto pos = line.find('=');
-				if (pos != std::string::npos) {
-					content = line.substr(pos + 1);
-					break;
-				}
-			}
-			file.close();
-			if (content.empty()) return false;
-			// Remove brackets and semicolons
-			content.erase(std::remove(content.begin(), content.end(), '['), content.end());
-			content.erase(std::remove(content.begin(), content.end(), ']'), content.end());
-			content.erase(std::remove(content.begin(), content.end(), ';'), content.end());
-			std::stringstream ss(content);
-			std::vector<std::vector<Type>> data;
-			std::string rowStr;
-			while (std::getline(ss, rowStr, ';')) {
-				std::stringstream rowStream(rowStr);
-				std::vector<Type> row;
-				Type value;
-				while (rowStream >> value) {
-					row.push_back(value);
-				}
-				if (!row.empty())
-					data.push_back(row);
-			}
-			if (data.empty()) return false;
-			int rows = static_cast<int>(data.size());
-			int cols = static_cast<int>(data[0].size());
-			outMat.Resize(rows, cols);
-			for (int i = 0; i < rows; ++i)
-				for (int j = 0; j < cols; ++j)
-					outMat[i][j] = data[i][j];
-			return true;
-		}
-
-		// Serialize matrix to a binary file using the portable NPY (NumPy) format
-		static bool SaveToNpy(const Matrix& mat, const std::string& filename) {
-			std::ofstream file(filename, std::ios::binary);
-			if (!file.is_open()) {
-				std::cerr << "Error: could not create file " << filename << " for writing." << std::endl;
-				return false;
-			}
-			// NPY header
-			std::string magic = "\x93NUMPY";
-			uint8_t major = 1, minor = 0;
-			std::string dtype;
-			if constexpr (std::is_same_v<Type, double>) dtype = "<f8";
-			else if constexpr (std::is_same_v<Type, float>) dtype = "<f4";
-			else if constexpr (std::is_same_v<Type, int>) dtype = "<i4";
-			else {
-				std::cerr << "Error: unsupported type for NPY serialization." << std::endl;
-				return false;
-			}
-			std::ostringstream header;
-			header << "{'descr': '" << dtype << "', 'fortran_order': False, 'shape': (" << mat.RowNum() << ", " << mat.ColNum() << "), }";
-			std::string headerStr = header.str();
-			// Pad header to 16-byte alignment
-			size_t header_len = 10 + headerStr.size();
-			size_t pad = 16 - (header_len % 16);
-			headerStr.append(pad, ' ');
-			headerStr.back() = '\n';
-			uint16_t header_size = static_cast<uint16_t>(headerStr.size());
-			// Write header
-			file.write(magic.c_str(), 6);
-			file.put(major);
-			file.put(minor);
-			file.write(reinterpret_cast<const char*>(&header_size), 2);
-			file.write(headerStr.c_str(), headerStr.size());
-			// Write data (row-major)
-			for (int i = 0; i < mat.RowNum(); ++i)
-				file.write(reinterpret_cast<const char*>(mat._data[i]), sizeof(Type) * mat.ColNum());
-			file.close();
-			return true;
-		}
-
-		// Load matrix from a binary NPY (NumPy) file
-		static bool LoadFromNpy(const std::string& filename, Matrix& outMat) {
-			std::ifstream file(filename, std::ios::binary);
-			if (!file.is_open()) {
-				std::cerr << "Error: could not open file " << filename << " for reading." << std::endl;
-				return false;
-			}
-			char magic[6];
-			file.read(magic, 6);
-			if (std::string(magic, 6) != "\x93NUMPY") return false;
-			uint8_t major = file.get();
-			uint8_t minor = file.get();
-			uint16_t header_size;
-			file.read(reinterpret_cast<char*>(&header_size), 2);
-			std::string header(header_size, ' ');
-			file.read(&header[0], header_size);
-			// Parse shape
-			size_t pos1 = header.find('(');
-			size_t pos2 = header.find(')', pos1);
-			if (pos1 == std::string::npos || pos2 == std::string::npos) return false;
-			std::string shape = header.substr(pos1 + 1, pos2 - pos1 - 1);
-			int rows = 0, cols = 0;
-			std::replace(shape.begin(), shape.end(), ',', ' ');
-			std::istringstream iss(shape);
-			iss >> rows >> cols;
-			if (rows <= 0 || cols <= 0) return false;
-			outMat.Resize(rows, cols);
-			// Read data
-			for (int i = 0; i < rows; ++i)
-				file.read(reinterpret_cast<char*>(outMat._data[i]), sizeof(Type) * cols);
+			
 			file.close();
 			return true;
 		}
 	};
 
-	//////////////////////               Default Matrix typdefs         ////////////////((////
-	typedef Matrix<int>     MatrixInt;
-	typedef Matrix<float>   MatrixFlt;
-	typedef Matrix<double>  MatrixDbl;
-	typedef Matrix<Complex> MatrixComplex;
+	//////////////////////               Default Matrix typedefs       //////////////////////
+	
+	// Common type aliases
+	typedef Matrix<int>     MatrixInt;      ///< Integer matrix
+	typedef Matrix<float>   MatrixFlt;      ///< Single-precision matrix
+	typedef Matrix<double>  MatrixDbl;      ///< Double-precision matrix
+	typedef Matrix<Complex> MatrixComplex;  ///< Complex matrix
 
-	typedef Matrix<int>     MatI;
-	typedef Matrix<float>   MatF;
-	typedef Matrix<double>  MatD;
-	typedef Matrix<Complex> MatC;
+	// Short aliases
+	typedef Matrix<int>     MatI;   ///< Short alias for MatrixInt
+	typedef Matrix<float>   MatF;   ///< Short alias for MatrixFlt
+	typedef Matrix<double>  MatD;   ///< Short alias for MatrixDbl
+	typedef Matrix<Complex> MatC;   ///< Short alias for MatrixComplex
 
-	// Verify noexcept move operations enable STL optimizations
+	// Verify noexcept move operations
 	static_assert(std::is_nothrow_move_constructible_v<Matrix<double>>,
 	              "Matrix<double> should be nothrow move constructible");
 	static_assert(std::is_nothrow_move_assignable_v<Matrix<double>>,
 	              "Matrix<double> should be nothrow move assignable");
 }
-#endif
+
+#endif // MML_MATRIX_H

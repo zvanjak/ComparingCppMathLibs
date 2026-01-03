@@ -1,4 +1,16 @@
-﻿#if !defined MML_COORD_TRANSF_2D_H
+﻿///////////////////////////////////////////////////////////////////////////////////////////
+///                         MinimalMathLibrary (MML)                                  ///
+///                                                                                   ///
+///  File:        CoordTransf2D.h                                                     ///
+///  Description: 2D coordinate transformations (Polar, rotation, scaling)            ///
+///               Translation, reflection, and composite transformations              ///
+///                                                                                   ///
+///  Copyright:   (c) 2024-2025 Zvonimir Vanjak                                       ///
+///  License:     Licensed under MML dual-license (see LICENSE.md)                    ///
+///               - Free for non-commercial use                                       ///
+///               - Commercial license available                                      ///
+///////////////////////////////////////////////////////////////////////////////////////////
+#if !defined MML_COORD_TRANSF_2D_H
 #define MML_COORD_TRANSF_2D_H
 
 #include "MMLBase.h"

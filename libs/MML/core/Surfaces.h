@@ -1,3 +1,15 @@
+///////////////////////////////////////////////////////////////////////////////////////////
+///                         MinimalMathLibrary (MML)                                  ///
+///                                                                                   ///
+///  File:        Surfaces.h                                                          ///
+///  Description: Parametric surface classes (2D parameter domain to 3D)              ///
+///               Normal vectors, surface area, Gaussian/mean curvature               ///
+///                                                                                   ///
+///  Copyright:   (c) 2024-2025 Zvonimir Vanjak                                       ///
+///  License:     Licensed under MML dual-license (see LICENSE.md)                    ///
+///               - Free for non-commercial use                                       ///
+///               - Commercial license available                                      ///
+///////////////////////////////////////////////////////////////////////////////////////////
 #if !defined  MML_CURVES_SURFACES_H
 #define MML_CURVES_SURFACES_H
 
@@ -13,7 +25,6 @@
 
 #include "core/Derivation.h"
 
-using namespace MML;
 using namespace MML::Utils;
 using namespace MML::Derivation;
 
@@ -270,7 +281,7 @@ namespace MML
 				// check that the uAxis and vAxis are orthogonal to the normal
 				if (!normal.IsPerpendicularTo(uAxis) || !normal.IsPerpendicularTo(vAxis))
 				{
-					throw std::invalid_argument("uAxis and vAxis must be orthogonal to the normal.");
+					throw GeometryError("uAxis and vAxis must be orthogonal to the normal.");
 				}
 			}
 			// this ctor gets only one local axis direction, the other is computed as cross product with normal
@@ -279,12 +290,12 @@ namespace MML
 				// first we have to make sure that the uAxisDirection is not parallel to the normal
 				if (normal.IsParallelTo(uAxisDirection))
 				{
-					throw std::invalid_argument("uAxisDirection must not be parallel to the normal.");
+					throw GeometryError("uAxisDirection must not be parallel to the normal.");
 				}
 				// then we have to project uAxisDirection onto the plane defined by point and normal
 				_point = point;
 				_normal = normal.Normalized();
-				Vec3Cart uAxis = uAxisDirection - (ScalarProduct(uAxisDirection, _normal) * _normal);
+				Vec3Cart uAxis = uAxisDirection - (uAxisDirection.ScalarProduct(_normal) * _normal);
 
 				// now we can compute the vAxis as cross product of normal and uAxis
 				_vAxis = VectorProduct(_normal, uAxis).Normalized();
@@ -327,12 +338,12 @@ namespace MML
 			}
 		};
 
-		class Cylinder : public ISurfaceCartesian
+		class CylinderSurface : public ISurfaceCartesian
 		{
 			Real _R, _H;
 		public:
-			Cylinder() : _R(1), _H(1) {}
-			Cylinder(Real R, Real H) : _R(R), _H(H) {}
+			CylinderSurface() : _R(1), _H(1) {}
+			CylinderSurface(Real R, Real H) : _R(R), _H(H) {}
 
 			Real getMinU() const { return 0; }
 			Real getMaxU() const { return 2 * Constants::PI; }
