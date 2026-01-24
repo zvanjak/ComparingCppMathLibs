@@ -40,6 +40,7 @@ endif()
 target_include_directories(SpeedComparison PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}
     ${CMAKE_SOURCE_DIR}/libs/MML
+    ${CMAKE_SOURCE_DIR}/libs/MML/mml
 )
 
 # ==========================================================================
