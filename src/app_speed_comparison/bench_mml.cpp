@@ -3,12 +3,12 @@
 #include <random>
 
 #include "bench_interface.h"
-#include "MMLBase.h"
-#include "base/Vector.h"
-#include "base/VectorTypes.h"
-#include "base/Matrix.h"
-#include "core/LinAlgEqSolvers.h"
-#include "algorithms/EigenSystemSolvers.h"
+#include "mml/MMLBase.h"
+#include "mml/base/Vector.h"
+#include "mml/base/VectorTypes.h"
+#include "mml/base/Matrix.h"
+#include "mml/core/LinAlgEqSolvers.h"
+#include "mml/algorithms/EigenSystemSolvers.h"
 
 using namespace MML;
 
