@@ -5,7 +5,7 @@
 ///  Description: Tensor classes for multi-linear algebra                             ///
 ///               Rank-2, Rank-3, Rank-4 tensors with index notation                  ///
 ///                                                                                   ///
-///  Copyright:   (c) 2024-2025 Zvonimir Vanjak                                       ///
+///  Copyright:   (c) 2024-2026 Zvonimir Vanjak                                       ///
 ///  License:     Licensed under MML dual-license (see LICENSE.md)                    ///
 ///               - Free for non-commercial use                                       ///
 ///               - Commercial license available                                      ///
@@ -21,6 +21,11 @@
 
 #include "base/VectorN.h"
 #include "base/MatrixNM.h"
+
+// Standard headers - include what we use
+#include <iomanip>
+#include <initializer_list>
+#include <iostream>
 
 namespace MML
 {
@@ -413,7 +418,7 @@ namespace MML
 	template <int N>
 	class Tensor5 : public ITensor5<N>
 	{
-		Real _coeff[N][N][N][N][N];
+		Real _coeff[N][N][N][N][N] = { 0 };
 	public:
 		int _numContravar;
 		int _numCovar;

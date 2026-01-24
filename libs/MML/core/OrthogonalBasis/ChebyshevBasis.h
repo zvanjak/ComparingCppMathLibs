@@ -5,7 +5,7 @@
 ///  Description: Chebyshev polynomial basis functions (first and second kind)        ///
 ///               Orthogonal on [-1, 1] with weight w(x) = 1/√(1-x²)                 ///
 ///                                                                                   ///
-///  Copyright:   (c) 2024-2025 Zvonimir Vanjak                                       ///
+///  Copyright:   (c) 2024-2026 Zvonimir Vanjak                                       ///
 ///  License:     Licensed under MML dual-license (see LICENSE.md)                    ///
 ///               - Free for non-commercial use                                       ///
 ///               - Commercial license available                                      ///

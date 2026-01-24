@@ -5,7 +5,7 @@
 ///  Description: Console output utilities for vectors, matrices, functions           ///
 ///               Formatted printing with precision and alignment control             ///
 ///                                                                                   ///
-///  Copyright:   (c) 2024-2025 Zvonimir Vanjak                                       ///
+///  Copyright:   (c) 2024-2026 Zvonimir Vanjak                                       ///
 ///  License:     Licensed under MML dual-license (see LICENSE.md)                    ///
 ///               - Free for non-commercial use                                       ///
 ///               - Commercial license available                                      ///
@@ -28,6 +28,51 @@
 #include "../base/Vector.h"
 
 namespace MML {
+
+	///////////////////////////       UTF-8 HELPERS       ///////////////////////////
+
+	/// @brief Namespace for UTF-8 safe string operations in console printing
+	namespace Utf8 {
+		/// @brief Repeat a string (possibly multi-byte) a given number of times.
+		///
+		/// This function correctly handles UTF-8 multi-byte characters like box-drawing
+		/// characters (─, ═, ━, etc.) which are 3 bytes each.
+		///
+		/// @param str The string to repeat (can be multi-byte UTF-8 character)
+		/// @param count Number of times to repeat
+		/// @return Concatenated string
+		inline std::string repeatString(const std::string& str, size_t count) {
+			if (str.empty() || count == 0) return "";
+			std::string result;
+			result.reserve(str.size() * count);
+			for (size_t i = 0; i < count; ++i) {
+				result += str;
+			}
+			return result;
+		}
+
+		/// @brief Check if a string represents exactly one display character.
+		///
+		/// A display character can be:
+		/// - 1 byte: ASCII (0x00-0x7F)
+		/// - 2 bytes: UTF-8 (0xC0-0xDF lead byte)
+		/// - 3 bytes: UTF-8 (0xE0-0xEF lead byte) - most box-drawing chars
+		/// - 4 bytes: UTF-8 (0xF0-0xF7 lead byte)
+		///
+		/// @param str The string to check
+		/// @return true if the string is exactly one UTF-8 display character
+		inline bool isSingleDisplayChar(const std::string& str) {
+			if (str.empty()) return false;
+			unsigned char lead = static_cast<unsigned char>(str[0]);
+			size_t expectedLen = 1;
+			if ((lead & 0x80) == 0x00) expectedLen = 1;       // ASCII
+			else if ((lead & 0xE0) == 0xC0) expectedLen = 2;  // 2-byte
+			else if ((lead & 0xF0) == 0xE0) expectedLen = 3;  // 3-byte (box-drawing)
+			else if ((lead & 0xF8) == 0xF0) expectedLen = 4;  // 4-byte
+			else return false; // Invalid lead byte
+			return str.size() == expectedLen;
+		}
+	} // namespace Utf8
 
 	///////////////////////////       MODERN API       ///////////////////////////
 
@@ -625,15 +670,15 @@ namespace MML {
 			os << "</table>\n";
 		}
 
-		// Helper: print horizontal line for borders
+		// Helper: print horizontal line for borders (UTF-8 safe)
 		void printHorizontalLine(std::ostream& os, const std::string& left, const std::string& horiz, const std::string& cross,
 								 const std::string& right) const {
 			os << left;
-			os << std::string(static_cast<size_t>(m_tagFormat.width() + 2), horiz[0]);
+			os << Utf8::repeatString(horiz, static_cast<size_t>(m_tagFormat.width() + 2));
 
 			for (size_t i = 0; i < m_columnFormats.size(); ++i) {
 				os << cross;
-				os << std::string(static_cast<size_t>(m_columnFormats[i].width() + 2), horiz[0]);
+				os << Utf8::repeatString(horiz, static_cast<size_t>(m_columnFormats[i].width() + 2));
 			}
 
 			os << right << "\n";
@@ -787,6 +832,7 @@ namespace MML {
 		}
 
 	private:
+		// Helper: print horizontal line for borders (UTF-8 safe)
 		void printHorizontalLine(std::ostream& os, const std::string& left, const std::string& horiz, const std::string& cross,
 								 const std::string& right) const {
 			os << left;
@@ -794,7 +840,7 @@ namespace MML {
 			for (size_t i = 0; i < m_formats.size(); ++i) {
 				if (i > 0)
 					os << cross;
-				os << std::string(static_cast<size_t>(m_formats[i].width() + 2), horiz[0]);
+				os << Utf8::repeatString(horiz, static_cast<size_t>(m_formats[i].width() + 2));
 			}
 
 			os << right << "\n";

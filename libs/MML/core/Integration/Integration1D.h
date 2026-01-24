@@ -5,7 +5,7 @@
 ///  Description: 1D numerical integration (Trapezoidal, Simpson, Romberg)            ///
 ///               Adaptive quadrature with error control                              ///
 ///                                                                                   ///
-///  Copyright:   (c) 2024-2025 Zvonimir Vanjak                                       ///
+///  Copyright:   (c) 2024-2026 Zvonimir Vanjak                                       ///
 ///  License:     Licensed under MML dual-license (see LICENSE.md)                    ///
 ///               - Free for non-commercial use                                       ///
 ///               - Commercial license available                                      ///
@@ -16,6 +16,7 @@
 #include <vector>
 
 #include "MMLBase.h"
+#include "IntegrationBase.h"
 
 #include "interfaces/IFunction.h"
 

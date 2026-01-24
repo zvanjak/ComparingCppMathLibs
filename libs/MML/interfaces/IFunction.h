@@ -5,7 +5,7 @@
 ///  Description: Function interface hierarchy (IRealFunction, IVectorFunction, etc.) ///
 ///               Abstract base classes for all function types in MML                 ///
 ///                                                                                   ///
-///  Copyright:   (c) 2024-2025 Zvonimir Vanjak                                       ///
+///  Copyright:   (c) 2024-2026 Zvonimir Vanjak                                       ///
 ///  License:     Licensed under MML dual-license (see LICENSE.md)                    ///
 ///               - Free for non-commercial use                                       ///
 ///               - Commercial license available                                      ///
@@ -48,6 +48,8 @@
 
 #include "base/Vector.h"
 #include "base/VectorN.h"
+
+#include <vector>
 
 namespace MML
 {
@@ -318,7 +320,25 @@ namespace MML
 		std::vector<VectorN<Real, N>> GetTrace(double t1, double t2, int numPoints) const
 		{
 			std::vector<VectorN<Real, N>> ret;
-                        Real deltaT = (t2 - t1) / (numPoints - 1);
+			if (numPoints <= 0)
+				return ret;
+			ret.reserve(static_cast<size_t>(numPoints));
+
+			const Real tStart = static_cast<Real>(t1);
+			if (numPoints == 1)
+			{
+				ret.push_back((*this)(tStart));
+				return ret;
+			}
+
+			const Real tEnd = static_cast<Real>(t2);
+			const Real deltaT = (tEnd - tStart) / (numPoints - 1);
+			for (int i = 0; i < numPoints; i++)
+			{
+				const Real t = tStart + static_cast<Real>(i) * deltaT;
+				ret.push_back((*this)(t));
+			}
+			return ret;
 		}
 
 		virtual ~IParametricCurve() {}
@@ -343,7 +363,7 @@ namespace MML
 			 * @param params External parameter vector
 			 * @return Point on the curve
 			 */
-			virtual VectorN<Real, N> operator()(Real t, const Vector<Real> &params) = 0;
+			virtual VectorN<Real, N> operator()(Real t, const Vector<Real> &params) const = 0;
 	};
 
 	//////////////////////////////////////////////////////////////////////

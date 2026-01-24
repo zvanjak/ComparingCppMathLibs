@@ -5,7 +5,7 @@
 ///  Description: Parametric curve classes (2D, 3D, space curves)                     ///
 ///               Arc length, curvature, torsion, Frenet frame calculations           ///
 ///                                                                                   ///
-///  Copyright:   (c) 2024-2025 Zvonimir Vanjak                                       ///
+///  Copyright:   (c) 2024-2026 Zvonimir Vanjak                                       ///
 ///  License:     Licensed under MML dual-license (see LICENSE.md)                    ///
 ///               - Free for non-commercial use                                       ///
 ///               - Commercial license available                                      ///
@@ -20,17 +20,19 @@
 #include "base/Vector.h"
 
 #include "base/Function.h"
-#include "base/Geometry3D.h"
+#include "mml/base/Geometry/Geometry3D.h"
 
 #include "core/Derivation.h"
 #include "core/Integration/PathIntegration.h"
+
 
 namespace MML
 {
 	namespace Curves
 	{
 		/////////////////////////////              CARTESIAN PLANAR CURVES                  ///////////////////////////////
-		// abstract class, providing basic Cartesian curves formulas in 2D
+		/// @brief Abstract base class for Cartesian planar curves (2D)
+		/// @details Provides tangent and normal vector calculations using numerical derivatives
 		class ICurveCartesian2D : public IParametricCurve<2>
 		{
 		public:
@@ -52,6 +54,8 @@ namespace MML
 			}
 		};
 
+		/// @brief Circle curve in 2D Cartesian coordinates
+		/// @details Parametrized as (x,y) = center + r(cos(t), sin(t)), t∈[0,2π]
 		class Circle2DCurve : public ICurveCartesian2D
 		{
 			Real _radius;
@@ -69,6 +73,8 @@ namespace MML
 			}
 		};
 
+		/// @brief Logarithmic (exponential) spiral curve
+		/// @details r(t) = c·e^(λt) with λ < 0, parametrized as (e^(λt)cos(t), e^(λt)sin(t))
 		class LogSpiralCurve : public ICurveCartesian2D
 		{
 			Real _lambda, _c;
@@ -88,6 +94,8 @@ namespace MML
 			VectorN<Real, 2> operator()(Real t) const { return MML::VectorN<Real, 2>{exp(_lambda * t)* cos(t), exp(_lambda * t)* sin(t)}; }
 		};
 
+		/// @brief Lemniscate of Gerono curve (figure-eight curve)
+		/// @details Parametrized as (cos(t)/(1+sin²(t)), sin(t)cos(t)/(1+sin²(t)))
 		class LemniscateCurve : public ICurveCartesian2D
 		{
 		public:
@@ -97,6 +105,8 @@ namespace MML
 			VectorN<Real, 2> operator()(Real t) const { return MML::VectorN<Real, 2>{cos(t) / (1 + sin(t) * sin(t)), sin(t)* cos(t) / (1 + sin(t) * sin(t))}; }
 		};
 
+		/// @brief Deltoid (tricuspid hypocycloid) curve
+		/// @details Three-cusped curve traced by point on circle rolling inside larger circle
 		class DeltoidCurve : public ICurveCartesian2D
 		{
 			int _n;
@@ -110,6 +120,8 @@ namespace MML
 			VectorN<Real, 2> operator()(Real t) const { return MML::VectorN<Real, 2>{2 * _n * cos(t) * (1 + cos(t)), 2 * _n * sin(t) * (1 - cos(t))}; }
 		};
 
+		/// @brief Astroid (four-cusped hypocycloid) curve
+		/// @details Star-shaped curve with parametrization (c·cos³(t), c·sin³(t)), c > 0
 		class AstroidCurve : public ICurveCartesian2D
 		{
 			Real _c;
@@ -125,6 +137,8 @@ namespace MML
 			VectorN<Real, 2> operator()(Real t) const { return MML::VectorN<Real, 2>{_c* cos(t)* cos(t)* cos(t), _c* sin(t)* sin(t)* sin(t)}; }
 		};
 
+		/// @brief Epitrochoid curve (generalized epicycloid)
+		/// @details Curve traced by point attached to circle rolling outside another circle
 		class EpitrochoidCurve : public ICurveCartesian2D
 		{
 			Real _radius, _c;
@@ -139,6 +153,8 @@ namespace MML
 			VectorN<Real, 2> operator()(Real t) const { return MML::VectorN<Real, 2>{cos(t) - _c * cos(_n * t), sin(t) - _c * sin(_n * t) }; }
 		};
 
+		/// @brief Archimedean spiral curve
+		/// @details Linear spiral with constant separation between turns, r = a·t
 		class ArchimedeanSpiralCurve : public ICurveCartesian2D
 		{
 			Real _a;
@@ -154,8 +170,8 @@ namespace MML
 
 
 		/////////////////////////////               POLAR PLANAR CURVES                  ///////////////////////////////
-		// abstract class, providing basic polar curves formulas in 2D
-		// QUESTION - does it returns polar coords???
+		/// @brief Abstract base class for polar planar curves (2D)
+		/// @details Provides tangent and normal vector calculations in polar coordinates
 		class ICurvePolar2D : public IParametricCurve<2>
 		{
 		public:
@@ -177,6 +193,8 @@ namespace MML
 			}
 		};
 
+		/// @brief Circle curve in polar coordinates
+		/// @details Returns (r, θ) with constant radius r, varying angle θ∈[0,2π]
 		class Circle2DCurvePolar : public ICurvePolar2D
 		{
 			Real _radius;
@@ -194,22 +212,29 @@ namespace MML
 		};
 
 		///////////////////////////////             CARTESIAN SPACE CURVES                  ///////////////////////////////
-		// abstract class, providing basic curve formulas in 3D
+		/// @brief Abstract base class for 3D Cartesian space curves
+		/// @details Provides Frenet-Serret frame (tangent, normal, binormal), curvature, torsion
 		class ICurveCartesian3D : public IParametricCurve<3>
 		{
 		public:
+			/// @brief Get tangent vector at parameter t
+			/// @param t Parameter value
+			/// @return Tangent vector r'(t)
 			Vec3Cart getTangent(Real t) const
 			{
 				return Derivation::DeriveCurve<3>(*this, t, nullptr);
 			}
+			/// @brief Get unit tangent vector T(t) = r'(t)/|r'(t)|
 			Vec3Cart getTangentUnit(Real t) const
 			{
 				return getTangent(t).GetAsUnitVector();
 			}
+			/// @brief Get second derivative (acceleration) vector r''(t)
 			Vec3Cart getNormal(Real t) const
 			{
 				return Derivation::DeriveCurveSec<3>(*this, t, nullptr);
 			}
+			/// @brief Get principal normal unit vector N(t) (perpendicular to tangent)
 			Vec3Cart getNormalUnit(Real t) const
 			{
 				// Principal normal via Frenet formula
@@ -220,6 +245,7 @@ namespace MML
 
 				return Vec3Cart(res_vec / (y_der_1.NormL2() * vec_prod1.NormL2()));
 			}
+			/// @brief Get binormal unit vector B(t) = T(t) × N(t)
 			Vec3Cart getBinormal(Real t) const
 			{
 				// Binormal: (r' × r'') / |r' × r''|
@@ -229,6 +255,7 @@ namespace MML
 				return Vec3Cart(vec_prod1 / vec_prod1.NormL2());
 			}
 
+			/// @brief Get curvature vector κ(t)·N(t)
 			Vec3Cart getCurvatureVector(Real t) const
 			{
 				Vec3Cart y_der_1 = getTangent(t);
@@ -240,6 +267,7 @@ namespace MML
 				return vec2 / res1;
 			}
 			
+			/// @brief Get scalar curvature κ(t) = |r'×r''| / |r'|³
 			virtual Real getCurvature(Real t) const
 			{
 				Vec3Cart y_der_1 = getTangent(t);
@@ -253,6 +281,7 @@ namespace MML
 
 				return res1 * res2;
 			}
+			/// @brief Get torsion τ(t) = (r'×r'')·r''' / |r'×r''|² (twist of curve)
 			virtual Real getTorsion( Real t) const
 			{
 				Vec3Cart r_prime = getTangent(t); // First derivative
@@ -266,19 +295,27 @@ namespace MML
 				return numerator / denominator;
 			}
 
+			/// @brief Get osculating plane at t (contains tangent and normal)
 			virtual Plane3D getOsculationPlane(Real t) const
 			{
 				return Plane3D(Vector3Cartesian((*this)(t)).getAsPoint(), Vector3Cartesian(getNormal(t)));
 			}
+			/// @brief Get normal plane at t (perpendicular to tangent)
 			virtual Plane3D getNormalPlane(Real t) const
 			{
 				return Plane3D(Vector3Cartesian((*this)(t)).getAsPoint(), Vector3Cartesian(getTangentUnit(t)));
 			}
+			/// @brief Get rectifying plane at t (contains tangent and binormal)
 			virtual Plane3D getRectifyingPlane(Real t) const
 			{
 				return Plane3D(Vector3Cartesian((*this)(t)).getAsPoint(), Vector3Cartesian(getBinormal(t)));
 			}
 
+			/// @brief Get Frenet-Serret moving frame (T, N, B) at parameter t
+			/// @param t Parameter value
+			/// @param[out] tangent Unit tangent vector
+			/// @param[out] normal Principal normal vector
+			/// @param[out] binormal Binormal vector
 			void getMovingTrihedron(Real t, Vector3Cartesian& tangent, Vector3Cartesian& normal, Vector3Cartesian& binormal)
 			{
 				tangent = Vector3Cartesian(getTangentUnit(t));
@@ -286,6 +323,11 @@ namespace MML
 				binormal = Vector3Cartesian(getBinormal(t));
 			}
 
+			/// @brief Check if curve is parametrized by arc length
+			/// @param t1 Start parameter
+			/// @param t2 End parameter
+			/// @param numPoints Number of test points
+			/// @return true if |r'(t)| ≈ 1 everywhere (natural parametrization)
 			bool isArcLengthParametrized(Real t1, Real t2, int numPoints = 100) const
 			{
 				Real delta = (t2 - t1) / numPoints;
@@ -299,7 +341,8 @@ namespace MML
 			}
 		};
 
-		// concrete class, that can be initialized with function pointers or lambdas
+		/// @brief Generic 3D Cartesian curve from function pointer or lambda
+		/// @details Allows creation of custom curves without subclassing
 		class CurveCartesian3D : public ICurveCartesian3D
 		{
 			Real _minT;
@@ -317,7 +360,8 @@ namespace MML
 			virtual VectorN<Real, 3> operator()(Real x) const { return _func(x); }
 		};
 
-		// example curves
+		/// @brief Straight line segment in 3D
+		/// @details Parametrized as r(t) = p + t·v, with starting point and direction
 		class LineCurve : public ICurveCartesian3D
 		{
 			Line3D  _line;
@@ -348,6 +392,8 @@ namespace MML
 			}
 		};
 
+		/// @brief Circle in 3D XY-plane (z=const)
+		/// @details Parametrized as (center.x+r·cos(t), center.y+r·sin(t), center.z)
 		class Circle3DXYCurve : public ICurveCartesian3D {
 			Real _radius;
 			Pnt3Cart _center;
@@ -364,6 +410,8 @@ namespace MML
 			}
 		};
 
+		/// @brief Circle in 3D XZ-plane (y=const)
+		/// @details Parametrized as (center.x+r·cos(t), center.y, center.z+r·sin(t))
 		class Circle3DXZCurve : public ICurveCartesian3D {
 			Real _radius;
 			Pnt3Cart _center;
@@ -380,6 +428,8 @@ namespace MML
 			}
 		};
 
+		/// @brief Circle in 3D YZ-plane (x=const)
+		/// @details Parametrized as (center.x, center.y+r·cos(t), center.z+r·sin(t))
 		class Circle3DYZCurve : public ICurveCartesian3D {
 			Real _radius;
 			Pnt3Cart _center;
@@ -396,7 +446,8 @@ namespace MML
 			}
 		};
 
-		// General circle, lying in plane with given normal, with given center position
+		/// @brief General circle in 3D lying in arbitrary plane
+		/// @details Circle with given radius, center, and plane normal vector
 		class Circle3DCurve : public ICurveCartesian3D {
 			Real _radius;
 			Vec3Cart _normal;
@@ -426,6 +477,8 @@ namespace MML
 			}
 		};
 
+		/// @brief Circular helix curve
+		/// @details Parametrized as (r·cos(t), r·sin(t), b·t) with constant curvature and torsion
 		class HelixCurve : public ICurveCartesian3D
 		{
 			Real _radius, _b;
@@ -440,10 +493,14 @@ namespace MML
 				return MML::VectorN<Real, 3>{_radius * cos(t), _radius * sin(t), _b * t}; 
 			}
 
+			/// @brief Get constant curvature κ = r/(r²+b²)
 			Real getCurvature(Real t) const { return _radius / (POW2(_radius) + POW2(_b)); }
+			/// @brief Get constant torsion τ = b/(r²+b²)
 			Real getTorsion(Real t) const { return _b / (POW2(_radius) + POW2(_b)); }
 		};
 
+		/// @brief Twisted cubic space curve
+		/// @details Parametrized as (t, t², t³), simplest non-planar algebraic curve
 		class TwistedCubicCurve : public ICurveCartesian3D
 		{
 		public:
@@ -453,6 +510,8 @@ namespace MML
 			VectorN<Real, 3> operator()(Real t) const { return MML::VectorN<Real, 3>{t, t* t, t* t* t}; }
 		};
 
+		/// @brief Toroidal spiral curve winding around a torus
+		/// @details Parametrized curve on torus surface with n windings
 		class ToroidalSpiralCurve : public ICurveCartesian3D
 		{
 			int _n;

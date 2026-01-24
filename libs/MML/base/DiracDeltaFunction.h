@@ -5,7 +5,7 @@
 ///  Description: Dirac delta function approximations for discrete sampling           ///
 ///               Gaussian and sinc approximations for numerical integration          ///
 ///                                                                                   ///
-///  Copyright:   (c) 2024-2025 Zvonimir Vanjak                                       ///
+///  Copyright:   (c) 2024-2026 Zvonimir Vanjak                                       ///
 ///  License:     Licensed under MML dual-license (see LICENSE.md)                    ///
 ///               - Free for non-commercial use                                       ///
 ///               - Commercial license available                                      ///
@@ -58,17 +58,18 @@ namespace MML
 	/// @brief Gaussian approximation of Dirac delta.
 	/// @details Uses normalized Gaussian: δ_N(x) = N/√(2π) · exp(-N²x²/2)
 	///          This is a smooth approximation with exponential decay.
+	///          Integrates to 1 for all N.
 	class DiracExp : public DiracFunction
 	{
 	public:
 		/// @brief Constructs Gaussian approximation.
-		/// @param N Sharpness parameter (standard deviation ~ 1/N)
+		/// @param N Sharpness parameter (standard deviation = 1/N)
 		DiracExp(int N) : DiracFunction(N) {}
 
 		/// @brief Evaluates the Gaussian approximation.
 		/// @param x Point to evaluate
-		/// @return N/√(2π) · exp(-N²x²)
-		Real operator()(const Real x) const { return _N / sqrt(2 * Constants::PI) * exp(-x * x * _N * _N); }
+		/// @return N/√(2π) · exp(-N²x²/2)
+		Real operator()(const Real x) const { return _N / std::sqrt(2 * Constants::PI) * std::exp(-x * x * _N * _N / 2.0); }
 	};
 
 	/// @brief Lorentzian (Cauchy) approximation of Dirac delta.
@@ -90,7 +91,7 @@ namespace MML
 	/// @brief Sinc function approximation of Dirac delta.
 	/// @details Uses sinc function: δ_N(x) = sin(Nx) / (πx)
 	///          Oscillates and decays slowly. Common in Fourier analysis.
-	/// @note Has singularity at x = 0 (returns limit value Nx/πx = N/π)
+	///          At x = 0, returns the limit value N/π.
 	class DiracSin : public DiracFunction
 	{
 	public:
@@ -99,9 +100,13 @@ namespace MML
 		DiracSin(int N) : DiracFunction(N) {}
 
 		/// @brief Evaluates the sinc approximation.
-		/// @param x Point to evaluate (x ≠ 0)
-		/// @return sin(Nx) / (πx)
-		Real operator()(const Real x) const { return sin(_N * x) / (Constants::PI * x); }
+		/// @param x Point to evaluate
+		/// @return sin(Nx) / (πx), or N/π when x = 0
+		Real operator()(const Real x) const { 
+			if (std::abs(x) < 1e-15)  // Handle x ≈ 0: lim(x→0) sin(Nx)/(πx) = N/π
+				return static_cast<Real>(_N) / Constants::PI;
+			return std::sin(_N * x) / (Constants::PI * x); 
+		}
 	};
 }
 

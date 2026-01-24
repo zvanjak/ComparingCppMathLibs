@@ -5,7 +5,7 @@
 ///  Description: Hermite polynomial basis functions                                  ///
 ///               Orthogonal on (-∞, ∞) with weight w(x) = e^(-x²)                    ///
 ///                                                                                   ///
-///  Copyright:   (c) 2024-2025 Zvonimir Vanjak                                       ///
+///  Copyright:   (c) 2024-2026 Zvonimir Vanjak                                       ///
 ///  License:     Licensed under MML dual-license (see LICENSE.md)                    ///
 ///               - Free for non-commercial use                                       ///
 ///               - Commercial license available                                      ///

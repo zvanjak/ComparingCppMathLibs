@@ -5,7 +5,7 @@
 ///  Description: Function wrappers for scalar and vector functions                   ///
 ///               Lambda adapters, composition, and evaluation utilities              ///
 ///                                                                                   ///
-///  Copyright:   (c) 2024-2025 Zvonimir Vanjak                                       ///
+///  Copyright:   (c) 2024-2026 Zvonimir Vanjak                                       ///
 ///  License:     Licensed under MML dual-license (see LICENSE.md)                    ///
 ///               - Free for non-commercial use                                       ///
 ///               - Commercial license available                                      ///
@@ -14,6 +14,7 @@
 #define MML_FUNCTION_H
 
 #include "MMLBase.h"
+#include "MMLExceptions.h"
 
 #include "interfaces/IFunction.h"
 
@@ -273,14 +274,14 @@ namespace MML
 		/// @param x First parameter
 		/// @param y Second parameter
 		/// @return Point on surface σ(x, y)
-		/// @throws std::domain_error if parameters are out of domain
+		/// @throws DomainError if parameters are out of domain
 		VectorN<Real, N> operator()(Real x, Real y) const override
 		{
 			if (x < _minX || x > _maxX)
-				throw std::domain_error("ParametricSurface: x out of domain");
+				throw DomainError("ParametricSurface: x out of domain");
 			Real y_min = _y1(x), y_max = _y2(x);
 			if (y < y_min || y > y_max)
-				throw std::domain_error("ParametricSurface: y out of domain for given x");
+				throw DomainError("ParametricSurface: y out of domain for given x");
 			return _func(x, y);
 		}
 

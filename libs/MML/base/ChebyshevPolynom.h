@@ -4,7 +4,7 @@
 ///  File:        ChebyshevPolynom.h                                                  ///
 ///  Description: Chebyshev polynomial evaluation (first and second kind)             ///
 ///                                                                                   ///
-///  Copyright:   (c) 2024-2025 Zvonimir Vanjak                                       ///
+///  Copyright:   (c) 2024-2026 Zvonimir Vanjak                                       ///
 ///  License:     Licensed under MML dual-license (see LICENSE.md)                    ///
 ///               - Free for non-commercial use                                       ///
 ///               - Commercial license available                                      ///
@@ -13,8 +13,7 @@
 #define MML_CHEBYSHEV_POLYNOM_H
 
 #include "../MMLBase.h"
-
-#include <stdexcept>
+#include "../MMLExceptions.h"
 
 namespace MML
 {
@@ -36,11 +35,11 @@ namespace MML
 	/// @param n Polynomial degree (must be non-negative)
 	/// @param x Evaluation point
 	/// @return Value of T_n(x)
-	/// @throws std::invalid_argument if n < 0
+	/// @throws ArgumentError if n < 0
 	inline Real ChebyshevT(int n, Real x)
 	{
 		if (n < 0)
-			throw std::invalid_argument("ChebyshevT: n must be non-negative");
+			throw ArgumentError("ChebyshevT: n must be non-negative");
 		
 		if (n == 0) return 1.0;
 		if (n == 1) return x;
@@ -75,11 +74,11 @@ namespace MML
 	/// @param n Polynomial degree (must be non-negative)
 	/// @param x Evaluation point
 	/// @return Value of U_n(x)
-	/// @throws std::invalid_argument if n < 0
+	/// @throws ArgumentError if n < 0
 	inline Real ChebyshevU(int n, Real x)
 	{
 		if (n < 0)
-			throw std::invalid_argument("ChebyshevU: n must be non-negative");
+			throw ArgumentError("ChebyshevU: n must be non-negative");
 		
 		if (n == 0) return 1.0;
 		if (n == 1) return 2.0 * x;

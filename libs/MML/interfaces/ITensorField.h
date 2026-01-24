@@ -5,7 +5,7 @@
 ///  Description: Interface for tensor-valued fields (scalar, vector, tensor fields)  ///
 ///               Base classes for field operations on manifolds                      ///
 ///                                                                                   ///
-///  Copyright:   (c) 2024-2025 Zvonimir Vanjak                                       ///
+///  Copyright:   (c) 2024-2026 Zvonimir Vanjak                                       ///
 ///  License:     Licensed under MML dual-license (see LICENSE.md)                    ///
 ///               - Free for non-commercial use                                       ///
 ///               - Commercial license available                                      ///
@@ -110,9 +110,13 @@ namespace MML
 	template<int N>
 	class ITensorField3 : public IFunction<Tensor3<N>, const VectorN<Real, N>& >
 	{
+	protected:
 		int _numContravar;
 		int _numCovar;
 	public:
+		ITensorField3(int numContra, int numCo) : _numContravar(numContra), _numCovar(numCo) {}
+		ITensorField3() : _numContravar(0), _numCovar(3) {}
+
 		int getNumContravar() const { return _numContravar; }
 		int getNumCovar() const { return _numCovar; }
 
@@ -141,9 +145,13 @@ namespace MML
 	template<int N>
 	class ITensorField4 : public IFunction<Tensor4<N>, const VectorN<Real, N>& >
 	{
+	protected:
 		int _numContravar;
 		int _numCovar;
 	public:
+		ITensorField4(int numContra, int numCo) : _numContravar(numContra), _numCovar(numCo) {}
+		ITensorField4() : _numContravar(0), _numCovar(4) {}
+
 		int getNumContravar() const { return _numContravar; }
 		int getNumCovar() const { return _numCovar; }
 
@@ -173,9 +181,13 @@ namespace MML
 	template<int N>
 	class ITensorField5 : public IFunction<Tensor5<N>, const VectorN<Real, N>& >
 	{
+	protected:
 		int _numContravar;
 		int _numCovar;
 	public:
+		ITensorField5(int numContra, int numCo) : _numContravar(numContra), _numCovar(numCo) {}
+		ITensorField5() : _numContravar(0), _numCovar(5) {}
+
 		int getNumContravar() const { return _numContravar; }
 		int getNumCovar() const { return _numCovar; }
 

@@ -5,7 +5,7 @@
 ///  Description: Interface for tensor objects (contravariant/covariant indices)      ///
 ///               Base class for tensor algebra operations                            ///
 ///                                                                                   ///
-///  Copyright:   (c) 2024-2025 Zvonimir Vanjak                                       ///
+///  Copyright:   (c) 2024-2026 Zvonimir Vanjak                                       ///
 ///  License:     Licensed under MML dual-license (see LICENSE.md)                    ///
 ///               - Free for non-commercial use                                       ///
 ///               - Commercial license available                                      ///
@@ -63,6 +63,8 @@ namespace MML
 	class ITensor2
 	{
 	public:
+		virtual ~ITensor2() = default;
+
 		/** @brief Get the number of contravariant (upper) indices. */
 		virtual int   NumContravar() const = 0;
 		
@@ -100,6 +102,8 @@ namespace MML
 	class ITensor3
 	{
 	public:
+		virtual ~ITensor3() = default;
+
 		virtual int   NumContravar() const = 0;
 		virtual int   NumCovar() const = 0;
 
@@ -127,6 +131,8 @@ namespace MML
 	class ITensor4
 	{
 	public:
+		virtual ~ITensor4() = default;
+
 		virtual int   NumContravar() const = 0;
 		virtual int   NumCovar() const = 0;
 
@@ -153,6 +159,8 @@ namespace MML
 	class ITensor5
 	{
 	public:
+		virtual ~ITensor5() = default;
+
 		virtual int   NumContravar() const = 0;
 		virtual int   NumCovar() const = 0;
 

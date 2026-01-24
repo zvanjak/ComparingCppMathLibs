@@ -5,7 +5,7 @@
 ///  Description: Interval interface for bounded ranges                               ///
 ///               Base class for open/closed interval representations                 ///
 ///                                                                                   ///
-///  Copyright:   (c) 2024-2025 Zvonimir Vanjak                                       ///
+///  Copyright:   (c) 2024-2026 Zvonimir Vanjak                                       ///
 ///  License:     Licensed under MML dual-license (see LICENSE.md)                    ///
 ///               - Free for non-commercial use                                       ///
 ///               - Commercial license available                                      ///
@@ -60,9 +60,33 @@ namespace MML
 		
 		/**
 		 * @brief Calculate the length of the interval.
-		 * @return The measure (length) of the interval: upperBound - lowerBound
+		 * 
+		 * For continuous intervals, returns the measure: upperBound - lowerBound.
+		 * 
+		 * For non-continuous intervals (unions of disjoint segments), this returns
+		 * the **hull length** (span from overall min to max), NOT the measure
+		 * (sum of individual segment lengths). Use getMeasure() if you need the
+		 * total length of all segments.
+		 * 
+		 * @return The hull length: getUpperBound() - getLowerBound()
+		 * @see getMeasure() for total measure of non-continuous intervals
 		 */
 		virtual Real getLength() const = 0;
+
+		/**
+		 * @brief Calculate the measure (total length) of the interval.
+		 * 
+		 * For continuous intervals, this is identical to getLength().
+		 * 
+		 * For non-continuous intervals (unions of disjoint segments), this returns
+		 * the sum of the lengths of all segments, which may be less than getLength().
+		 * 
+		 * Default implementation returns getLength() (suitable for continuous intervals).
+		 * Override in union/compound interval implementations.
+		 * 
+		 * @return The total measure (sum of segment lengths)
+		 */
+		virtual Real getMeasure() const { return getLength(); }
 
 		/**
 		 * @brief Check if the interval is continuous (single connected segment).

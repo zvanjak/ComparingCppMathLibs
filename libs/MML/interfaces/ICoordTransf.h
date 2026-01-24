@@ -5,7 +5,7 @@
 ///  Description: Coordinate transformation interface                                 ///
 ///               Abstract base for all coordinate system conversions                 ///
 ///                                                                                   ///
-///  Copyright:   (c) 2024-2025 Zvonimir Vanjak                                       ///
+///  Copyright:   (c) 2024-2026 Zvonimir Vanjak                                       ///
 ///  License:     Licensed under MML dual-license (see LICENSE.md)                    ///
 ///               - Free for non-commercial use                                       ///
 ///               - Commercial license available                                      ///
@@ -65,6 +65,10 @@ namespace MML
 		 * @brief Get the scalar function for a specific coordinate component.
 		 * @param i Component index (0 to N-1)
 		 * @return Reference to the scalar function computing the i-th output component
+		 * 
+		 * @note **Lifetime contract**: The returned reference remains valid for the lifetime of
+		 *       this ICoordTransf object. Callers must not cache the reference beyond the
+		 *       parent object's lifetime. The transform object owns the underlying functions.
 		 */
 		virtual const IScalarFunction<N>& coordTransfFunc(int i) const = 0;
 
@@ -97,6 +101,10 @@ namespace MML
 		 * @brief Get the scalar function for a specific inverse coordinate component.
 		 * @param i Component index (0 to N-1)
 		 * @return Reference to the scalar function computing the i-th inverse component
+		 * 
+		 * @note **Lifetime contract**: The returned reference remains valid for the lifetime of
+		 *       this ICoordTransfWithInverse object. Callers must not cache the reference beyond
+		 *       the parent object's lifetime. The transform object owns the underlying functions.
 		 */
 		virtual const IScalarFunction<N>& inverseCoordTransfFunc(int i) const = 0;
 

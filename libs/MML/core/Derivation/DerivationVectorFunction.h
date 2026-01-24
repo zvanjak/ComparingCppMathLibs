@@ -5,7 +5,7 @@
 ///  Description: Derivatives of vector-valued functions f:R^n->R^m                   ///
 ///               Jacobian matrices, divergence, curl                                 ///
 ///                                                                                   ///
-///  Copyright:   (c) 2024-2025 Zvonimir Vanjak                                       ///
+///  Copyright:   (c) 2024-2026 Zvonimir Vanjak                                       ///
 ///  License:     Licensed under MML dual-license (see LICENSE.md)                    ///
 ///               - Free for non-commercial use                                       ///
 ///               - Commercial license available                                      ///

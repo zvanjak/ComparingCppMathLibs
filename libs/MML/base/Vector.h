@@ -5,7 +5,7 @@
 ///  Description: Generic vector class template for numerical computations            ///
 ///               Arithmetic operations, norms, dot/cross products                    ///
 ///                                                                                   ///
-///  Copyright:   (c) 2024-2025 Zvonimir Vanjak                                       ///
+///  Copyright:   (c) 2024-2026 Zvonimir Vanjak                                       ///
 ///  License:     Licensed under MML dual-license (see LICENSE.md)                    ///
 ///               - Free for non-commercial use                                       ///
 ///               - Commercial license available                                      ///
@@ -15,9 +15,12 @@
 
 #include "MMLBase.h"
 
+// Standard headers - include what we use
 #include <initializer_list>
 #include <iomanip>
 #include <iostream>
+#include <sstream>
+#include <string>
 #include <type_traits>
 #include <vector>
 
@@ -119,16 +122,17 @@ namespace MML
 		////////////////            std::vector forwarding                 ////////////////////
 		
 		/// @brief Get number of elements
-		int  size()			const { return (int)_elems.size(); }
+		int  size()			const noexcept { return (int)_elems.size(); }
 		
 		/// @brief Check if vector is empty
-		bool isEmpty()	const { return _elems.empty(); }
+		bool isEmpty()	const noexcept { return _elems.empty(); }
+		bool empty()	const noexcept { return _elems.empty(); }
 
 		// front and back
-		Type& front()							{ return _elems.front(); }
-		const Type& front() const { return _elems.front(); }
-		Type& back()							{ return _elems.back(); }
-		const Type& back() const	{ return _elems.back(); }
+		Type& front()							noexcept { return _elems.front(); }
+		const Type& front() const noexcept { return _elems.front(); }
+		Type& back()							noexcept { return _elems.back(); }
+		const Type& back() const	noexcept { return _elems.back(); }
 
     auto begin()	noexcept { return _elems.begin(); }
     auto end()		noexcept { return _elems.end(); }
@@ -171,9 +175,9 @@ namespace MML
 		/////////////////////            Accessing elements             ///////////////////////
 		
 		/// @brief Unchecked element access
-		inline Type&       operator[](int n)       { return _elems[n]; }
+		inline Type&       operator[](int n)       noexcept { return _elems[n]; }
 		/// @brief Unchecked element access (const)
-		inline const Type& operator[](int n) const { return _elems[n]; }
+		inline const Type& operator[](int n) const noexcept { return _elems[n]; }
 
 		/// @brief Checked element access
 		/// @param n Index (0-based)
@@ -187,7 +191,7 @@ namespace MML
 		}
 		/// @brief Checked element access (const)
 		/// @throws VectorDimensionError if index out of bounds
-		Type  at(int n) const { 
+		const Type& at(int n) const { 
 			if(n < 0 || n >= size())
 				throw VectorDimensionError("Vector::at - index out of bounds", size(), n);
 			else
@@ -197,17 +201,17 @@ namespace MML
 		///////////////////////          Arithmetic operators         ////////////////////////
 		
 		/// @brief Unary negation
-		Vector  operator-() const
+		[[nodiscard]] Vector  operator-() const
 		{
 			Vector ret(size());
 			for (int i = 0; i < size(); i++)
 				ret._elems[i] = Type{ -1 } * (*this)[i];
-			return ret;
+			return std::move(ret);
 		}
 		
 		/// @brief Vector addition
 		/// @throws VectorDimensionError if sizes don't match
-		Vector  operator+(const Vector& b) const
+		[[nodiscard]] Vector  operator+(const Vector& b) const
 		{
 			if (size() != b.size())
 				throw VectorDimensionError("Vector::operator+() - vectors must be equal size", size(), b.size());
@@ -215,7 +219,7 @@ namespace MML
 			Vector ret(b.size());;
 			for (int i = 0; i < b.size(); i++)
 				ret._elems[i] = (*this)[i] + b._elems[i];
-			return ret;
+			return std::move(ret);
 		}
 		
 		/// @brief In-place vector addition
@@ -232,7 +236,7 @@ namespace MML
 		
 		/// @brief Vector subtraction
 		/// @throws VectorDimensionError if sizes don't match
-		Vector  operator-(const Vector& b) const
+		[[nodiscard]] Vector  operator-(const Vector& b) const
 		{
 			if (size() != b.size())
 				throw VectorDimensionError("Vector::operator-() - vectors must be equal size", size(), b.size());
@@ -240,7 +244,7 @@ namespace MML
 			Vector ret(b.size());;
 			for (int i = 0; i < b.size(); i++)
 				ret._elems[i] = (*this)[i] - b._elems[i];
-			return ret;
+			return std::move(ret);
 		}
 		
 		/// @brief In-place vector subtraction
@@ -256,12 +260,12 @@ namespace MML
 		}
 
 		/// @brief Scalar multiplication (vector * scalar)
-		Vector  operator*(Type b) const
+		[[nodiscard]] Vector  operator*(Type b) const
 		{
 			Vector ret(size());;
 			for (int i = 0; i < size(); i++)
 				ret._elems[i] = b * _elems[i];
-			return ret;
+			return std::move(ret);
 		}
 		
 		/// @brief In-place scalar multiplication
@@ -273,12 +277,12 @@ namespace MML
 		}
 		
 		/// @brief Scalar division
-		Vector  operator/(Type b) const
+		[[nodiscard]] Vector  operator/(Type b) const
 		{
 			Vector ret(size());
 			for (int i = 0; i < size(); i++)
 				ret._elems[i] = _elems[i] / b;
-			return ret;
+			return std::move(ret);
 		}
 		
 		/// @brief In-place scalar division
@@ -295,7 +299,7 @@ namespace MML
 			Vector ret(b.size());;
 			for (int i = 0; i < b.size(); i++)
 				ret._elems[i] = a * b._elems[i];
-			return ret;
+			return std::move(ret);
 		}
 
 		///////////////////////             Testing equality             ////////////////////////
@@ -358,12 +362,20 @@ namespace MML
 			return norm;
 		}
 		
-		/// @brief L2 norm (Euclidean length): ||v||_2 = √(Σv_i²)
+		/// @brief L2 norm (Euclidean length): ||v||_2 = √(Σ|v_i|²)
+		/// @details For complex vectors, uses std::norm(z) = |z|² = real² + imag²
 		Real NormL2() const
 		{
 			Real norm{ 0.0 };
-			for (int i = 0; i < size(); i++)
-				norm += (*this)[i] * (*this)[i];
+			for (int i = 0; i < size(); i++) {
+				if constexpr (std::is_same_v<Type, Complex> || 
+				              std::is_same_v<Type, std::complex<float>> ||
+				              std::is_same_v<Type, std::complex<long double>>) {
+					norm += std::norm((*this)[i]);  // |z|² for complex
+				} else {
+					norm += (*this)[i] * (*this)[i];  // x² for real
+				}
+			}
 			return std::sqrt(norm);
 		}
 		
@@ -437,7 +449,12 @@ namespace MML
 
 			return str.str();
 		}
-		
+
+		std::string toString() const
+    {
+      return to_string(Defaults::VectorPrintWidth, Defaults::VectorPrintPrecision);
+    }
+    
 		/// @brief Stream output operator
 		friend std::ostream& operator<<(std::ostream &stream, const Vector &a)
 		{

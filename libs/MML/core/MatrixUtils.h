@@ -3,9 +3,9 @@
 ///                                                                                   ///
 ///  File:        MatrixUtils.h                                                       ///
 ///  Description: Matrix utility functions - property checks, norms, special matrices ///
-///               Contains simple O(n²) operations without solver dependencies        ///
+///               Uses Core solvers for det, rank, ... calculations                   ///
 ///                                                                                   ///
-///  Copyright:   (c) 2024-2025 Zvonimir Vanjak                                       ///
+///  Copyright:   (c) 2024-2026 Zvonimir Vanjak                                       ///
 ///  License:     Licensed under MML dual-license (see LICENSE.md)                    ///
 ///               - Free for non-commercial use                                       ///
 ///               - Commercial license available                                      ///
@@ -334,28 +334,42 @@ namespace MML
 
 		/**
 		 * @brief Faddeev-Leverrier algorithm for characteristic polynomial, determinant and inverse matrix
+		 * 
+		 * Computes the characteristic polynomial coefficients, determinant, and inverse of a square matrix.
+		 * The inverse is only valid if the matrix is invertible (det != 0).
+		 * 
+		 * Characteristic polynomial: det(λI - A) = λ^n + c_{n-1}λ^{n-1} + ... + c_1λ + c_0
+		 * where c_0 = (-1)^n * det(A)
 		 */
 		inline void FaddeevAlg(const Matrix<Real>& A, PolynomRealFunc& outCharPoly, Real& outDet, Matrix<Real>& outInv)
 		{
 			int N = A.RowNum();
 
-			Matrix<Real> nullMat(N, N);		// null matrix
 			auto identMat = Matrix<Real>::GetUnitMatrix(N);
+			Matrix<Real> nullMat(N, N);
 
-			Vector<Matrix<Real>> M(N + 1, nullMat);
-
+			// Faddeev-Leverrier recurrence:
+			// B_0 = I
+			// c_{n-k} = -1/k * Tr(A * B_{k-1})  for k=1,...,n
+			// B_k = A*B_{k-1} + c_{n-k}*I       for k=1,...,n
+			// 
+			// At the end: A^(-1) = -B_{n-1} / c_0 (when A is invertible)
+			
+			Vector<Matrix<Real>> B(N + 1, nullMat);
 			outCharPoly.SetDegree(N);
-
-			M[0] = nullMat;
-			outCharPoly[N] = 1.0;
-			for (int k = 1; k <= A.RowNum(); k++)
+			
+			B[0] = identMat;
+			outCharPoly[N] = 1.0;  // Leading coefficient is always 1
+			
+			for (int k = 1; k <= N; k++)
 			{
-				M[k] = A * M[k - 1] + outCharPoly[N - k + 1] * identMat;
-				outCharPoly[N - k] = -1.0 / k * Trace(A * M[k]);
+				outCharPoly[N - k] = -1.0 / k * Trace(A * B[k - 1]);
+				B[k] = A * B[k - 1] + outCharPoly[N - k] * identMat;
 			}
 
 			outDet = std::pow(-1.0, N) * outCharPoly[0];
-			outInv = M[N] / outDet; 
+			// A^(-1) = -B_{n-1} / c_0
+			outInv = -B[N - 1] / outCharPoly[0];
 		}
 
 		// =========================================================================

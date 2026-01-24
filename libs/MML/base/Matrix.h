@@ -5,7 +5,7 @@
 ///  Description: Generic matrix class with arithmetic, decompositions, utilities     ///
 ///               Supports real and complex types, row/column operations              ///
 ///                                                                                   ///
-///  Copyright:   (c) 2024-2025 Zvonimir Vanjak                                       ///
+///  Copyright:   (c) 2024-2026 Zvonimir Vanjak                                       ///
 ///  License:     Licensed under MML dual-license (see LICENSE.md)                    ///
 ///               - Free for non-commercial use                                       ///
 ///               - Commercial license available                                      ///
@@ -53,14 +53,14 @@ namespace MML
 			: _data(data), _rows(rows), _cols(cols), _stride(stride) {}
 
 		/// @brief Element access (row-major with stride)
-		Type& operator()(int i, int j) { return _data[i * _stride + j]; }
+		Type& operator()(int i, int j) noexcept { return _data[i * _stride + j]; }
 		/// @brief Element access (const)
-		const Type& operator()(int i, int j) const { return _data[i * _stride + j]; }
+		const Type& operator()(int i, int j) const noexcept { return _data[i * _stride + j]; }
 
 		/// @brief Get number of rows
-		int RowNum() const { return _rows; }
+		int RowNum() const noexcept { return _rows; }
 		/// @brief Get number of columns
-		int ColNum() const { return _cols; }
+		int ColNum() const noexcept { return _cols; }
 	};
 
 	///////////////////////////////////////////////////////////////////////////////////////////
@@ -411,16 +411,53 @@ namespace MML
 		///////////////////////              Standard stuff                //////////////////////
 		
 		/// @brief Get number of rows
-		inline int RowNum() const { return _rows; }
+		inline int RowNum() const noexcept { return _rows; }
 		/// @brief Get number of columns
-		inline int ColNum() const { return _cols; }
+		inline int ColNum() const noexcept { return _cols; }
 		/// @brief Check if matrix is empty (zero dimensions)
-		inline bool IsEmpty() const { return _rows == 0 || _cols == 0; }
+		inline bool IsEmpty() const noexcept { return _rows == 0 || _cols == 0; }
 		
 		/// @brief Direct access to underlying data (for algorithms that need it)
-		Type* data() { return _data.data(); }
+		Type* data() noexcept { return _data.data(); }
 		/// @brief Direct access to underlying data (const)
-		const Type* data() const { return _data.data(); }
+		const Type* data() const noexcept { return _data.data(); }
+
+		//////////////////   Convenience aliases for MathEngine compatibility   /////////////////
+		
+		/// @brief Alias for RowNum() - returns number of rows.
+		inline size_t rows() const noexcept { return static_cast<size_t>(_rows); }
+		/// @brief Alias for ColNum() - returns number of columns.
+		inline size_t cols() const noexcept { return static_cast<size_t>(_cols); }
+		/// @brief Check if matrix is square.
+		inline bool isSquare() const noexcept { return _rows == _cols; }
+		/// @brief Alias for GetTranspose() - returns transposed matrix.
+		[[nodiscard]] Matrix transpose() const { return GetTranspose(); }
+		/// @brief Alias for GetInverse() - returns inverse matrix.
+		[[nodiscard]] Matrix inverse() const { return GetInverse(); }
+		/// @brief Alias for Trace() - returns sum of diagonal elements.
+		Type trace() const { return Trace(); }
+		
+		/// @brief Returns string representation of matrix.
+		std::string toString() const
+		{
+			std::ostringstream oss;
+			oss << "[";
+			for (int i = 0; i < _rows; ++i) {
+				if (i > 0) oss << "; ";
+				oss << "[";
+				for (int j = 0; j < _cols; ++j) {
+					if (j > 0) oss << ", ";
+					oss << (*this)(i, j);
+				}
+				oss << "]";
+			}
+			oss << "]";
+			return oss.str();
+		}
+		
+		/// @brief Static alias for GetUnitMatrix() - returns identity matrix.
+		/// @param n Dimension of identity matrix
+		static Matrix identity(int n) { return GetUnitMatrix(n); }
 
 		///////////////////////          Vector extraction                 //////////////////////
 		
@@ -477,7 +514,7 @@ namespace MML
 		/// @param includeDiagonal If true, includes diagonal; if false, strictly lower
 		/// @return Lower triangular matrix
 		/// @throws MatrixDimensionError if matrix is not square
-		Matrix GetLower(bool includeDiagonal = true) const
+		[[nodiscard]] Matrix GetLower(bool includeDiagonal = true) const
 		{
 			if (_rows != _cols)
 				throw MatrixDimensionError("Matrix::GetLower - must be square", _rows, _cols, -1, -1);
@@ -488,14 +525,14 @@ namespace MML
 				for (int j = 0; j < jEnd; ++j)
 					ret(i, j) = (*this)(i, j);
 			}
-			return ret;
+			return std::move(ret);
 		}
 		
 		/// @brief Extract upper triangular part
 		/// @param includeDiagonal If true, includes diagonal; if false, strictly upper
 		/// @return Upper triangular matrix
 		/// @throws MatrixDimensionError if matrix is not square
-		Matrix GetUpper(bool includeDiagonal = true) const
+		[[nodiscard]] Matrix GetUpper(bool includeDiagonal = true) const
 		{
 			if (_rows != _cols)
 				throw MatrixDimensionError("Matrix::GetUpper - must be square", _rows, _cols, -1, -1);
@@ -506,7 +543,7 @@ namespace MML
 				for (int j = jStart; j < _cols; ++j)
 					ret(i, j) = (*this)(i, j);
 			}
-			return ret;
+			return std::move(ret);
 		}
 		
 		/// @brief Extract rectangular submatrix
@@ -643,7 +680,7 @@ namespace MML
 		bool IsDiagDominant() const
 		{
 			for (int i = 0; i < _rows; ++i) {
-				Type sum{0};
+				Real sum{0};  // Use Real for magnitude accumulation
 				for (int j = 0; j < _cols; ++j)
 					if (i != j)
 						sum += Abs((*this)(i, j));
@@ -686,6 +723,17 @@ namespace MML
 			return true;
 		}
 
+		/// @brief Check if matrix is a zero matrix (all elements are zero within tolerance)
+		/// @param eps Maximum allowed absolute value for an element to be considered zero
+		/// @return true if all elements have absolute value <= eps
+		bool IsZero(double eps = Defaults::IsMatrixZeroTolerance) const
+		{
+			for (const auto& elem : _data)
+				if (Abs(elem) > eps)
+					return false;
+			return true;
+		}
+
 		///////////////////////             Matrix norm calculations       //////////////////////
 		
 		/// @brief L1 norm (sum of absolute values of all elements)
@@ -697,12 +745,20 @@ namespace MML
 			return norm;
 		}
 		
-		/// @brief Frobenius norm: ||M||_F = √(Σ M(i,j)²)
+		/// @brief Frobenius norm: ||M||_F = √(Σ |M(i,j)|²)
+		/// @details For complex matrices, uses std::norm(z) = |z|² = real² + imag²
 		Real NormL2() const
 		{
 			Real norm{0};
-			for (const auto& elem : _data)
-				norm += elem * elem;
+			for (const auto& elem : _data) {
+				if constexpr (std::is_same_v<Type, Complex> || 
+				              std::is_same_v<Type, std::complex<float>> ||
+				              std::is_same_v<Type, std::complex<long double>>) {
+					norm += std::norm(elem);  // |z|² for complex
+				} else {
+					norm += elem * elem;  // x² for real
+				}
+			}
 			return std::sqrt(norm);
 		}
 		
@@ -718,19 +774,19 @@ namespace MML
 		///////////////////////               Access operators             //////////////////////
 		
 		/// @brief Primary element access - M(i,j)
-		inline Type  operator()(int i, int j) const { return _data[idx(i, j)]; }
+		inline Type  operator()(int i, int j) const noexcept { return _data[idx(i, j)]; }
 		/// @brief Primary element access (mutable)
-		inline Type& operator()(int i, int j)       { return _data[idx(i, j)]; }
+		inline Type& operator()(int i, int j)       noexcept { return _data[idx(i, j)]; }
 		
 		/// @brief Legacy row access - M[i][j] syntax
 		/// @details Returns pointer to row start for compatibility with mat[i][j] code
-		inline Type* operator[](int i)             { return &_data[idx(i, 0)]; }
+		inline Type* operator[](int i)             noexcept { return &_data[idx(i, 0)]; }
 		/// @brief Legacy row access (const)
-		inline const Type* operator[](int i) const { return &_data[idx(i, 0)]; }
+		inline const Type* operator[](int i) const noexcept { return &_data[idx(i, 0)]; }
 		
 		/// @brief Bounds-checked element access
 		/// @throws MatrixAccessBoundsError if indices out of bounds
-		Type at(int i, int j) const
+		const Type& at(int i, int j) const
 		{
 			if (i < 0 || i >= _rows || j < 0 || j >= _cols)
 				throw MatrixAccessBoundsError("Matrix::at", i, j, _rows, _cols);
@@ -867,17 +923,17 @@ namespace MML
 		///////////////////////              Arithmetic operators          //////////////////////
 		
 		/// @brief Unary negation
-		Matrix operator-() const
+		[[nodiscard]] Matrix operator-() const
 		{
 			Matrix ret(_rows, _cols);
 			for (size_t i = 0; i < _data.size(); ++i)
 				ret._data[i] = -_data[i];
-			return ret;
+			return std::move(ret);
 		}
 		
 		/// @brief Matrix addition
 		/// @throws MatrixDimensionError if dimensions don't match
-		Matrix operator+(const Matrix& b) const
+		[[nodiscard]] Matrix operator+(const Matrix& b) const
 		{
 			if (_rows != b._rows || _cols != b._cols)
 				throw MatrixDimensionError("Matrix::operator+ - dimensions must match", _rows, _cols, b._rows, b._cols);
@@ -885,7 +941,7 @@ namespace MML
 			Matrix ret(_rows, _cols);
 			for (size_t i = 0; i < _data.size(); ++i)
 				ret._data[i] = _data[i] + b._data[i];
-			return ret;
+			return std::move(ret);
 		}
 		
 		/// @brief In-place matrix addition
@@ -901,7 +957,7 @@ namespace MML
 		
 		/// @brief Matrix subtraction
 		/// @throws MatrixDimensionError if dimensions don't match
-		Matrix operator-(const Matrix& b) const
+		[[nodiscard]] Matrix operator-(const Matrix& b) const
 		{
 			if (_rows != b._rows || _cols != b._cols)
 				throw MatrixDimensionError("Matrix::operator- - dimensions must match", _rows, _cols, b._rows, b._cols);
@@ -909,7 +965,7 @@ namespace MML
 			Matrix ret(_rows, _cols);
 			for (size_t i = 0; i < _data.size(); ++i)
 				ret._data[i] = _data[i] - b._data[i];
-			return ret;
+			return std::move(ret);
 		}
 		
 		/// @brief In-place matrix subtraction
@@ -925,7 +981,7 @@ namespace MML
 		
 		/// @brief Matrix multiplication: C = A * B
 		/// @throws MatrixDimensionError if A.cols != B.rows
-		Matrix operator*(const Matrix& b) const
+		[[nodiscard]] Matrix operator*(const Matrix& b) const
 		{
 			if (_cols != b._rows)
 				throw MatrixDimensionError("Matrix::operator* - a.cols must equal b.rows", _rows, _cols, b._rows, b._cols);
@@ -939,16 +995,16 @@ namespace MML
 					ret(i, j) = sum;
 				}
 			}
-			return ret;
+			return std::move(ret);
 		}
 		
 		/// @brief Scalar multiplication: M * s
-		Matrix operator*(const Type& scalar) const
+		[[nodiscard]] Matrix operator*(const Type& scalar) const
 		{
 			Matrix ret(_rows, _cols);
 			for (size_t i = 0; i < _data.size(); ++i)
 				ret._data[i] = _data[i] * scalar;
-			return ret;
+			return std::move(ret);
 		}
 		
 		/// @brief In-place scalar multiplication
@@ -960,12 +1016,12 @@ namespace MML
 		}
 		
 		/// @brief Scalar division: M / s
-		Matrix operator/(const Type& scalar) const
+		[[nodiscard]] Matrix operator/(const Type& scalar) const
 		{
 			Matrix ret(_rows, _cols);
 			for (size_t i = 0; i < _data.size(); ++i)
 				ret._data[i] = _data[i] / scalar;
-			return ret;
+			return std::move(ret);
 		}
 		
 		/// @brief In-place scalar division
@@ -1102,11 +1158,11 @@ namespace MML
 		
 		/// @brief Get inverse matrix (returns copy)
 		/// @throws SingularMatrixError if matrix is singular
-		Matrix GetInverse() const
+		[[nodiscard]] Matrix GetInverse() const
 		{
 			Matrix ret(*this);
 			ret.Invert();
-			return ret;
+			return std::move(ret);
 		}
 		
 		/// @brief Transpose matrix in-place (only for square matrices)
@@ -1123,13 +1179,13 @@ namespace MML
 		
 		/// @brief Get transpose matrix (returns copy, works for any dimensions)
 		/// @return Mᵀ where Mᵀ(i,j) = M(j,i)
-		Matrix GetTranspose() const
+		[[nodiscard]] Matrix GetTranspose() const
 		{
 			Matrix ret(_cols, _rows);
 			for (int i = 0; i < _rows; ++i)
 				for (int j = 0; j < _cols; ++j)
 					ret(j, i) = (*this)(i, j);
-			return ret;
+			return std::move(ret);
 		}
 
 		///////////////////////                    I/O                    //////////////////////
