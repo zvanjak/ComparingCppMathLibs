@@ -5,7 +5,7 @@
 ///  Description: Generic vector class template for numerical computations            ///
 ///               Arithmetic operations, norms, dot/cross products                    ///
 ///                                                                                   ///
-///  Copyright:   (c) 2024-2025 Zvonimir Vanjak                                       ///
+///  Copyright:   (c) 2024-2026 Zvonimir Vanjak                                       ///
 ///  License:     Licensed under MML dual-license (see LICENSE.md)                    ///
 ///               - Free for non-commercial use                                       ///
 ///               - Commercial license available                                      ///
@@ -15,14 +15,26 @@
 
 #include "MMLBase.h"
 
+// Standard headers - include what we use
 #include <initializer_list>
 #include <iomanip>
 #include <iostream>
+#include <sstream>
+#include <string>
 #include <type_traits>
 #include <vector>
 
 namespace MML
 {
+	/// @brief Generic vector class template for numerical computations
+	/// @details Provides a dynamically-sized vector with:
+	///          - Standard arithmetic operations (+, -, *, /)
+	///          - Vector norms (L1, L2, L∞)
+	///          - Element access (checked and unchecked)
+	///          - STL-compatible iteration
+	///
+	///          Wraps std::vector<Type> with mathematical operations.
+	/// @tparam Type Element type (typically Real, Complex, or arithmetic types)
 	template<class Type>
 	class	Vector
 	{
@@ -30,10 +42,17 @@ namespace MML
 		std::vector<Type> _elems;
 
 	public:
-		typedef Type value_type;      // make T available externally
+		typedef Type value_type;      ///< Element type alias for STL compatibility
 
 		/////////////////////                  Constructors                ////////////////////
+		
+		/// @brief Default constructor - creates empty vector
 		Vector() {}
+		
+		/// @brief Construct vector of given size
+		/// @param n Number of elements (must be non-negative)
+		/// @throws VectorInitializationError if n < 0
+		/// @details Elements initialized to zero for arithmetic types, default-constructed otherwise
 		explicit Vector(int n) {
 			if(n < 0)
 				throw VectorInitializationError("Vector::Vector - negative size", n);
@@ -45,12 +64,22 @@ namespace MML
 				_elems.resize(n);
 			}
 		}
+		
+		/// @brief Construct vector of given size with uniform value
+		/// @param n Number of elements (must be non-negative)
+		/// @param val Value to fill all elements with
+		/// @throws VectorInitializationError if n < 0
 		explicit Vector(int n, const Type &val) {
 			if (n < 0)
 				throw VectorInitializationError("Vector::Vector - negative size", n);
 
 			_elems.resize(n, val);
 		}
+		
+		/// @brief Construct vector from C-style array
+		/// @param n Number of elements to copy (must be non-negative)
+		/// @param vals Pointer to array of values
+		/// @throws VectorInitializationError if n < 0
 		explicit Vector(int n, Type* vals) 
 		{
 			if (n < 0)
@@ -60,9 +89,18 @@ namespace MML
 			for (int i = 0; i < n; ++i)
 				_elems[i] = vals[i];
 		}
+		
+		/// @brief Construct from std::vector
 		explicit Vector(const std::vector<Type> &values) : _elems(values) {}
+		
+		/// @brief Construct from initializer list (e.g., Vector<double> v{1.0, 2.0, 3.0})
 		explicit Vector(std::initializer_list<Type> list) : _elems(list) {}
 
+		/// @brief Create a unit vector (all zeros except one element = 1)
+		/// @param dimVec Dimension of the vector
+		/// @param indUnit Index of the unit element (0-based)
+		/// @return Unit vector e_i where e_i[indUnit] = 1
+		/// @throws VectorDimensionError if indUnit is out of range
 		static Vector GetUnitVector(int dimVec, int indUnit)
 		{
 			static_assert(std::is_arithmetic_v<Type>, "GetUnitVector requires arithmetic type");
@@ -82,14 +120,19 @@ namespace MML
 		Vector& operator=(Vector&& b) noexcept = default;
 
 		////////////////            std::vector forwarding                 ////////////////////
-		int  size()			const { return (int)_elems.size(); }
-		bool isEmpty()	const { return _elems.empty(); }
+		
+		/// @brief Get number of elements
+		int  size()			const noexcept { return (int)_elems.size(); }
+		
+		/// @brief Check if vector is empty
+		bool isEmpty()	const noexcept { return _elems.empty(); }
+		bool empty()	const noexcept { return _elems.empty(); }
 
 		// front and back
-		Type& front()							{ return _elems.front(); }
-		const Type& front() const { return _elems.front(); }
-		Type& back()							{ return _elems.back(); }
-		const Type& back() const	{ return _elems.back(); }
+		Type& front()							noexcept { return _elems.front(); }
+		const Type& front() const noexcept { return _elems.front(); }
+		Type& back()							noexcept { return _elems.back(); }
+		const Type& back() const	noexcept { return _elems.back(); }
 
     auto begin()	noexcept { return _elems.begin(); }
     auto end()		noexcept { return _elems.end(); }
@@ -108,7 +151,12 @@ namespace MML
 		void erase(int start, int end)	{ _elems.erase(_elems.begin() + start, _elems.begin() + end); }
 		void erase(const Type& val)			{ _elems.erase(std::remove(_elems.begin(), _elems.end(), val), _elems.end()); }
 
+		/// @brief Remove all elements
 		void Clear()	{ _elems.clear(); }
+		
+		/// @brief Resize the vector
+		/// @param newLen New size
+		/// @param preserveElements If true, existing elements are preserved up to min(oldSize, newLen)
 		void Resize(int newLen, bool preserveElements = false)	
 		{ 
 			if (preserveElements == true)
@@ -125,17 +173,25 @@ namespace MML
 		}
 
 		/////////////////////            Accessing elements             ///////////////////////
-		inline Type&       operator[](int n)       { return _elems[n]; }
-		inline const Type& operator[](int n) const { return _elems[n]; }
+		
+		/// @brief Unchecked element access
+		inline Type&       operator[](int n)       noexcept { return _elems[n]; }
+		/// @brief Unchecked element access (const)
+		inline const Type& operator[](int n) const noexcept { return _elems[n]; }
 
-		// checked access
+		/// @brief Checked element access
+		/// @param n Index (0-based)
+		/// @return Reference to element at index n
+		/// @throws VectorDimensionError if index out of bounds
 		Type& at(int n)	{
 			if(n < 0 || n >= size())
 				throw VectorDimensionError("Vector::at - index out of bounds", size(), n);
 			else
 				return _elems[n];
 		}
-		Type  at(int n) const { 
+		/// @brief Checked element access (const)
+		/// @throws VectorDimensionError if index out of bounds
+		const Type& at(int n) const { 
 			if(n < 0 || n >= size())
 				throw VectorDimensionError("Vector::at - index out of bounds", size(), n);
 			else
@@ -143,15 +199,19 @@ namespace MML
 		}
 
 		///////////////////////          Arithmetic operators         ////////////////////////
-		Vector  operator-() const         // unary minus
+		
+		/// @brief Unary negation
+		[[nodiscard]] Vector  operator-() const
 		{
 			Vector ret(size());
 			for (int i = 0; i < size(); i++)
 				ret._elems[i] = Type{ -1 } * (*this)[i];
-			return ret;
+			return std::move(ret);
 		}
 		
-		Vector  operator+(const Vector& b) const
+		/// @brief Vector addition
+		/// @throws VectorDimensionError if sizes don't match
+		[[nodiscard]] Vector  operator+(const Vector& b) const
 		{
 			if (size() != b.size())
 				throw VectorDimensionError("Vector::operator+() - vectors must be equal size", size(), b.size());
@@ -159,8 +219,11 @@ namespace MML
 			Vector ret(b.size());;
 			for (int i = 0; i < b.size(); i++)
 				ret._elems[i] = (*this)[i] + b._elems[i];
-			return ret;
+			return std::move(ret);
 		}
+		
+		/// @brief In-place vector addition
+		/// @throws VectorDimensionError if sizes don't match
 		Vector& operator+=(const Vector& b)
 		{
 			if (size() != b.size())
@@ -170,7 +233,10 @@ namespace MML
 				_elems[i] += b._elems[i];
 			return *this;
 		}
-		Vector  operator-(const Vector& b) const
+		
+		/// @brief Vector subtraction
+		/// @throws VectorDimensionError if sizes don't match
+		[[nodiscard]] Vector  operator-(const Vector& b) const
 		{
 			if (size() != b.size())
 				throw VectorDimensionError("Vector::operator-() - vectors must be equal size", size(), b.size());
@@ -178,8 +244,11 @@ namespace MML
 			Vector ret(b.size());;
 			for (int i = 0; i < b.size(); i++)
 				ret._elems[i] = (*this)[i] - b._elems[i];
-			return ret;
+			return std::move(ret);
 		}
+		
+		/// @brief In-place vector subtraction
+		/// @throws VectorDimensionError if sizes don't match
 		Vector& operator-=(const Vector& b)
 		{
 			if (size() != b.size())
@@ -190,26 +259,33 @@ namespace MML
 			return *this;
 		}
 
-		Vector  operator*(Type b) const
+		/// @brief Scalar multiplication (vector * scalar)
+		[[nodiscard]] Vector  operator*(Type b) const
 		{
 			Vector ret(size());;
 			for (int i = 0; i < size(); i++)
 				ret._elems[i] = b * _elems[i];
-			return ret;
+			return std::move(ret);
 		}
+		
+		/// @brief In-place scalar multiplication
 		Vector& operator*=(Type b)
 		{
 			for (int i = 0; i < size(); i++)
 				_elems[i] *= b;
 			return *this;
 		}
-		Vector  operator/(Type b) const
+		
+		/// @brief Scalar division
+		[[nodiscard]] Vector  operator/(Type b) const
 		{
 			Vector ret(size());
 			for (int i = 0; i < size(); i++)
 				ret._elems[i] = _elems[i] / b;
-			return ret;
+			return std::move(ret);
 		}
+		
+		/// @brief In-place scalar division
 		Vector& operator/=(Type b)
 		{
 			for (int i = 0; i < size(); i++)
@@ -217,15 +293,19 @@ namespace MML
 			return *this;
 		}
 		
+		/// @brief Scalar multiplication (scalar * vector)
 		friend Vector operator*(Type a, const Vector& b)
 		{
 			Vector ret(b.size());;
 			for (int i = 0; i < b.size(); i++)
 				ret._elems[i] = a * b._elems[i];
-			return ret;
+			return std::move(ret);
 		}
 
 		///////////////////////             Testing equality             ////////////////////////
+		
+		/// @brief Exact equality comparison
+		/// @throws VectorDimensionError if sizes don't match
 		bool operator==(const Vector& b) const
 		{
 			if (size() != b.size())
@@ -237,10 +317,18 @@ namespace MML
 
 			return true;
 		}
+		
+		/// @brief Exact inequality comparison
 		bool operator!=(const Vector& b) const
 		{
 			return !(*this == b);
 		}
+		
+		/// @brief Approximate equality with tolerance
+		/// @param b Vector to compare with
+		/// @param eps Maximum allowed difference per element
+		/// @return true if |this[i] - b[i]| <= eps for all i
+		/// @throws VectorDimensionError if sizes don't match
 		bool IsEqualTo(const Vector& b, Real eps = Defaults::VectorIsEqualTolerance) const
 		{
 			if (size() != b.size())
@@ -253,6 +341,8 @@ namespace MML
 			}
 			return true;
 		}	
+		
+		/// @brief Check if all elements are zero
 		bool IsNullVec() const
 		{
 			for (int i = 0; i < size(); i++)
@@ -262,6 +352,8 @@ namespace MML
 		}
 		
 		//////////////////////                 Operations                 ///////////////////////
+		
+		/// @brief L1 norm (sum of absolute values): ||v||_1 = Σ|v_i|
 		Real NormL1() const
 		{
 			Real norm{ 0.0 };
@@ -269,13 +361,25 @@ namespace MML
 				norm += Abs((*this)[i]);
 			return norm;
 		}
+		
+		/// @brief L2 norm (Euclidean length): ||v||_2 = √(Σ|v_i|²)
+		/// @details For complex vectors, uses std::norm(z) = |z|² = real² + imag²
 		Real NormL2() const
 		{
 			Real norm{ 0.0 };
-			for (int i = 0; i < size(); i++)
-				norm += (*this)[i] * (*this)[i];
+			for (int i = 0; i < size(); i++) {
+				if constexpr (std::is_same_v<Type, Complex> || 
+				              std::is_same_v<Type, std::complex<float>> ||
+				              std::is_same_v<Type, std::complex<long double>>) {
+					norm += std::norm((*this)[i]);  // |z|² for complex
+				} else {
+					norm += (*this)[i] * (*this)[i];  // x² for real
+				}
+			}
 			return std::sqrt(norm);
 		}
+		
+		/// @brief L∞ norm (maximum absolute value): ||v||_∞ = max|v_i|
 		Real NormLInf() const
 		{
 			Real norm{ 0.0 };
@@ -285,6 +389,12 @@ namespace MML
 		}
 
 		///////////////////////////               I/O                 ///////////////////////////
+		
+		/// @brief Print vector to stream with formatting
+		/// @param stream Output stream
+		/// @param width Field width for each element
+		/// @param precision Decimal precision
+		/// @param zeroThreshold Values with |x| <= threshold printed as 0
 		std::ostream& Print(std::ostream& stream, int width, int precision, Real zeroThreshold) const
 		{
 			stream << "[";
@@ -305,10 +415,14 @@ namespace MML
 
 			return stream;
 		}
+		
+		/// @brief Print vector to stream with formatting
 		std::ostream& Print(std::ostream& stream, int width, int precision) const
 		{
 			return Print(stream, width, precision, 0.0);
 		}
+		
+		/// @brief Print vector with message prefix and newline
     std::ostream& PrintLine(std::ostream& stream, const std::string &msg, int width, int precision) const
 		{
 			stream << msg;
@@ -317,7 +431,8 @@ namespace MML
 
 			return stream;
 		}
-		// print in column
+		
+		/// @brief Print vector as column (one element per line)
 		std::ostream& PrintCol(std::ostream& stream, int width, int precision) const
 		{
 			for (const Type& x : _elems)
@@ -325,6 +440,7 @@ namespace MML
 			return stream;
 		}		
 
+		/// @brief Convert to string representation
 		std::string to_string(int width, int precision) const
 		{
 			std::stringstream str;
@@ -332,7 +448,14 @@ namespace MML
 			Print(str, width, precision);
 
 			return str.str();
-		}    
+		}
+
+		std::string toString() const
+    {
+      return to_string(Defaults::VectorPrintWidth, Defaults::VectorPrintPrecision);
+    }
+    
+		/// @brief Stream output operator
 		friend std::ostream& operator<<(std::ostream &stream, const Vector &a)
 		{
 			a.Print(stream, Defaults::VectorPrintWidth, Defaults::VectorPrintPrecision);
@@ -341,15 +464,17 @@ namespace MML
 		}  
 	};
 
-	typedef Vector<int>     VectorInt;
-	typedef Vector<float>   VectorFlt;
-	typedef Vector<double>  VectorDbl;
-	typedef Vector<Complex> VectorComplex;
+	// Common type aliases
+	typedef Vector<int>     VectorInt;      ///< Integer vector
+	typedef Vector<float>   VectorFlt;      ///< Single-precision vector
+	typedef Vector<double>  VectorDbl;      ///< Double-precision vector
+	typedef Vector<Complex> VectorComplex;  ///< Complex vector
 
-	typedef Vector<int>     VecI;
-	typedef Vector<float>   VecF;
-	typedef Vector<double>  VecD;
-	typedef Vector<Complex> VecC;
+	// Short aliases
+	typedef Vector<int>     VecI;   ///< Short alias for VectorInt
+	typedef Vector<float>   VecF;   ///< Short alias for VectorFlt
+	typedef Vector<double>  VecD;   ///< Short alias for VectorDbl
+	typedef Vector<Complex> VecC;   ///< Short alias for VectorComplex
 
 	// Verify noexcept move operations enable STL optimizations
 	static_assert(std::is_nothrow_move_constructible_v<Vector<double>>,

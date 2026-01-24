@@ -3,9 +3,10 @@
 ///                                                                                   ///
 ///  File:        MMLVisualizators.h                                                  ///
 ///  Description: Visualization utilities for functions, curves, fields               ///
-///               Cross-platform support via FLTK/Qt backend                          ///
+///               Cross-platform support: Windows (WPF/Qt/FLTK),                      ///
+///               Linux (Qt/FLTK), macOS (Qt/FLTK)                                    ///
 ///                                                                                   ///
-///  Copyright:   (c) 2024-2025 Zvonimir Vanjak                                       ///
+///  Copyright:   (c) 2024-2026 Zvonimir Vanjak                                       ///
 ///  License:     Licensed under MML dual-license (see LICENSE.md)                    ///
 ///               - Free for non-commercial use                                       ///
 ///               - Commercial license available                                      ///
@@ -167,6 +168,16 @@ namespace MML
     } else if (backend == VisualizerBackend::Auto) {
       return true;  // Auto always available (selects default)
     }
+#elif defined(__APPLE__)
+    if (backend == VisualizerBackend::WPF) {
+      return false;  // WPF is Windows-only
+    } else if (backend == VisualizerBackend::Qt) {
+      return std::filesystem::exists(projectPath + "/tools/visualizers/mac/Qt");
+    } else if (backend == VisualizerBackend::FLTK) {
+      return std::filesystem::exists(projectPath + "/tools/visualizers/mac/FLTK");
+    } else if (backend == VisualizerBackend::Auto) {
+      return true;  // Auto always available (selects default)
+    }
 #endif
     
     return false;
@@ -218,6 +229,8 @@ namespace MML
       return VisualizerBackend::WPF;  // Default to WPF on Windows
 #elif defined(__linux__)
       return VisualizerBackend::Qt;   // Default to Qt on Linux
+#elif defined(__APPLE__)
+      return VisualizerBackend::Qt;   // Default to Qt on macOS
 #else
       return VisualizerBackend::FLTK; // FLTK for other platforms
 #endif
@@ -262,9 +275,11 @@ namespace MML
     if (visualizerName == "MML_ParticleVisualizer3D") return "particle_3d_visualizer";
     if (visualizerName == "MML_ParametricCurve2D_Visualizer") return "parametric_curve_2d_visualizer";
     if (visualizerName == "MML_ParametricCurve3D_Visualizer") return "parametric_curve_3d_visualizer";
+    if (visualizerName == "MML_ParametricSurface_Visualizer") return "parametric_surface_visualizer";
     if (visualizerName == "MML_VectorField2D_Visualizer") return "vector_field_2d_visualizer";
     if (visualizerName == "MML_VectorField3D_Visualizer") return "vector_field_3d_visualizer";
     if (visualizerName == "MML_ScalarFunction2D_Visualizer") return "scalar_function_2d_visualizer";
+    if (visualizerName == "MML_ScalarFunction3D_Visualizer") return "scalar_function_3d_visualizer";
     if (visualizerName == "MML_RealFunctionVisualizer") return "real_function_visualizer";
 
     std::string result = visualizerName;
@@ -343,6 +358,16 @@ namespace MML
       return projectPath + "/tools/visualizers/linux/FLTK/" + 
              visualizerName + "_FLTK";
     }
+#elif defined(__APPLE__)
+    if (backend == VisualizerBackend::Qt) {
+      // Qt structure: tools/visualizers/mac/Qt/<name>_Qt
+      return projectPath + "/tools/visualizers/mac/Qt/" + 
+             visualizerName + "_Qt";
+    } else if (backend == VisualizerBackend::FLTK) {
+      // FLTK structure: tools/visualizers/mac/FLTK/<name>_FLTK
+      return projectPath + "/tools/visualizers/mac/FLTK/" + 
+             visualizerName + "_FLTK";
+    }
 #endif
     
     // Should never reach here if backend selection is working correctly
@@ -385,6 +410,14 @@ namespace MML
 
   inline std::string GetParticle3DVisualizerPath() {
     return GetVisualizerPath("MML_ParticleVisualizer3D");
+  }
+
+  inline std::string GetParametricSurfaceVisualizerPath() {
+    return GetVisualizerPath("MML_ParametricSurface_Visualizer");
+  }
+
+  inline std::string GetScalarFunction3DVisualizerPath() {
+    return GetVisualizerPath("MML_ScalarFunction3D_Visualizer");
   }
 
 } // namespace MML

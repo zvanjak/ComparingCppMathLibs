@@ -5,7 +5,7 @@
 ///  Description: Line/path integrals along parametric curves                         ///
 ///               Scalar and vector field integration along paths                     ///
 ///                                                                                   ///
-///  Copyright:   (c) 2024-2025 Zvonimir Vanjak                                       ///
+///  Copyright:   (c) 2024-2026 Zvonimir Vanjak                                       ///
 ///  License:     Licensed under MML dual-license (see LICENSE.md)                    ///
 ///               - Free for non-commercial use                                       ///
 ///               - Commercial license available                                      ///
@@ -119,7 +119,7 @@ namespace MML
 		{
 			HelperLineIntegralScalarFunc helper(scalarField, curve);
 
-			return IntegrateTrap(helper, t1, t2, nullptr, nullptr, eps);
+			return IntegrateTrap(helper, t1, t2, eps).value;
 		}
 
 		static Real LineIntegral(const IVectorFunction<3>& vectorField, const IParametricCurve<3>& curve, 
@@ -127,7 +127,7 @@ namespace MML
 		{
 			HelperLineIntegralVectorFunc helper(vectorField, curve);
 
-			return IntegrateTrap(helper, t1, t2, nullptr, nullptr, eps);
+			return IntegrateTrap(helper, t1, t2, eps).value;
 		}
 	};
 } // end namespace

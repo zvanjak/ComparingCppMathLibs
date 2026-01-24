@@ -5,7 +5,7 @@
 ///  Description: 1D numerical integration (Trapezoidal, Simpson, Romberg)            ///
 ///               Adaptive quadrature with error control                              ///
 ///                                                                                   ///
-///  Copyright:   (c) 2024-2025 Zvonimir Vanjak                                       ///
+///  Copyright:   (c) 2024-2026 Zvonimir Vanjak                                       ///
 ///  License:     Licensed under MML dual-license (see LICENSE.md)                    ///
 ///               - Free for non-commercial use                                       ///
 ///               - Commercial license available                                      ///
@@ -16,6 +16,7 @@
 #include <vector>
 
 #include "MMLBase.h"
+#include "IntegrationBase.h"
 
 #include "interfaces/IFunction.h"
 
@@ -96,16 +97,6 @@ namespace MML
 		Real final_error = std::abs(currSum - oldSum);
 		return IntegrationResult(currSum, final_error, j, false);
 	}
-	
-	// Legacy interface with output parameters (deprecated)
-	static Real IntegrateTrap(const IRealFunction& func, Real a, Real b,
-												int* doneSteps, Real* achievedPrec,
-												const Real eps = Defaults::TrapezoidIntegrationEPS)	{
-		auto result = IntegrateTrap(func, a, b, eps);
-		if (doneSteps != nullptr)			*doneSteps = result.iterations;
-		if (achievedPrec != nullptr)  *achievedPrec = result.error_estimate;
-		return result.value;
-	}
 
 	// Using Simpson's rule, returns the integral of the function func from a to b.
 	// Returns IntegrationResult with convergence status and diagnostics.
@@ -139,17 +130,7 @@ namespace MML
 		Real final_error = std::abs(currSum - oldSum);
 		return IntegrationResult(currSum, final_error, j, false);
 	}
-	
-	// Legacy interface with output parameters (deprecated)
-	static Real IntegrateSimpson(const IRealFunction& func, Real a, Real b, 
-													 int* doneSteps, Real* achievedPrec,
-													 const Real eps = Defaults::SimpsonIntegrationEPS)
-	{
-		auto result = IntegrateSimpson(func, a, b, eps);
-		if (doneSteps != nullptr)			*doneSteps = result.iterations;
-		if (achievedPrec != nullptr)	*achievedPrec = result.error_estimate;
-		return result.value;
-	}
+
 
 	/**
 	 * @brief IntegrateRomberg - Romberg integration using Richardson extrapolation.
@@ -283,17 +264,7 @@ namespace MML
 		// Did not converge within max iterations
 		return IntegrationResult(ss, std::abs(dss), JMAX, false);
 	}
-	
-	// Legacy interface with output parameters (deprecated)
-	static Real IntegrateRomberg(const IRealFunction& func, Real a, Real b, 
-													 int* doneSteps, Real* achievedPrec,
-													 const Real eps = Defaults::RombergIntegrationEPS)
-	{
-		auto result = IntegrateRomberg(func, a, b, eps);
-		if (doneSteps != nullptr)			*doneSteps = result.iterations;
-		if (achievedPrec != nullptr)	*achievedPrec = result.error_estimate;
-		return result.value;
-	}
+
 
 	/**
 	 * @brief IntegrateGauss10 - Ten-point Gauss-Legendre quadrature.
@@ -367,12 +338,6 @@ namespace MML
 		// iterations=1 indicates single-pass evaluation (10 function calls)
 		return IntegrationResult(result, 0.0, 1, true);
 	}
-	
-	// Legacy interface for backward compatibility (returns raw Real)
-	static Real IntegrateGauss10Raw(const IRealFunction& func, const Real a, const Real b)
-	{
-		return IntegrateGauss10(func, a, b).value;
-	}
 
 	/**
 	 * @brief Unified integration function with explicit method selection.
@@ -444,32 +409,6 @@ namespace MML
 			return IntegrateGauss10(func, a, b);
 		else
 			return IntegrateTrap(func, a, b, eps);
-	}
-
-	// ============================================================================
-	// DEPRECATED: Global function pointer
-	// ============================================================================
-	// This global mutable function pointer is DEPRECATED and will be removed.
-	// 
-	// Problems with this approach:
-	// 1. Process-global mutable state - thread-unsafe
-	// 2. Hidden coupling across translation units
-	// 3. Hard-to-debug behavior changes
-	// 
-	// Migration path:
-	//   OLD: Integrate = IntegrateSimpson;
-	//        auto result = Integrate(f, a, b, eps);
-	//
-	//   NEW: auto result = Integrate(f, a, b, SIMPSON, eps);
-	//    or: auto result = Integrate<SIMPSON>(f, a, b, eps);
-	//    or: auto result = IntegrateSimpson(f, a, b, eps);  // Direct call
-	//
-	// The function pointer is kept temporarily for backward compatibility but
-	// should not be used in new code.
-	// ============================================================================
-	[[deprecated("Use Integrate(func, a, b, method, eps) or call IntegrateTrap/Simpson/Romberg directly")]]
-	static inline IntegrationResult IntegrateDefault(const MML::IRealFunction& f, Real a, Real b, Real eps) {
-		return IntegrateTrap(f, a, b, eps);
 	}
 }
 

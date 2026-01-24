@@ -5,7 +5,7 @@
 ///  Description: Generic matrix class with arithmetic, decompositions, utilities     ///
 ///               Supports real and complex types, row/column operations              ///
 ///                                                                                   ///
-///  Copyright:   (c) 2024-2025 Zvonimir Vanjak                                       ///
+///  Copyright:   (c) 2024-2026 Zvonimir Vanjak                                       ///
 ///  License:     Licensed under MML dual-license (see LICENSE.md)                    ///
 ///               - Free for non-commercial use                                       ///
 ///               - Commercial license available                                      ///
@@ -34,40 +34,60 @@ namespace MML
 	///////////////////////////////////////////////////////////////////////////////////////////
 	///                               MatrixViewNew - Lightweight view                       ///
 	///////////////////////////////////////////////////////////////////////////////////////////
+	
+	/// @brief Lightweight non-owning view into a Matrix block
+	/// @details Provides strided access to a rectangular subregion of a Matrix without copying.
+	///          Used for efficient submatrix operations.
+	/// @tparam Type Element type
 	template<class Type>
 	class MatrixViewNew {
 		Type* _data;
 		int _rows, _cols, _stride;
 	public:
+		/// @brief Construct view into matrix data
+		/// @param data Pointer to first element of the view
+		/// @param rows Number of rows in view
+		/// @param cols Number of columns in view
+		/// @param stride Row stride (number of columns in parent matrix)
 		MatrixViewNew(Type* data, int rows, int cols, int stride)
 			: _data(data), _rows(rows), _cols(cols), _stride(stride) {}
 
-		// Element access (row-major with stride)
-		Type& operator()(int i, int j) { return _data[i * _stride + j]; }
-		const Type& operator()(int i, int j) const { return _data[i * _stride + j]; }
+		/// @brief Element access (row-major with stride)
+		Type& operator()(int i, int j) noexcept { return _data[i * _stride + j]; }
+		/// @brief Element access (const)
+		const Type& operator()(int i, int j) const noexcept { return _data[i * _stride + j]; }
 
-		int RowNum() const { return _rows; }
-		int ColNum() const { return _cols; }
+		/// @brief Get number of rows
+		int RowNum() const noexcept { return _rows; }
+		/// @brief Get number of columns
+		int ColNum() const noexcept { return _cols; }
 	};
 
 	///////////////////////////////////////////////////////////////////////////////////////////
-	///                                      Matrix                                       ///
-	///   Modern Matrix implementation using contiguous std::vector storage (row-major)      ///
-	///                                                                                       ///
-	///   Key improvements over legacy Matrix:                                               ///
-	///   - std::vector for automatic memory management (RAII)                               ///
-	///   - Exception-safe (no manual new/delete)                                            ///
-	///   - Better cache locality (flat storage vs Type**)                                   ///
-	///   - Move semantics automatic and efficient                                           ///
-	///   - Compatible interface for drop-in replacement                                     ///
+	///                                      Matrix                                          ///
 	///////////////////////////////////////////////////////////////////////////////////////////
+	
+	/// @brief Generic matrix class template for numerical computations
+	/// @details Modern implementation using contiguous std::vector storage (row-major).
+	///
+	///          Key features:
+	///          - std::vector for automatic memory management (RAII)
+	///          - Exception-safe (no manual new/delete)
+	///          - Better cache locality (flat storage vs Type**)
+	///          - Move semantics automatic and efficient
+	///          - Full arithmetic operations (+, -, *, /)
+	///          - Matrix properties (trace, transpose, inverse)
+	///          - Row/column extraction and manipulation
+	///          - Iterator support for STL algorithms
+	///
+	/// @tparam Type Element type (typically Real, Complex, or arithmetic types)
 	template<class Type>
 	class Matrix
 	{
 	private:
 		// Allocation safety limits
 		static constexpr int MAX_DIMENSION = 100000;
-		static constexpr size_t MAX_ELEMENTS = 100000000;  // ~800MB for doubles
+		static constexpr size_t MAX_ELEMENTS = 100000000;  ///< ~800MB for doubles
 
 		int _rows;
 		int _cols;
@@ -102,14 +122,18 @@ namespace MML
 		}
 
 	public:
-		typedef Type value_type;
+		typedef Type value_type;  ///< Element type alias for STL compatibility
 
 		///////////////////////          Constructors and destructor       //////////////////////
 		
-		// Default constructor - empty matrix
+		/// @brief Default constructor - creates empty matrix
 		Matrix() : _rows(0), _cols(0), _data() {}
 		
-		// Size constructor - zero-initialized for numeric types
+		/// @brief Construct matrix of given dimensions
+		/// @param rows Number of rows (must be non-negative)
+		/// @param cols Number of columns (must be non-negative)
+		/// @throws MatrixDimensionError if dimensions are negative or exceed limits
+		/// @details Elements initialized to zero for numeric types
 		explicit Matrix(int rows, int cols) : _rows(rows), _cols(cols)
 		{
 			if (rows < 0 || cols < 0) {
@@ -129,7 +153,11 @@ namespace MML
 			}
 		}
 		
-		// Size + fill value constructor
+		/// @brief Construct matrix with uniform fill value
+		/// @param rows Number of rows
+		/// @param cols Number of columns
+		/// @param val Value to fill all elements with
+		/// @throws MatrixDimensionError if dimensions are invalid
 		explicit Matrix(int rows, int cols, const Type& val) : _rows(rows), _cols(cols)
 		{
 			if (rows < 0 || cols < 0) {
@@ -144,7 +172,9 @@ namespace MML
 			_data.resize(static_cast<size_t>(rows) * cols, val);
 		}
 		
-		// Constructor from std::vector<std::vector<Type>>
+		/// @brief Construct from nested std::vector (2D array)
+		/// @param values 2D vector where values[i][j] is element at row i, column j
+		/// @throws MatrixDimensionError if rows have inconsistent sizes
 		explicit Matrix(const std::vector<std::vector<Type>>& values)
 		{
 			if (values.empty() || values[0].empty()) {
@@ -165,7 +195,9 @@ namespace MML
 			}
 		}
 		
-		// Constructor from std::array<std::array<Type, Cols>, Rows>
+		/// @brief Construct from std::array (compile-time sized)
+		/// @tparam Rows Number of rows (compile-time)
+		/// @tparam Cols Number of columns (compile-time)
 		template <std::size_t Rows, std::size_t Cols>
 		explicit Matrix(const std::array<std::array<Type, Cols>, Rows>& arr)
 			: _rows(static_cast<int>(Rows)), _cols(static_cast<int>(Cols))
@@ -177,7 +209,11 @@ namespace MML
 					_data.push_back(arr[i][j]);
 		}
 		
-		// Constructor from pointer to continuous data
+		/// @brief Construct from raw pointer to contiguous data
+		/// @param rows Number of rows
+		/// @param cols Number of columns
+		/// @param val Pointer to data array
+		/// @param isRowWise If true, data is row-major; if false, column-major
 		explicit Matrix(int rows, int cols, Type* val, bool isRowWise = true)
 			: _rows(rows), _cols(cols)
 		{
@@ -202,7 +238,12 @@ namespace MML
 			}
 		}
 		
-		// Constructor from initializer list (row-major)
+		/// @brief Construct from initializer list (row-major order)
+		/// @param rows Number of rows
+		/// @param cols Number of columns
+		/// @param values Initializer list with rows*cols elements
+		/// @param strictMode If true, throws if list size doesn't match dimensions
+		/// @throws MatrixDimensionError if strictMode and size mismatch
 		explicit Matrix(int rows, int cols, std::initializer_list<Type> values, bool strictMode = true)
 			: _rows(rows), _cols(cols)
 		{
@@ -231,10 +272,11 @@ namespace MML
 				_data[i] = *it;
 		}
 		
-		// Copy constructor
+		/// @brief Copy constructor
 		Matrix(const Matrix& m) = default;
 		
-		// Move constructor - explicitly reset source dimensions
+		/// @brief Move constructor
+		/// @details Source matrix is left in valid empty state
 		Matrix(Matrix&& m) noexcept 
 			: _data(std::move(m._data)), _rows(m._rows), _cols(m._cols)
 		{
@@ -242,7 +284,13 @@ namespace MML
 			m._cols = 0;
 		}
 		
-		// Submatrix constructor
+		/// @brief Submatrix constructor - extract rectangular region
+		/// @param m Source matrix
+		/// @param ind_row Starting row index
+		/// @param ind_col Starting column index
+		/// @param row_num Number of rows to extract
+		/// @param col_num Number of columns to extract
+		/// @throws MatrixDimensionError if region is out of bounds
 		Matrix(const Matrix& m, int ind_row, int ind_col, int row_num, int col_num)
 		{
 			if (ind_row < 0 || ind_row >= m._rows || ind_col < 0 || ind_col >= m._cols)
@@ -261,12 +309,15 @@ namespace MML
 					_data.push_back(m(ind_row + i, ind_col + j));
 		}
 		
-		// Destructor - default is fine, std::vector handles cleanup
+		/// @brief Destructor (default - std::vector handles cleanup)
 		~Matrix() = default;
 
 		///////////////////////          Assignment operators              //////////////////////
+		
+		/// @brief Copy assignment
 		Matrix& operator=(const Matrix& m) = default;
 		
+		/// @brief Move assignment
 		Matrix& operator=(Matrix&& m) noexcept
 		{
 			if (this != &m) {
@@ -280,6 +331,12 @@ namespace MML
 		}
 
 		///////////////////////              Resize operations             //////////////////////
+		
+		/// @brief Resize the matrix
+		/// @param rows New number of rows
+		/// @param cols New number of columns
+		/// @param preserveElements If true, existing elements are preserved (up to new dimensions)
+		/// @throws MatrixDimensionError if dimensions are invalid
 		void Resize(int rows, int cols, bool preserveElements = false)
 		{
 			if (rows == _rows && cols == _cols)
@@ -309,6 +366,8 @@ namespace MML
 			_cols = cols;
 		}
 		
+		/// @brief Convert to identity matrix (in-place)
+		/// @throws MatrixDimensionError if matrix is not square
 		void MakeUnitMatrix()
 		{
 			if (_rows != _cols)
@@ -320,6 +379,10 @@ namespace MML
 		}
 
 		///////////////////////          Static factory methods            //////////////////////
+		
+		/// @brief Create identity matrix
+		/// @param dim Matrix dimension (creates dim × dim identity)
+		/// @return Identity matrix I where I(i,i) = 1, I(i,j) = 0 for i≠j
 		static Matrix GetUnitMatrix(int dim)
 		{
 			if (dim <= 0)
@@ -330,6 +393,9 @@ namespace MML
 			return mat;
 		}
 		
+		/// @brief Create diagonal matrix from vector
+		/// @param diagValues Vector of diagonal elements
+		/// @return Diagonal matrix D where D(i,i) = diagValues[i]
 		static Matrix GetDiagonalMatrix(const Vector<Type>& diagValues)
 		{
 			int n = diagValues.size();
@@ -343,15 +409,62 @@ namespace MML
 		}
 
 		///////////////////////              Standard stuff                //////////////////////
-		inline int RowNum() const { return _rows; }
-		inline int ColNum() const { return _cols; }
-		inline bool IsEmpty() const { return _rows == 0 || _cols == 0; }
 		
-		// Direct access to underlying data (for algorithms that need it)
-		Type* data() { return _data.data(); }
-		const Type* data() const { return _data.data(); }
+		/// @brief Get number of rows
+		inline int RowNum() const noexcept { return _rows; }
+		/// @brief Get number of columns
+		inline int ColNum() const noexcept { return _cols; }
+		/// @brief Check if matrix is empty (zero dimensions)
+		inline bool IsEmpty() const noexcept { return _rows == 0 || _cols == 0; }
+		
+		/// @brief Direct access to underlying data (for algorithms that need it)
+		Type* data() noexcept { return _data.data(); }
+		/// @brief Direct access to underlying data (const)
+		const Type* data() const noexcept { return _data.data(); }
+
+		//////////////////   Convenience aliases for MathEngine compatibility   /////////////////
+		
+		/// @brief Alias for RowNum() - returns number of rows.
+		inline size_t rows() const noexcept { return static_cast<size_t>(_rows); }
+		/// @brief Alias for ColNum() - returns number of columns.
+		inline size_t cols() const noexcept { return static_cast<size_t>(_cols); }
+		/// @brief Check if matrix is square.
+		inline bool isSquare() const noexcept { return _rows == _cols; }
+		/// @brief Alias for GetTranspose() - returns transposed matrix.
+		[[nodiscard]] Matrix transpose() const { return GetTranspose(); }
+		/// @brief Alias for GetInverse() - returns inverse matrix.
+		[[nodiscard]] Matrix inverse() const { return GetInverse(); }
+		/// @brief Alias for Trace() - returns sum of diagonal elements.
+		Type trace() const { return Trace(); }
+		
+		/// @brief Returns string representation of matrix.
+		std::string toString() const
+		{
+			std::ostringstream oss;
+			oss << "[";
+			for (int i = 0; i < _rows; ++i) {
+				if (i > 0) oss << "; ";
+				oss << "[";
+				for (int j = 0; j < _cols; ++j) {
+					if (j > 0) oss << ", ";
+					oss << (*this)(i, j);
+				}
+				oss << "]";
+			}
+			oss << "]";
+			return oss.str();
+		}
+		
+		/// @brief Static alias for GetUnitMatrix() - returns identity matrix.
+		/// @param n Dimension of identity matrix
+		static Matrix identity(int n) { return GetUnitMatrix(n); }
 
 		///////////////////////          Vector extraction                 //////////////////////
+		
+		/// @brief Extract a row as vector
+		/// @param rowInd Row index (0-based)
+		/// @return Vector containing row elements
+		/// @throws MatrixAccessBoundsError if index out of bounds
 		Vector<Type> VectorFromRow(int rowInd) const
 		{
 			if (rowInd < 0 || rowInd >= _rows)
@@ -363,6 +476,10 @@ namespace MML
 			return ret;
 		}
 		
+		/// @brief Extract a column as vector
+		/// @param colInd Column index (0-based)
+		/// @return Vector containing column elements
+		/// @throws MatrixAccessBoundsError if index out of bounds
 		Vector<Type> VectorFromColumn(int colInd) const
 		{
 			if (colInd < 0 || colInd >= _cols)
@@ -374,6 +491,9 @@ namespace MML
 			return ret;
 		}
 		
+		/// @brief Extract diagonal as vector (for square matrices)
+		/// @return Vector containing diagonal elements
+		/// @throws MatrixDimensionError if matrix is not square
 		Vector<Type> VectorFromDiagonal() const
 		{
 			if (_rows != _cols)
@@ -385,10 +505,16 @@ namespace MML
 			return ret;
 		}
 		
+		/// @brief Alias for VectorFromDiagonal()
 		Vector<Type> GetDiagonal() const { return VectorFromDiagonal(); }
 
 		///////////////////////          Matrix extraction                 //////////////////////
-		Matrix GetLower(bool includeDiagonal = true) const
+		
+		/// @brief Extract lower triangular part
+		/// @param includeDiagonal If true, includes diagonal; if false, strictly lower
+		/// @return Lower triangular matrix
+		/// @throws MatrixDimensionError if matrix is not square
+		[[nodiscard]] Matrix GetLower(bool includeDiagonal = true) const
 		{
 			if (_rows != _cols)
 				throw MatrixDimensionError("Matrix::GetLower - must be square", _rows, _cols, -1, -1);
@@ -399,10 +525,14 @@ namespace MML
 				for (int j = 0; j < jEnd; ++j)
 					ret(i, j) = (*this)(i, j);
 			}
-			return ret;
+			return std::move(ret);
 		}
 		
-		Matrix GetUpper(bool includeDiagonal = true) const
+		/// @brief Extract upper triangular part
+		/// @param includeDiagonal If true, includes diagonal; if false, strictly upper
+		/// @return Upper triangular matrix
+		/// @throws MatrixDimensionError if matrix is not square
+		[[nodiscard]] Matrix GetUpper(bool includeDiagonal = true) const
 		{
 			if (_rows != _cols)
 				throw MatrixDimensionError("Matrix::GetUpper - must be square", _rows, _cols, -1, -1);
@@ -413,15 +543,27 @@ namespace MML
 				for (int j = jStart; j < _cols; ++j)
 					ret(i, j) = (*this)(i, j);
 			}
-			return ret;
+			return std::move(ret);
 		}
 		
+		/// @brief Extract rectangular submatrix
+		/// @param start_row Starting row index
+		/// @param start_col Starting column index
+		/// @param row_num Number of rows
+		/// @param col_num Number of columns
+		/// @return Submatrix copy
 		Matrix GetSubmatrix(int start_row, int start_col, int row_num, int col_num) const
 		{
 			return Matrix(*this, start_row, start_col, row_num, col_num);
 		}
 
 		///////////////////////          Row/column operations             //////////////////////
+		
+		/// @brief Initialize a row from a vector
+		/// @param rowInd Target row index
+		/// @param vec Source vector (must have size == ColNum())
+		/// @throws MatrixAccessBoundsError if row index invalid
+		/// @throws MatrixDimensionError if vector size doesn't match columns
 		void InitRowWithVector(int rowInd, const Vector<Type>& vec)
 		{
 			if (rowInd < 0 || rowInd >= _rows)
@@ -433,6 +575,11 @@ namespace MML
 				_data[idx(rowInd, j)] = vec[j];
 		}
 		
+		/// @brief Initialize a column from a vector
+		/// @param colInd Target column index
+		/// @param vec Source vector (must have size == RowNum())
+		/// @throws MatrixAccessBoundsError if column index invalid
+		/// @throws MatrixDimensionError if vector size doesn't match rows
 		void InitColWithVector(int colInd, const Vector<Type>& vec)
 		{
 			if (colInd < 0 || colInd >= _cols)
@@ -444,6 +591,9 @@ namespace MML
 				_data[idx(i, colInd)] = vec[i];
 		}
 		
+		/// @brief Swap two rows
+		/// @param k First row index
+		/// @param l Second row index
 		void SwapRows(int k, int l)
 		{
 			if (k < 0 || k >= _rows || l < 0 || l >= _rows)
@@ -454,6 +604,9 @@ namespace MML
 				std::swap(_data[idx(k, j)], _data[idx(l, j)]);
 		}
 		
+		/// @brief Swap two columns
+		/// @param k First column index
+		/// @param l Second column index
 		void SwapCols(int k, int l)
 		{
 			if (k < 0 || k >= _cols || l < 0 || l >= _cols)
@@ -465,6 +618,13 @@ namespace MML
 		}
 
 		///////////////////////              Creating views                //////////////////////
+		
+		/// @brief Create mutable view of a rectangular block
+		/// @param startRow Starting row index
+		/// @param startCol Starting column index
+		/// @param numRows Number of rows in block
+		/// @param numCols Number of columns in block
+		/// @return MatrixViewNew providing strided access to block
 		MatrixViewNew<Type> block(int startRow, int startCol, int numRows, int numCols)
 		{
 			if (startRow < 0 || startCol < 0 || numRows <= 0 || numCols <= 0 ||
@@ -473,6 +633,7 @@ namespace MML
 			return MatrixViewNew<Type>(&_data[idx(startRow, startCol)], numRows, numCols, _cols);
 		}
 		
+		/// @brief Create const view of a rectangular block
 		const MatrixViewNew<Type> block(int startRow, int startCol, int numRows, int numCols) const
 		{
 			if (startRow < 0 || startCol < 0 || numRows <= 0 || numCols <= 0 ||
@@ -482,6 +643,10 @@ namespace MML
 		}
 
 		///////////////////////               Matrix properties            //////////////////////
+		
+		/// @brief Check if matrix is identity matrix
+		/// @param eps Tolerance for floating-point comparison
+		/// @return true if |M(i,i)-1| < eps and |M(i,j)| < eps for i≠j
 		bool IsUnit(double eps = Defaults::IsMatrixUnitTolerance) const
 		{
 			if (_rows != _cols) return false;
@@ -498,6 +663,9 @@ namespace MML
 			return true;
 		}
 		
+		/// @brief Check if matrix is diagonal
+		/// @param eps Tolerance for off-diagonal elements
+		/// @return true if |M(i,j)| < eps for all i≠j
 		bool IsDiagonal(double eps = Defaults::IsMatrixDiagonalTolerance) const
 		{
 			for (int i = 0; i < _rows; ++i)
@@ -507,10 +675,12 @@ namespace MML
 			return true;
 		}
 		
+		/// @brief Check if matrix is diagonally dominant
+		/// @return true if |M(i,i)| ≥ Σ_{j≠i} |M(i,j)| for all rows
 		bool IsDiagDominant() const
 		{
 			for (int i = 0; i < _rows; ++i) {
-				Type sum{0};
+				Real sum{0};  // Use Real for magnitude accumulation
 				for (int j = 0; j < _cols; ++j)
 					if (i != j)
 						sum += Abs((*this)(i, j));
@@ -520,6 +690,8 @@ namespace MML
 			return true;
 		}
 		
+		/// @brief Check if matrix is symmetric (M = Mᵀ)
+		/// @return true if M(i,j) = M(j,i) for all i,j
 		bool IsSymmetric() const
 		{
 			if (_rows != _cols) return false;
@@ -531,6 +703,8 @@ namespace MML
 			return true;
 		}
 		
+		/// @brief Check if matrix is anti-symmetric (skew-symmetric)
+		/// @return true if M(i,j) = -M(j,i) (or -conj(M(j,i)) for complex)
 		bool IsAntiSymmetric() const
 		{
 			if (_rows != _cols) return false;
@@ -549,7 +723,20 @@ namespace MML
 			return true;
 		}
 
+		/// @brief Check if matrix is a zero matrix (all elements are zero within tolerance)
+		/// @param eps Maximum allowed absolute value for an element to be considered zero
+		/// @return true if all elements have absolute value <= eps
+		bool IsZero(double eps = Defaults::IsMatrixZeroTolerance) const
+		{
+			for (const auto& elem : _data)
+				if (Abs(elem) > eps)
+					return false;
+			return true;
+		}
+
 		///////////////////////             Matrix norm calculations       //////////////////////
+		
+		/// @brief L1 norm (sum of absolute values of all elements)
 		Real NormL1() const
 		{
 			Real norm{0};
@@ -558,14 +745,24 @@ namespace MML
 			return norm;
 		}
 		
+		/// @brief Frobenius norm: ||M||_F = √(Σ |M(i,j)|²)
+		/// @details For complex matrices, uses std::norm(z) = |z|² = real² + imag²
 		Real NormL2() const
 		{
 			Real norm{0};
-			for (const auto& elem : _data)
-				norm += elem * elem;
+			for (const auto& elem : _data) {
+				if constexpr (std::is_same_v<Type, Complex> || 
+				              std::is_same_v<Type, std::complex<float>> ||
+				              std::is_same_v<Type, std::complex<long double>>) {
+					norm += std::norm(elem);  // |z|² for complex
+				} else {
+					norm += elem * elem;  // x² for real
+				}
+			}
 			return std::sqrt(norm);
 		}
 		
+		/// @brief L∞ norm (maximum absolute value of any element)
 		Real NormLInf() const
 		{
 			Real norm{0};
@@ -576,23 +773,28 @@ namespace MML
 
 		///////////////////////               Access operators             //////////////////////
 		
-		// Primary access: operator() - checked bounds in debug, unchecked in release
-		inline Type  operator()(int i, int j) const { return _data[idx(i, j)]; }
-		inline Type& operator()(int i, int j)       { return _data[idx(i, j)]; }
+		/// @brief Primary element access - M(i,j)
+		inline Type  operator()(int i, int j) const noexcept { return _data[idx(i, j)]; }
+		/// @brief Primary element access (mutable)
+		inline Type& operator()(int i, int j)       noexcept { return _data[idx(i, j)]; }
 		
-		// Legacy compatibility: operator[] returns pointer to row start
-		// This maintains compatibility with code using mat[i][j] syntax
-		inline Type* operator[](int i)             { return &_data[idx(i, 0)]; }
-		inline const Type* operator[](int i) const { return &_data[idx(i, 0)]; }
+		/// @brief Legacy row access - M[i][j] syntax
+		/// @details Returns pointer to row start for compatibility with mat[i][j] code
+		inline Type* operator[](int i)             noexcept { return &_data[idx(i, 0)]; }
+		/// @brief Legacy row access (const)
+		inline const Type* operator[](int i) const noexcept { return &_data[idx(i, 0)]; }
 		
-		// Checked access
-		Type at(int i, int j) const
+		/// @brief Bounds-checked element access
+		/// @throws MatrixAccessBoundsError if indices out of bounds
+		const Type& at(int i, int j) const
 		{
 			if (i < 0 || i >= _rows || j < 0 || j >= _cols)
 				throw MatrixAccessBoundsError("Matrix::at", i, j, _rows, _cols);
 			return _data[idx(i, j)];
 		}
 		
+		/// @brief Bounds-checked element access (mutable)
+		/// @throws MatrixAccessBoundsError if indices out of bounds
 		Type& at(int i, int j)
 		{
 			if (i < 0 || i >= _rows || j < 0 || j >= _cols)
@@ -602,7 +804,7 @@ namespace MML
 
 		///////////////////////             Iterator support               //////////////////////
 		
-		// Flat iterators - traverse all elements in row-major order
+		/// @brief Flat iterators - traverse all elements in row-major order
 		auto begin()        { return _data.begin(); }
 		auto end()          { return _data.end(); }
 		auto begin() const  { return _data.begin(); }
@@ -610,7 +812,7 @@ namespace MML
 		auto cbegin() const { return _data.cbegin(); }
 		auto cend() const   { return _data.cend(); }
 
-		// Row iterator proxy
+		/// @brief Row iterator proxy for range-based for loops
 		class row_range {
 			Type* _ptr;
 			int _cols;
@@ -629,6 +831,9 @@ namespace MML
 			const Type* end() const   { return _ptr + _cols; }
 		};
 		
+		/// @brief Get iterable row range for range-based for
+		/// @param i Row index
+		/// @return row_range object for iteration
 		row_range row(int i)
 		{
 			if (i < 0 || i >= _rows)
@@ -636,6 +841,7 @@ namespace MML
 			return row_range(&_data[idx(i, 0)], _cols);
 		}
 		
+		/// @brief Get iterable row range (const)
 		const_row_range row(int i) const
 		{
 			if (i < 0 || i >= _rows)
@@ -643,7 +849,7 @@ namespace MML
 			return const_row_range(&_data[idx(i, 0)], _cols);
 		}
 
-		// Column iterator (strided)
+		/// @brief Column iterator (strided, forward-only)
 		class col_iterator {
 			Type* _ptr;
 			int _stride;
@@ -671,6 +877,9 @@ namespace MML
 			col_iterator end()   { return col_iterator(_ptr + _rows * _stride, _stride); }
 		};
 		
+		/// @brief Get iterable column range
+		/// @param j Column index
+		/// @return col_range object for strided iteration
 		col_range col(int j)
 		{
 			if (j < 0 || j >= _cols)
@@ -679,6 +888,8 @@ namespace MML
 		}
 
 		///////////////////////              Equality operations           //////////////////////
+		
+		/// @brief Exact equality comparison
 		bool operator==(const Matrix& b) const
 		{
 			if (_rows != b._rows || _cols != b._cols)
@@ -686,8 +897,12 @@ namespace MML
 			return _data == b._data;
 		}
 		
+		/// @brief Exact inequality
 		bool operator!=(const Matrix& b) const { return !(*this == b); }
 		
+		/// @brief Approximate equality with tolerance
+		/// @param b Matrix to compare with
+		/// @param eps Maximum allowed difference per element
 		bool IsEqualTo(const Matrix& b, Type eps = Defaults::MatrixIsEqualTolerance) const
 		{
 			if (_rows != b._rows || _cols != b._cols)
@@ -699,6 +914,7 @@ namespace MML
 			return true;
 		}
 		
+		/// @brief Static version of IsEqualTo
 		static bool AreEqual(const Matrix& a, const Matrix& b, Type eps = Defaults::MatrixIsEqualTolerance)
 		{
 			return a.IsEqualTo(b, eps);
@@ -706,17 +922,18 @@ namespace MML
 
 		///////////////////////              Arithmetic operators          //////////////////////
 		
-		// Unary minus
-		Matrix operator-() const
+		/// @brief Unary negation
+		[[nodiscard]] Matrix operator-() const
 		{
 			Matrix ret(_rows, _cols);
 			for (size_t i = 0; i < _data.size(); ++i)
 				ret._data[i] = -_data[i];
-			return ret;
+			return std::move(ret);
 		}
 		
-		// Matrix + Matrix
-		Matrix operator+(const Matrix& b) const
+		/// @brief Matrix addition
+		/// @throws MatrixDimensionError if dimensions don't match
+		[[nodiscard]] Matrix operator+(const Matrix& b) const
 		{
 			if (_rows != b._rows || _cols != b._cols)
 				throw MatrixDimensionError("Matrix::operator+ - dimensions must match", _rows, _cols, b._rows, b._cols);
@@ -724,9 +941,10 @@ namespace MML
 			Matrix ret(_rows, _cols);
 			for (size_t i = 0; i < _data.size(); ++i)
 				ret._data[i] = _data[i] + b._data[i];
-			return ret;
+			return std::move(ret);
 		}
 		
+		/// @brief In-place matrix addition
 		Matrix& operator+=(const Matrix& b)
 		{
 			if (_rows != b._rows || _cols != b._cols)
@@ -737,8 +955,9 @@ namespace MML
 			return *this;
 		}
 		
-		// Matrix - Matrix
-		Matrix operator-(const Matrix& b) const
+		/// @brief Matrix subtraction
+		/// @throws MatrixDimensionError if dimensions don't match
+		[[nodiscard]] Matrix operator-(const Matrix& b) const
 		{
 			if (_rows != b._rows || _cols != b._cols)
 				throw MatrixDimensionError("Matrix::operator- - dimensions must match", _rows, _cols, b._rows, b._cols);
@@ -746,9 +965,10 @@ namespace MML
 			Matrix ret(_rows, _cols);
 			for (size_t i = 0; i < _data.size(); ++i)
 				ret._data[i] = _data[i] - b._data[i];
-			return ret;
+			return std::move(ret);
 		}
 		
+		/// @brief In-place matrix subtraction
 		Matrix& operator-=(const Matrix& b)
 		{
 			if (_rows != b._rows || _cols != b._cols)
@@ -759,8 +979,9 @@ namespace MML
 			return *this;
 		}
 		
-		// Matrix * Matrix
-		Matrix operator*(const Matrix& b) const
+		/// @brief Matrix multiplication: C = A * B
+		/// @throws MatrixDimensionError if A.cols != B.rows
+		[[nodiscard]] Matrix operator*(const Matrix& b) const
 		{
 			if (_cols != b._rows)
 				throw MatrixDimensionError("Matrix::operator* - a.cols must equal b.rows", _rows, _cols, b._rows, b._cols);
@@ -774,18 +995,19 @@ namespace MML
 					ret(i, j) = sum;
 				}
 			}
-			return ret;
+			return std::move(ret);
 		}
 		
-		// Matrix * scalar
-		Matrix operator*(const Type& scalar) const
+		/// @brief Scalar multiplication: M * s
+		[[nodiscard]] Matrix operator*(const Type& scalar) const
 		{
 			Matrix ret(_rows, _cols);
 			for (size_t i = 0; i < _data.size(); ++i)
 				ret._data[i] = _data[i] * scalar;
-			return ret;
+			return std::move(ret);
 		}
 		
+		/// @brief In-place scalar multiplication
 		Matrix& operator*=(const Type& scalar)
 		{
 			for (auto& elem : _data)
@@ -793,15 +1015,16 @@ namespace MML
 			return *this;
 		}
 		
-		// Matrix / scalar
-		Matrix operator/(const Type& scalar) const
+		/// @brief Scalar division: M / s
+		[[nodiscard]] Matrix operator/(const Type& scalar) const
 		{
 			Matrix ret(_rows, _cols);
 			for (size_t i = 0; i < _data.size(); ++i)
 				ret._data[i] = _data[i] / scalar;
-			return ret;
+			return std::move(ret);
 		}
 		
+		/// @brief In-place scalar division
 		Matrix& operator/=(const Type& scalar)
 		{
 			for (auto& elem : _data)
@@ -809,7 +1032,8 @@ namespace MML
 			return *this;
 		}
 		
-		// Matrix * Vector
+		/// @brief Matrix-vector multiplication: M * v
+		/// @throws MatrixDimensionError if cols != vector size
 		Vector<Type> operator*(const Vector<Type>& v) const
 		{
 			if (_cols != v.size())
@@ -825,13 +1049,13 @@ namespace MML
 			return ret;
 		}
 		
-		// Scalar * Matrix (friend)
+		/// @brief Scalar * Matrix (commutative)
 		friend Matrix operator*(const Type& scalar, const Matrix& m)
 		{
 			return m * scalar;
 		}
 		
-		// Vector * Matrix (friend)
+		/// @brief Vector * Matrix multiplication: vᵀ * M
 		friend Vector<Type> operator*(const Vector<Type>& v, const Matrix& m)
 		{
 			if (v.size() != m._rows)
@@ -848,6 +1072,10 @@ namespace MML
 		}
 
 		///////////////////////            Trace, Inverse & Transpose      //////////////////////
+		
+		/// @brief Calculate matrix trace (sum of diagonal elements)
+		/// @return tr(M) = Σ M(i,i)
+		/// @throws MatrixDimensionError if matrix is not square
 		Type Trace() const
 		{
 			if (_rows != _cols)
@@ -859,6 +1087,9 @@ namespace MML
 			return sum;
 		}
 		
+		/// @brief Invert matrix in-place using Gauss-Jordan elimination
+		/// @throws MatrixDimensionError if matrix is not square
+		/// @throws SingularMatrixError if matrix is singular
 		void Invert()
 		{
 			if (_rows != _cols)
@@ -925,13 +1156,17 @@ namespace MML
 			}
 		}
 		
-		Matrix GetInverse() const
+		/// @brief Get inverse matrix (returns copy)
+		/// @throws SingularMatrixError if matrix is singular
+		[[nodiscard]] Matrix GetInverse() const
 		{
 			Matrix ret(*this);
 			ret.Invert();
-			return ret;
+			return std::move(ret);
 		}
 		
+		/// @brief Transpose matrix in-place (only for square matrices)
+		/// @throws MatrixDimensionError if matrix is not square
 		void Transpose()
 		{
 			if (_rows != _cols)
@@ -942,16 +1177,22 @@ namespace MML
 					std::swap(_data[idx(i, j)], _data[idx(j, i)]);
 		}
 		
-		Matrix GetTranspose() const
+		/// @brief Get transpose matrix (returns copy, works for any dimensions)
+		/// @return Mᵀ where Mᵀ(i,j) = M(j,i)
+		[[nodiscard]] Matrix GetTranspose() const
 		{
 			Matrix ret(_cols, _rows);
 			for (int i = 0; i < _rows; ++i)
 				for (int j = 0; j < _cols; ++j)
 					ret(j, i) = (*this)(i, j);
-			return ret;
+			return std::move(ret);
 		}
 
 		///////////////////////                    I/O                    //////////////////////
+		
+		/// @brief Print matrix to stream with formatting options
+		/// @param stream Output stream
+		/// @param fmt Format options (width, precision, brackets, etc.)
 		void Print(std::ostream& stream, const MatrixPrintFormat& fmt = MatrixPrintFormat::Default()) const
 		{
 			if (IsEmpty()) {
@@ -982,6 +1223,7 @@ namespace MML
 			stream.flags(oldFlags);
 		}
 		
+		/// @brief Print with specified width and precision
 		void Print(std::ostream& stream, int width, int precision) const
 		{
 			MatrixPrintFormat fmt = MatrixPrintFormat::Default();
@@ -991,7 +1233,7 @@ namespace MML
 			Print(stream, fmt);
 		}
 		
-		// Print with zero threshold - values below threshold printed as 0
+		/// @brief Print with zero threshold (values below threshold printed as 0)
 		void Print(std::ostream& stream, int width, int precision, Real threshold) const
 		{
 			// Create a temporary copy with thresholded values
@@ -1009,12 +1251,14 @@ namespace MML
 			temp.Print(stream, width, precision);
 		}
 		
+		/// @brief Stream output operator
 		friend std::ostream& operator<<(std::ostream& stream, const Matrix& a)
 		{
 			a.Print(stream, 10, 3);
 			return stream;
 		}
 		
+		/// @brief Convert to string representation
 		std::string to_string(int width, int precision) const
 		{
 			std::stringstream str;
@@ -1023,6 +1267,11 @@ namespace MML
 		}
 
 		///////////////////////              File I/O                      //////////////////////
+		
+		/// @brief Load matrix from text file (space-separated values)
+		/// @param filename Path to input file
+		/// @param outMat Matrix to populate
+		/// @return true if successful
 		static bool LoadFromFile(const std::string& filename, Matrix& outMat)
 		{
 			std::ifstream file(filename);
@@ -1043,6 +1292,10 @@ namespace MML
 			return true;
 		}
 		
+		/// @brief Save matrix to text file
+		/// @param mat Matrix to save
+		/// @param filename Path to output file
+		/// @return true if successful
 		static bool SaveToFile(const Matrix& mat, const std::string& filename)
 		{
 			std::ofstream file(filename);
@@ -1062,6 +1315,10 @@ namespace MML
 			return true;
 		}
 		
+		/// @brief Load matrix from CSV file
+		/// @param filename Path to CSV file
+		/// @param outMat Matrix to populate
+		/// @return true if successful
 		static bool LoadFromCSV(const std::string& filename, Matrix& outMat)
 		{
 			std::ifstream file(filename);
@@ -1091,6 +1348,10 @@ namespace MML
 			return true;
 		}
 		
+		/// @brief Save matrix to CSV file
+		/// @param mat Matrix to save
+		/// @param filename Path to CSV file
+		/// @return true if successful
 		static bool SaveToCSV(const Matrix& mat, const std::string& filename)
 		{
 			std::ofstream file(filename);
@@ -1110,16 +1371,18 @@ namespace MML
 	};
 
 	//////////////////////               Default Matrix typedefs       //////////////////////
-	typedef Matrix<int>     MatrixInt;
-	typedef Matrix<float>   MatrixFlt;
-	typedef Matrix<double>  MatrixDbl;
-	typedef Matrix<Complex> MatrixComplex;
+	
+	// Common type aliases
+	typedef Matrix<int>     MatrixInt;      ///< Integer matrix
+	typedef Matrix<float>   MatrixFlt;      ///< Single-precision matrix
+	typedef Matrix<double>  MatrixDbl;      ///< Double-precision matrix
+	typedef Matrix<Complex> MatrixComplex;  ///< Complex matrix
 
-	// Legacy typedef aliases (for backward compatibility)
-	typedef Matrix<int>     MatI;
-	typedef Matrix<float>   MatF;
-	typedef Matrix<double>  MatD;
-	typedef Matrix<Complex> MatC;
+	// Short aliases
+	typedef Matrix<int>     MatI;   ///< Short alias for MatrixInt
+	typedef Matrix<float>   MatF;   ///< Short alias for MatrixFlt
+	typedef Matrix<double>  MatD;   ///< Short alias for MatrixDbl
+	typedef Matrix<Complex> MatC;   ///< Short alias for MatrixComplex
 
 	// Verify noexcept move operations
 	static_assert(std::is_nothrow_move_constructible_v<Matrix<double>>,

@@ -1,11 +1,11 @@
-﻿///////////////////////////////////////////////////////////////////////////////////////////
+///////////////////////////////////////////////////////////////////////////////////////////
 ///                         MinimalMathLibrary (MML)                                  ///
 ///                                                                                   ///
 ///  File:        VectorTypes.h                                                       ///
 ///  Description: Type aliases for 2D, 3D, 4D vectors (Vec2, Vec3, Vec4)              ///
 ///               Complex vector types and related utilities                          ///
 ///                                                                                   ///
-///  Copyright:   (c) 2024-2025 Zvonimir Vanjak                                       ///
+///  Copyright:   (c) 2024-2026 Zvonimir Vanjak                                       ///
 ///  License:     Licensed under MML dual-license (see LICENSE.md)                    ///
 ///               - Free for non-commercial use                                       ///
 ///               - Commercial license available                                      ///
@@ -14,35 +14,58 @@
 #define MML_VECTOR_TYPES_H
 
 #include "MMLBase.h"
+#include "MMLExceptions.h"
 
 #include "base/VectorN.h"
-#include "base/Geometry.h"
+#include "mml/base/Geometry/Geometry.h"
+#include "base/BaseUtils.h"
+
+// Standard headers - include what we use
+#include <algorithm>
+#include <iomanip>
+#include <iostream>
 
 namespace MML
 {
+	/// @brief 2D Cartesian vector with X, Y components.
 	class Vector2Cartesian : public VectorN<Real, 2>
 	{
 	public:
+		/// @brief Default constructor (zero vector).
 		Vector2Cartesian() {}
+		/// @brief Constructs from X, Y components.
+		/// @param x X component
+		/// @param y Y component
 		Vector2Cartesian(Real x, Real y)
 		{
 			_val[0] = x;
 			_val[1] = y;
 		}
+		/// @brief Constructs from VectorN<Real,2>.
+		/// @param b Vector to copy
 		Vector2Cartesian(const VectorN<Real, 2>& b) : VectorN<Real, 2>{ b[0], b[1] } {}
+		/// @brief Constructs vector from two points (b - a).
+		/// @param a Start point
+		/// @param b End point
 		Vector2Cartesian(const Point2Cartesian& a, const Point2Cartesian& b)
 		{
 			_val[0] = b.X() - a.X();
 			_val[1] = b.Y() - a.Y();
 		}
+		/// @brief Constructs from initializer list.
+		/// @param list Initializer list of values
 		Vector2Cartesian(std::initializer_list<Real> list) : VectorN<Real, 2>(list) {}
 
+		/// @brief Returns X component (const).
 		Real  X() const { return _val[0]; }
+		/// @brief Returns X component (non-const).
 		Real& X()				{ return _val[0]; }
+		/// @brief Returns Y component (const).
 		Real  Y() const { return _val[1]; }
+		/// @brief Returns Y component (non-const).
 		Real& Y()				{ return _val[1]; }
 		
-		// unary minus operator
+		/// @brief Unary minus (negation).
 		Vector2Cartesian operator-() const
 		{
 			Vector2Cartesian ret;
@@ -51,7 +74,8 @@ namespace MML
 			return ret;
 		}
 		
-		// arithmetic operations
+		/// @brief Vector addition.
+		/// @param b Vector to add
 		Vector2Cartesian operator+(const Vector2Cartesian& b) const
 		{
 			Vector2Cartesian ret;
@@ -59,6 +83,8 @@ namespace MML
 				ret._val[i] = _val[i] + b[i];
 			return ret;
 		}
+		/// @brief Vector subtraction.
+		/// @param b Vector to subtract
 		Vector2Cartesian operator-(const Vector2Cartesian& b) const
 		{
 			Vector2Cartesian ret;
@@ -67,6 +93,8 @@ namespace MML
 			return ret;
 		}
 
+		/// @brief Scalar multiplication (vector * scalar).
+		/// @param b Scalar multiplier
 		Vector2Cartesian operator*(Real b) const
 		{
 			Vector2Cartesian ret;
@@ -74,6 +102,8 @@ namespace MML
 				ret._val[i] = _val[i] * b;
 			return ret;
 		}
+		/// @brief Scalar division (vector / scalar).
+		/// @param b Scalar divisor
 		Vector2Cartesian operator/(Real b) const
 		{
 			Vector2Cartesian ret;
@@ -81,6 +111,9 @@ namespace MML
 				ret._val[i] = _val[i] / b;
 			return ret;
 		}
+		/// @brief Scalar multiplication (scalar * vector).
+		/// @param a Scalar multiplier
+		/// @param b Vector
 		friend Vector2Cartesian operator*(Real a, const Vector2Cartesian& b)
 		{
 			Vector2Cartesian ret;
@@ -89,20 +122,27 @@ namespace MML
 			return ret;
 		}
 
-		// equality operators
+		/// @brief Exact equality comparison.
+		/// @param b Vector to compare
 		bool operator==(const Vector2Cartesian& b) const
 		{
 			return (X() == b.X()) && (Y() == b.Y());
 		}
+		/// @brief Inequality comparison.
+		/// @param b Vector to compare
 		bool operator!=(const Vector2Cartesian& b) const
 		{
 			return (X() != b.X()) || (Y() != b.Y());
 		}
-		bool IsEqual(const Vector2Cartesian& b, Real absEps = Defaults::Vec2CartIsEqualTolerance) const
+		/// @brief Checks equality within tolerance.
+		/// @param b Vector to compare
+		/// @param absEps Absolute tolerance
+		bool IsEqualTo(const Vector2Cartesian& b, Real absEps = Defaults::Vec2CartIsEqualTolerance) const
 		{
 			return (std::abs(X() - b.X()) < absEps) && (std::abs(Y() - b.Y()) < absEps);
 		}
 
+		/// @brief Returns normalized vector (unit length).
 		Vector2Cartesian Normalized() const
 		{
 			Vector2Cartesian ret;
@@ -119,63 +159,86 @@ namespace MML
 			}
 			return ret;
 		}
+		/// @brief Returns unit vector in this direction.
 		Vector2Cartesian GetAsUnitVector() const
 		{
 			VectorN<Real, 2> res = (*this) / NormL2();
 
 			return Vector2Cartesian(res[0], res[1]);
 		}
+		/// @brief Returns unit vector at given position (for Cartesian, position doesn't matter).
+		/// @param pos Position (unused in Cartesian coordinates)
 		Vector2Cartesian GetAsUnitVectorAtPos(const Vector2Cartesian& pos) const
 		{
 			return Vector2Cartesian{ (*this) / NormL2() };
 		}
 		
-		// returns two vectors that are perpendicular to this vector
+		/// @brief Computes two perpendicular vectors.
+		/// @param v1 First perpendicular vector (output)
+		/// @param v2 Second perpendicular vector (output)
 		void getPerpendicularVectors(Vector2Cartesian& v1, Vector2Cartesian& v2) const
 		{
 			v1 = Vector2Cartesian(-Y(), X());
 			v2 = Vector2Cartesian(Y(), -X());
 		}
 
-		// For Cartesian vector, we will enable operator* to represent standard scalar product
+		/// @brief Scalar product (dot product).
+		/// @param b Vector to multiply
 		Real operator*(const Vector2Cartesian& b) const
 		{
 			return X() * b.X() + Y() * b.Y();
 		}
 
+		/// @brief Scalar product (friend function).
+		/// @param a First vector
+		/// @param b Second vector
 		friend Real ScalarProduct(const Vector2Cartesian& a, const Vector2Cartesian& b)
 		{
 			return a * b;
 		}
 
+		/// @brief Point + vector operation.
 		friend Point2Cartesian operator+(const Point2Cartesian& a, const Vector2Cartesian& b) { return Point2Cartesian(a.X() + b[0], a.Y() + b[1]); }
+		/// @brief Point - vector operation.
 		friend Point2Cartesian operator-(const Point2Cartesian& a, const Vector2Cartesian& b) { return Point2Cartesian(a.X() - b[0], a.Y() - b[1]); }
 	};
 
+	/// @brief 2D Polar vector with R (radius), Phi (angle) components.
 	class Vector2Polar : public VectorN<Real, 2>
 	{
 	public:
+		/// @brief Returns R component (const).
 		Real  R() const		{ return _val[0]; }
+		/// @brief Returns R component (non-const).
 		Real& R()					{ return _val[0]; }
+		/// @brief Returns Phi component (const).
 		Real  Phi() const { return _val[1]; }
+		/// @brief Returns Phi component (non-const).
 		Real& Phi()				{ return _val[1]; }
 
+		/// @brief Default constructor (zero vector).
 		Vector2Polar() {}
+		/// @brief Constructs from R, Phi components.
+		/// @param r Radius
+		/// @param phi Angle
 		Vector2Polar(Real r, Real phi)
 		{
 			_val[0] = r;
 			_val[1] = phi;
 		}
+		/// @brief Constructs from VectorN<Real,2>.
+		/// @param b Vector to copy
 		Vector2Polar(const VectorN<Real, 2>& b) : VectorN<Real, 2>{ b[0], b[1] } {}
 
-		// unary minus operator
+		/// @brief Unary minus (negation, adds p to angle).
 		Vector2Polar operator-() const
 		{
 			// Negating a polar vector means keeping the radius and adding pi to the angle
 			return Vector2Polar(R(), Phi() + Constants::PI);
 		}
 		
-		// arithmetic operations
+		/// @brief Vector addition (converts to Cartesian, adds, converts back).
+		/// @param b Vector to add
 		Vector2Polar operator+(const Vector2Polar& b) const
 		{
 			Real r1 = R();
@@ -189,6 +252,8 @@ namespace MML
 
 			return Vector2Polar(r, phi);
 		}
+		/// @brief Vector subtraction (converts to Cartesian, subtracts, converts back).
+		/// @param b Vector to subtract
 		Vector2Polar operator-(const Vector2Polar& b) const
 		{
 			Real r1 = R();
@@ -202,20 +267,29 @@ namespace MML
 
 			return Vector2Polar(r, phi);
 		}
+		/// @brief Scalar multiplication (scales radius).
+		/// @param b Scalar multiplier
 		Vector2Polar operator*(Real b) const
 		{
 			return Vector2Polar(R() * b, Phi());
 		}
+		/// @brief Scalar division (divides radius).
+		/// @param b Scalar divisor
 		Vector2Polar operator/(Real b) const
 		{
 			return Vector2Polar(R() / b, Phi());
 		}
 
+		/// @brief Scalar multiplication (scalar * vector).
+		/// @param a Scalar multiplier
+		/// @param b Vector
 		friend Vector2Polar operator*(Real a, const Vector2Polar& b)
 		{
 			return Vector2Polar(b.R() * a, b.Phi());
 		}
 
+		/// @brief Returns unit vector at given position.
+		/// @param pos Position (unused)
 		Vector2Polar GetAsUnitVectorAtPos(const Vector2Polar& /*pos*/) const
 		{
 			// Returns a unit vector in the direction of this vector (ignores pos)
@@ -223,28 +297,47 @@ namespace MML
 		}
 	};
 
+	/// @brief 3D Cartesian vector with X, Y, Z components.
 	class Vector3Cartesian : public VectorN<Real, 3>
 	{
 	public:
+		/// @brief Returns X component (const).
 		Real  X() const { return _val[0]; }
+		/// @brief Returns X component (non-const).
 		Real& X()				{ return _val[0]; }
+		/// @brief Returns Y component (const).
 		Real  Y() const { return _val[1]; }
+		/// @brief Returns Y component (non-const).
 		Real& Y()				{ return _val[1]; }
+		/// @brief Returns Z component (const).
 		Real  Z() const { return _val[2]; }
+		/// @brief Returns Z component (non-const).
 		Real& Z()				{ return _val[2]; }
 
+		/// @brief Default constructor (zero vector).
 		Vector3Cartesian() : VectorN<Real, 3>{ 0.0, 0.0, 0.0 } {}
+		/// @brief Constructs from VectorN<Real,3>.
+		/// @param b Vector to copy
 		Vector3Cartesian(const VectorN<Real, 3>& b) : VectorN<Real, 3>{ b } {}
+		/// @brief Constructs from X, Y, Z components.
+		/// @param x X component
+		/// @param y Y component
+		/// @param z Z component
 		Vector3Cartesian(Real x, Real y, Real z) : VectorN<Real, 3>{ x, y, z } {}
+		/// @brief Constructs from initializer list.
+		/// @param list Initializer list of values
 		Vector3Cartesian(std::initializer_list<Real> list) : VectorN<Real, 3>(list) { }
+		/// @brief Constructs vector from two points (b - a).
+		/// @param a Start point
+		/// @param b End point
 		Vector3Cartesian(const Point3Cartesian& a, const Point3Cartesian& b)
 		{
 			_val[0] = b.X() - a.X();
 			_val[1] = b.Y() - a.Y();
 			_val[2] = b.Z() - a.Z();
 		}
-		// we'll provide a constructor that takes a Point3Cartesian, 
-		// so it can be used to convert a Cartesian point to a vector
+		/// @brief Constructs from Point3Cartesian (converts point to position vector).
+		/// @param a Point to convert
 		Vector3Cartesian(const Point3Cartesian& a)
 		{
 			_val[0] = a.X();
@@ -252,11 +345,13 @@ namespace MML
 			_val[2] = a.Z();
 		}
 
+		/// @brief Converts vector to Point3Cartesian.
 		Point3Cartesian getAsPoint()
 		{
 			return Point3Cartesian(_val[0], _val[1], _val[2]);
 		}
 		
+		/// @brief Returns normalized vector (unit length).
 		Vector3Cartesian Normalized() const
 		{
 			Vector3Cartesian ret;
@@ -282,18 +377,21 @@ namespace MML
 			}
 			return Vector3Cartesian{ (*this) / NormL2() };
 		}
+		/// @brief Returns unit vector at given position (for Cartesian, position doesn't matter).
+		/// @param pos Position (unused)
 		Vector3Cartesian GetAsUnitVectorAtPos(const Vector3Cartesian& pos) const
 		{
 			return GetAsUnitVector();
 		}
 
-		// For Cartesian vector, we will enable operator* to represent standard scalar product
+		/// @brief Scalar product (dot product) via operator*.
+		/// @param b Vector to multiply
 		Real operator*(const Vector3Cartesian& b) const
 		{
 			return X()*b.X() + Y()*b.Y() + Z()*b.Z();
 		}
 
-		// unary minus operator
+		/// @brief Unary minus (negation).
 		Vector3Cartesian operator-() const
 		{
 			Vector3Cartesian ret;
@@ -302,7 +400,8 @@ namespace MML
 			return ret;
 		}
 
-		// arithmetic operations
+		/// @brief Vector addition.
+		/// @param b Vector to add
 		Vector3Cartesian operator+(const Vector3Cartesian& b) const
 		{
 			Vector3Cartesian ret;
@@ -310,6 +409,8 @@ namespace MML
 				ret._val[i] = _val[i] + b[i];
 			return ret;
 		}
+		/// @brief Vector subtraction.
+		/// @param b Vector to subtract
 		Vector3Cartesian operator-(const Vector3Cartesian& b) const
 		{
 			Vector3Cartesian ret;
@@ -318,6 +419,8 @@ namespace MML
 			return ret;
 		}
 
+		/// @brief Scalar multiplication (vector * scalar).
+		/// @param b Scalar multiplier
 		Vector3Cartesian operator*(Real b) const
 		{
 			Vector3Cartesian ret;
@@ -325,6 +428,8 @@ namespace MML
 				ret._val[i] = _val[i] * b;
 			return ret;
 		}
+		/// @brief Scalar division (vector / scalar).
+		/// @param b Scalar divisor
 		Vector3Cartesian operator/(Real b) const
 		{
 			Vector3Cartesian ret;
@@ -332,6 +437,9 @@ namespace MML
 				ret._val[i] = _val[i] / b;
 			return ret;
 		}
+		/// @brief Scalar multiplication (scalar * vector).
+		/// @param a Scalar multiplier
+		/// @param b Vector
 		friend Vector3Cartesian operator*(Real a, const Vector3Cartesian& b)
 		{
 			Vector3Cartesian ret;
@@ -340,23 +448,34 @@ namespace MML
 			return ret;
 		}
 
-		// equality operators
+		/// @brief Exact equality comparison.
+		/// @param b Vector to compare
 		bool operator==(const Vector3Cartesian& b) const
 		{
 			return (X() == b.X()) && (Y() == b.Y()) && (Z() == b.Z());
 		}
+		/// @brief Inequality comparison.
+		/// @param b Vector to compare
 		bool operator!=(const Vector3Cartesian& b) const
 		{
 			return (X() != b.X()) || (Y() != b.Y()) || (Z() != b.Z());
 		}
-		bool IsEqual(const Vector3Cartesian& b, Real absEps = Defaults::Vec3CartIsEqualTolerance) const
+		/// @brief Checks equality within tolerance.
+		/// @param b Vector to compare
+		/// @param absEps Absolute tolerance
+		bool IsEqualTo(const Vector3Cartesian& b, Real absEps = Defaults::Vec3CartIsEqualTolerance) const
 		{
 			return (std::abs(X() - b.X()) < absEps) && (std::abs(Y() - b.Y()) < absEps) && (std::abs(Z() - b.Z()) < absEps);
 		}
 
+		/// @brief Point + vector operation.
 		friend Point3Cartesian operator+(const Point3Cartesian& a, const Vector3Cartesian& b) { return Point3Cartesian(a.X() + b[0], a.Y() + b[1], a.Z() + b[2]); }
+		/// @brief Point - vector operation.
 		friend Point3Cartesian operator-(const Point3Cartesian& a, const Vector3Cartesian& b) { return Point3Cartesian(a.X() - b[0], a.Y() - b[1], a.Z() - b[2]); }
 
+		/// @brief Checks if vectors are parallel.
+		/// @param b Vector to compare
+		/// @param eps Tolerance
 		bool IsParallelTo(const Vector3Cartesian& b, Real eps = Defaults::Vec3CartIsParallelTolerance) const
 		{
 			Real norm1 = NormL2();
@@ -366,13 +485,20 @@ namespace MML
 				std::abs(Y() / norm1 - b.Y() / norm2) < eps &&
 				std::abs(Z() / norm1 - b.Z() / norm2) < eps;
 		}
-		bool IsPerpendicularTo(const Vector3Cartesian& b, Real eps = 1e-15) const
+		/// @brief Checks if vectors are perpendicular.
+		/// @param b Vector to compare
+		/// @param eps Tolerance
+		bool IsPerpendicularTo(const Vector3Cartesian& b, Real eps = Defaults::OrthogonalityTolerance) const
 		{
 			if (std::abs(this->ScalarProduct(b)) < eps)
 				return true;
 			else
 				return false;
 		}
+		/// @brief Computes two vectors perpendicular to this vector.
+		/// @param v1 First perpendicular vector (output)
+		/// @param v2 Second perpendicular vector (output)
+		/// @return true if successful, false if zero vector
 		bool GetPerpendicularVectors(Vector3Cartesian& v1, Vector3Cartesian& v2) const
 		{
 			if (IsNullVec())
@@ -393,23 +519,35 @@ namespace MML
 			return true;
 		}
 
+		/// @brief Computes angle between this vector and another.
+		/// @param b Other vector
+		/// @return Angle in radians [0, p]
 		Real AngleToVector(const Vector3Cartesian& b)
 		{
 			Real cos_phi = this->ScalarProduct(b) / (NormL2() * b.NormL2());
-
-			return acos(cos_phi);
+			// Clamp to [-1, 1] to prevent NaN from floating-point rounding errors
+			cos_phi = std::max(Real{-1.0}, std::min(Real{1.0}, cos_phi));
+			return std::acos(cos_phi);
 		}
 
+		/// @brief Scalar product (member method).
+		/// @param b Vector to multiply
 		Real ScalarProduct(const Vector3Cartesian& b) const
 		{
 			return (*this) * b;
 		}
 
+		/// @brief Scalar product (friend function).
+		/// @param a First vector
+		/// @param b Second vector
 		friend Real ScalarProduct(const Vector3Cartesian& a, const Vector3Cartesian& b)
 		{
 			return a * b;
 		}
 
+		/// @brief Vector (cross) product.
+		/// @param a First vector
+		/// @param b Second vector
 		friend Vector3Cartesian VectorProduct(const Vector3Cartesian& a, const Vector3Cartesian& b)
 		{
 			Vector3Cartesian ret;
@@ -422,119 +560,122 @@ namespace MML
 		}
 	};
 
+	/// @brief 3D Spherical vector with R (radius), Theta (polar angle), Phi (azimuthal angle) components.
 	class Vector3Spherical : public VectorN<Real, 3>
 	{
 	public:
+		/// @brief Returns R component (const).
 		Real  R()     const { return _val[0]; }
+		/// @brief Returns R component (non-const).
 		Real& R()						{ return _val[0]; }
+		/// @brief Returns Theta component (const).
 		Real  Theta() const { return _val[1]; }
+		/// @brief Returns Theta component (non-const).
 		Real& Theta()				{ return _val[1]; }
+		/// @brief Returns Phi component (const).
 		Real  Phi()   const { return _val[2]; }
+		/// @brief Returns Phi component (non-const).
 		Real& Phi()					{ return _val[2]; }
 
+		/// @brief Default constructor (zero vector).
 		Vector3Spherical() : VectorN<Real, 3>{ 0.0, 0.0, 0.0 } {}
+		/// @brief Constructs from VectorN<Real,3>.
+		/// @param b Vector to copy
 		Vector3Spherical(const VectorN<Real, 3>& b) : VectorN<Real, 3>{ b[0], b[1], b[2] } {}
+		/// @brief Constructs from R, Theta, Phi components.
+		/// @param r Radius
+		/// @param theta Polar angle
+		/// @param phi Azimuthal angle
 		Vector3Spherical(Real r, Real theta, Real phi) : VectorN<Real, 3>{ r, theta, phi } {}
+		/// @brief Constructs from initializer list.
+		/// @param list Initializer list of values
 		Vector3Spherical(std::initializer_list<Real> list) : VectorN<Real, 3>(list) { }
 
-		// unary minus operator
+		/// @brief Unary minus (negation, flips direction in spherical coordinates).
 		Vector3Spherical operator-() const
 		{
 			return Vector3Spherical(R(), Constants::PI - Theta(), Phi() + Constants::PI);
 		}
 
-		// arithmetic operations
+		/// @brief Vector addition (converts to/from Cartesian).
+		/// @param b Vector to add
 		Vector3Spherical operator+(const Vector3Spherical& b) const
 		{
-			Real r1 = R();
-			Real theta1 = Theta();
-			Real phi1 = Phi();
-			Real r2 = b.R();
-			Real theta2 = b.Theta();
-			Real phi2 = b.Phi();
-
-			// Convert spherical to Cartesian coordinates
-			Real x1 = r1 * std::sin(theta1) * std::cos(phi1);
-			Real y1 = r1 * std::sin(theta1) * std::sin(phi1);
-			Real z1 = r1 * std::cos(theta1);
-			Real x2 = r2 * std::sin(theta2) * std::cos(phi2);
-			Real y2 = r2 * std::sin(theta2) * std::sin(phi2);
-			Real z2 = r2 * std::cos(theta2);
+			// Convert both to Cartesian
+			Real x1, y1, z1, x2, y2, z2;
+			Utils::SphericalToCartesian(R(), Theta(), Phi(), x1, y1, z1);
+			Utils::SphericalToCartesian(b.R(), b.Theta(), b.Phi(), x2, y2, z2);
 			
-			// Add Cartesian coordinates
-			Real x = x1 + x2;
-			Real y = y1 + y2;
-			Real z = z1 + z2;
-			
-			// Convert back to spherical coordinates
-			Real r = std::sqrt(x * x + y * y + z * z);
-			if (r == 0.0)
-				return Vector3Spherical(0.0, 0.0, 0.0);
-			Real theta = std::acos(z / r);
-			Real phi = std::atan2(y, x);
-			
+			// Add and convert back
+			Real r, theta, phi;
+			Utils::CartesianToSpherical(x1 + x2, y1 + y2, z1 + z2, r, theta, phi);
 			return Vector3Spherical(r, theta, phi);
 		}
+		/// @brief Vector subtraction (converts to/from Cartesian).
+		/// @param b Vector to subtract
 		Vector3Spherical operator-(const Vector3Spherical& b) const
 		{
-			Real r1 = R();
-			Real theta1 = Theta();
-			Real phi1 = Phi();
-			Real r2 = b.R();
-			Real theta2 = b.Theta();
-			Real phi2 = b.Phi();
-			// Convert spherical to Cartesian coordinates
-			Real x1 = r1 * std::sin(theta1) * std::cos(phi1);
-			Real y1 = r1 * std::sin(theta1) * std::sin(phi1);
-			Real z1 = r1 * std::cos(theta1);
-			Real x2 = r2 * std::sin(theta2) * std::cos(phi2);
-			Real y2 = r2 * std::sin(theta2) * std::sin(phi2);
-			Real z2 = r2 * std::cos(theta2);
-			// Subtract Cartesian coordinates
-			Real x = x1 - x2;
-			Real y = y1 - y2;
-			Real z = z1 - z2;
-			// Convert back to spherical coordinates
-			Real r = std::sqrt(x * x + y * y + z * z);
-			if (r == 0.0)
-				return Vector3Spherical(0.0, 0.0, 0.0);
-			Real theta = std::acos(z / r);
-			Real phi = std::atan2(y, x);
+			// Convert both to Cartesian
+			Real x1, y1, z1, x2, y2, z2;
+			Utils::SphericalToCartesian(R(), Theta(), Phi(), x1, y1, z1);
+			Utils::SphericalToCartesian(b.R(), b.Theta(), b.Phi(), x2, y2, z2);
+			
+			// Subtract and convert back
+			Real r, theta, phi;
+			Utils::CartesianToSpherical(x1 - x2, y1 - y2, z1 - z2, r, theta, phi);
 			return Vector3Spherical(r, theta, phi);
 		}
 
+		/// @brief Scalar multiplication (scales radius).
+		/// @param b Scalar multiplier
 		Vector3Spherical operator*(Real b) const
 		{
 			return Vector3Spherical(R() * b, Theta(), Phi());
 		}
+		/// @brief Scalar division (divides radius).
+		/// @param b Scalar divisor
 		Vector3Spherical operator/(Real b) const
 		{
 			if (b == 0.0)
-				throw std::runtime_error("Division by zero in Vector3Spherical division.");
+				throw DivisionByZeroError("Division by zero in Vector3Spherical division.");
 			return Vector3Spherical(R() / b, Theta(), Phi());
 		}
+		/// @brief Scalar multiplication (scalar * vector).
+		/// @param a Scalar multiplier
+		/// @param b Vector
 		friend Vector3Spherical operator*(Real a, const Vector3Spherical& b)
 		{
 			return Vector3Spherical(b.R() * a, b.Theta(), b.Phi());
 		}
 
-		// equality operators
+		/// @brief Exact equality comparison.
+		/// @param b Vector to compare
 		bool operator==(const Vector3Spherical& b) const
 		{
 			return (R() == b.R()) && (Theta() == b.Theta()) && (Phi() == b.Phi());
 		}
+		/// @brief Inequality comparison.
+		/// @param b Vector to compare
 		bool operator!=(const Vector3Spherical& b) const
 		{
 			return (R() != b.R()) || (Theta() != b.Theta()) || (Phi() != b.Phi());
 		}
-		bool IsEqual(const Vector3Spherical& b, Real absEps = Defaults::Vec3SphIsEqualTolerance) const
+		/// @brief Checks equality within tolerance with angle wrap-around awareness.
+		/// @param b Vector to compare
+		/// @param absEps Absolute tolerance
+		/// @note For spherical vectors, theta ? [0, p] and phi ? [-p, p].
+		///       Phi comparison uses AnglesAreEqual() to handle wrap-around at �p.
+		bool IsEqualTo(const Vector3Spherical& b, Real absEps = Defaults::Vec3SphIsEqualTolerance) const
 		{
-			return (std::abs(R() - b.R()) < absEps) && (std::abs(Theta() - b.Theta()) < absEps) && (std::abs(Phi() - b.Phi()) < absEps);
+			// R and theta are straightforward comparisons
+			// Phi needs angle-aware comparison for wrap-around at �p
+			return (std::abs(R() - b.R()) < absEps) && 
+			       (std::abs(Theta() - b.Theta()) < absEps) && 
+			       AnglesAreEqual(Phi(), b.Phi(), absEps);
 		}
 		
-		// for spherical vector with, with components defined in local spherical coordinate system
-		// at given positon 'pos', returns the same vector but with unit length
-		// and result is in spherical coordinates
+		/// @brief Returns unit vector at given position (global spherical result).
+		/// @param pos Position in spherical coordinates
 		Vector3Spherical GetAsUnitVectorAtPosGlobalSpher(const Vector3Spherical& pos) const
 		{
 			// Convert this vector to Cartesian (as a displacement from the origin)
@@ -549,9 +690,9 @@ namespace MML
 
 			// Now, express this vector in the local spherical basis at 'pos'
 			// The local basis at 'pos' consists of:
-			//   e_r     = [sinθ cosφ, sinθ sinφ, cosθ]
-			//   e_theta = [cosθ cosφ, cosθ sinφ, -sinθ]
-			//   e_phi   = [-sinφ, cosφ, 0]
+			//   e_r     = [sin? cosf, sin? sinf, cos?]
+			//   e_theta = [cos? cosf, cos? sinf, -sin?]
+			//   e_phi   = [-sinf, cosf, 0]
 			// at the position (pos.Theta(), pos.Phi())
 
 			Real st = std::sin(pos.Theta());
@@ -574,11 +715,12 @@ namespace MML
 			if (norm == 0.0)
 				return Vector3Spherical(0.0, 0.0, 0.0);
 
-			return Vector3Spherical(1.0, std::acos(v_r / norm), std::atan2(v_phi, v_theta));
+			// Clamp to [-1, 1] to prevent NaN from floating-point rounding
+			Real cos_theta = std::max(Real{-1.0}, std::min(Real{1.0}, v_r / norm));
+			return Vector3Spherical(1.0, std::acos(cos_theta), std::atan2(v_phi, v_theta));
 		}
-		// for spherical vector with, with components defined in local spherical coordinate system
-		// at given positon 'pos', returns the same vector but with unit length
-		// and result is in local spherical basis at 'pos'
+		/// @brief Returns unit vector at given position (local spherical basis result).
+		/// @param pos Position in spherical coordinates
 		Vector3Spherical GetAsUnitVectorAtPos(const Vector3Spherical& pos) const
 		{
 			// Step 1: Convert *this to Cartesian (as a displacement from the origin)
@@ -614,6 +756,10 @@ namespace MML
 			return Vector3Spherical(v_r / norm, v_theta / norm, v_phi / norm);
 		}
 
+		/// @brief Prints vector with angles in degrees.
+		/// @param stream Output stream
+		/// @param width Field width
+		/// @param precision Decimal precision
 		std::ostream& PrintDeg(std::ostream& stream, int width, int precision) const
 		{
 			stream << "[ ";
@@ -626,118 +772,138 @@ namespace MML
 		}
 	};
 
+	/// @brief 3D Cylindrical vector with R (radial), Phi (azimuthal), Z components.
 	class Vector3Cylindrical : public VectorN<Real, 3>
 	{
 	public:
+		/// @brief Returns R component (const).
 		Real  R()   const { return _val[0]; }
+		/// @brief Returns R component (non-const).
 		Real& R()					{ return _val[0]; }
+		/// @brief Returns Phi component (const).
 		Real  Phi() const { return _val[1]; }
+		/// @brief Returns Phi component (non-const).
 		Real& Phi()				{ return _val[1]; }
+		/// @brief Returns Z component (const).
 		Real  Z()   const { return _val[2]; }
+		/// @brief Returns Z component (non-const).
 		Real& Z()					{ return _val[2]; }
 
+		/// @brief Default constructor (zero vector).
 		Vector3Cylindrical() : VectorN<Real, 3>{ 0.0, 0.0, 0.0 } {}
+		/// @brief Constructs from VectorN<Real,3>.
+		/// @param b Vector to copy
 		Vector3Cylindrical(const VectorN<Real, 3>& b) : VectorN<Real, 3>{ b[0], b[1], b[2] } {}
+		/// @brief Constructs from R, Phi, Z components.
+		/// @param r Radial distance
+		/// @param phi Azimuthal angle
+		/// @param z Vertical coordinate
 		Vector3Cylindrical(Real r, Real phi, Real z) : VectorN<Real, 3>{ r, phi, z } {}
+		/// @brief Constructs from initializer list.
+		/// @param list Initializer list of values
 		Vector3Cylindrical(std::initializer_list<Real> list) : VectorN<Real, 3>(list) { }
 
-		// unary minus operator
+		/// @brief Unary minus (negation, adjusts angle and flips Z).
 		Vector3Cylindrical operator-() const
 		{
 			return Vector3Cylindrical(R(), Phi() + Constants::PI, Z());
 		}
 
-		// arithmetic operations
+		/// @brief Vector addition (converts to/from Cartesian).
+		/// @param b Vector to add
 		Vector3Cylindrical operator+(const Vector3Cylindrical& b) const
 		{
-			Real r1 = R();
-			Real phi1 = Phi();
-			Real z1 = Z();
-			Real r2 = b.R();
-			Real phi2 = b.Phi();
-			Real z2 = b.Z();
-			// Convert cylindrical to Cartesian coordinates
-			Real x1 = r1 * std::cos(phi1);
-			Real y1 = r1 * std::sin(phi1);
-			Real x2 = r2 * std::cos(phi2);
-			Real y2 = r2 * std::sin(phi2);
-			// Add Cartesian coordinates
-			Real x = x1 + x2;
-			Real y = y1 + y2;
-			Real z = z1 + z2;
-			// Convert back to cylindrical coordinates
-			Real r = std::sqrt(x * x + y * y);
-			if (r == 0.0)
-				return Vector3Cylindrical(0.0, 0.0, z);
-			Real phi = std::atan2(y, x);
+			// Convert both to Cartesian
+			Real x1, y1, z1, x2, y2, z2;
+			Utils::CylindricalToCartesian(R(), Phi(), Z(), x1, y1, z1);
+			Utils::CylindricalToCartesian(b.R(), b.Phi(), b.Z(), x2, y2, z2);
+			
+			// Add and convert back
+			Real r, phi, z;
+			Utils::CartesianToCylindrical(x1 + x2, y1 + y2, z1 + z2, r, phi, z);
 			return Vector3Cylindrical(r, phi, z);
 		}
+		/// @brief Vector subtraction (converts to/from Cartesian).
+		/// @param b Vector to subtract
 		Vector3Cylindrical operator-(const Vector3Cylindrical& b) const
 		{
-			Real r1 = R();
-			Real phi1 = Phi();
-			Real z1 = Z();
-			Real r2 = b.R();
-			Real phi2 = b.Phi();
-			Real z2 = b.Z();
-			// Convert cylindrical to Cartesian coordinates
-			Real x1 = r1 * std::cos(phi1);
-			Real y1 = r1 * std::sin(phi1);
-			Real x2 = r2 * std::cos(phi2);
-			Real y2 = r2 * std::sin(phi2);
-			// Subtract Cartesian coordinates
-			Real x = x1 - x2;
-			Real y = y1 - y2;
-			Real z = z1 - z2;
-			// Convert back to cylindrical coordinates
-			Real r = std::sqrt(x * x + y * y);
-			if (r == 0.0)
-				return Vector3Cylindrical(0.0, 0.0, z);
-			Real phi = std::atan2(y, x);
+			// Convert both to Cartesian
+			Real x1, y1, z1, x2, y2, z2;
+			Utils::CylindricalToCartesian(R(), Phi(), Z(), x1, y1, z1);
+			Utils::CylindricalToCartesian(b.R(), b.Phi(), b.Z(), x2, y2, z2);
+			
+			// Subtract and convert back
+			Real r, phi, z;
+			Utils::CartesianToCylindrical(x1 - x2, y1 - y2, z1 - z2, r, phi, z);
 			return Vector3Cylindrical(r, phi, z);
 		}
 
+		/// @brief Scalar multiplication (scales R and Z).
+		/// @param b Scalar multiplier
 		Vector3Cylindrical operator*(Real b) const
 		{
 			return Vector3Cylindrical(R() * b, Phi(), Z() * b);
 		}
+		/// @brief Scalar division (divides R and Z).
+		/// @param b Scalar divisor
 		Vector3Cylindrical operator/(Real b) const
 		{
 			if (b == 0.0)
-				throw std::runtime_error("Division by zero in Vector3Cylindrical division.");
+				throw DivisionByZeroError("Division by zero in Vector3Cylindrical division.");
 			return Vector3Cylindrical(R() / b, Phi(), Z() / b);
 		}
+		/// @brief Scalar multiplication (scalar * vector).
+		/// @param a Scalar multiplier
+		/// @param b Vector
 		friend Vector3Cylindrical operator*(Real a, const Vector3Cylindrical& b)
 		{
 			return Vector3Cylindrical(b.R() * a, b.Phi(), b.Z() * a);
 		}
 
+		/// @brief Returns unit vector at given position (normalizes in local basis).
+		/// @param pos Position in cylindrical coordinates
 		Vector3Cylindrical GetAsUnitVectorAtPos(const Vector3Cylindrical& pos) const
 		{
 			return Vector3Cylindrical{ R(), Phi() / pos.R(), Z() };
 		}
 	};
 
+	/// @brief 4D Minkowski spacetime vector with T (time), X, Y, Z components.
 	class Vector4Minkowski : public VectorN<Real, 4>
 	{
 	public:
+		/// @brief Returns T component (const).
 		Real  T() const { return _val[0]; }
+		/// @brief Returns T component (non-const).
 		Real& T()				{ return _val[0]; }
+		/// @brief Returns X component (const).
 		Real  X() const { return _val[1]; }
+		/// @brief Returns X component (non-const).
 		Real& X()				{ return _val[1]; }
+		/// @brief Returns Y component (const).
 		Real  Y() const { return _val[2]; }
+		/// @brief Returns Y component (non-const).
 		Real& Y()				{ return _val[2]; }
+		/// @brief Returns Z component (const).
 		Real  Z() const { return _val[3]; }
+		/// @brief Returns Z component (non-const).
 		Real& Z()				{ return _val[3]; }
 
+		/// @brief Default constructor (zero 4-vector).
 		Vector4Minkowski() : VectorN<Real, 4>{ 0.0, 0.0, 0.0, 0.0 } {}
+		/// @brief Constructs from initializer list.
+		/// @param list Initializer list of values
 		Vector4Minkowski(std::initializer_list<Real> list) : VectorN<Real, 4>(list) { }
 
+		/// @brief Minkowski scalar product (T*T - X*X - Y*Y - Z*Z).
+		/// @param a First 4-vector
+		/// @param b Second 4-vector
 		friend Real ScalarProduct(const Vector4Minkowski& a, const Vector4Minkowski& b)
 		{
 			return a.T() * b.T() - a.X() * b.X() - a.Y() * b.Y() - a.Z() * b.Z();
 		}
 
+		/// @brief Computes Minkowski norm (spacetime interval).
 		Real Norm() const
 		{
 			if(T() == 0.0 && X() == 0.0 && Y() == 0.0 && Z() == 0.0)
@@ -752,20 +918,25 @@ namespace MML
 				return 0.0; // Lightlike vectors have zero Minkowski norm
 		}
 
+		/// @brief Computes Minkowski distance to another 4-vector.
+		/// @param b Other 4-vector
 		Real Distance(const Vector4Minkowski& b) const
 		{
 			return sqrt((T() - b.T()) * (T() - b.T()) - (X() - b.X()) * (X() - b.X()) -
-									(Y() - b.Y()) * (Y() - b.Y()) - (Z() - b.Z()) * (Z() - b.Z()));
+								(Y() - b.Y()) * (Y() - b.Y()) - (Z() - b.Z()) * (Z() - b.Z()));
 		}
 		
+		/// @brief Checks if 4-vector is timelike (inside light cone).
 		bool isTimelike() const
 		{
 			return (-T() * T() + X() * X() + Y() * Y() + Z() * Z()) < 0;
 		}
+		/// @brief Checks if 4-vector is spacelike (outside light cone).
 		bool isSpacelike() const
 		{
 			return (-T() * T() + X() * X() + Y() * Y() + Z() * Z()) > 0;
 		}
+		/// @brief Checks if 4-vector is lightlike (on light cone).
 		bool isLightlike() const
 		{
 			return (T() * T() - X() * X() - Y() * Y() - Z() * Z()) == 0;

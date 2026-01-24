@@ -1,11 +1,11 @@
-﻿///////////////////////////////////////////////////////////////////////////////////////////
+///////////////////////////////////////////////////////////////////////////////////////////
 ///                         MinimalMathLibrary (MML)                                  ///
 ///                                                                                   ///
 ///  File:        SurfaceIntegration.h                                                ///
 ///  Description: Surface integrals over parametric surfaces                          ///
 ///               Flux integrals and scalar surface integration                       ///
 ///                                                                                   ///
-///  Copyright:   (c) 2024-2025 Zvonimir Vanjak                                       ///
+///  Copyright:   (c) 2024-2026 Zvonimir Vanjak                                       ///
 ///  License:     Licensed under MML dual-license (see LICENSE.md)                    ///
 ///               - Free for non-commercial use                                       ///
 ///               - Commercial license available                                      ///
@@ -19,7 +19,7 @@
 
 #include "base/Vector.h"
 #include "base/VectorN.h"
-#include "base/Geometry3D.h"
+#include "mml/base/Geometry/Geometry3D.h"
 
 #include "core/Derivation.h"
 #include "core/Integration.h"
@@ -88,7 +88,7 @@ namespace MML
           // Evaluate vector field at surface point
           Vector3Cartesian fieldValue = vectorField(Vector3Cartesian(point[0], point[1], point[2]));
 
-          // Flux contribution: (F · n) * dS where dS = |∂S/∂u × ∂S/∂v| * du * dv
+          // Flux contribution: (F � n) * dS where dS = |?S/?u � ?S/?v| * du * dv
           Real dotProduct = ScalarProduct(normal, fieldValue);
           Real patchArea = dS_magnitude * du * dv;
 

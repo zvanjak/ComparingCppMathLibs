@@ -6,7 +6,7 @@
 ///               Box, spherical, and cylindrical domain integration                  ///
 ///               Supports TRAP, SIMPSON, ROMBERG, and GAUSS10 methods                ///
 ///                                                                                   ///
-///  Copyright:   (c) 2024-2025 Zvonimir Vanjak                                       ///
+///  Copyright:   (c) 2024-2026 Zvonimir Vanjak                                       ///
 ///  License:     Licensed under MML dual-license (see LICENSE.md)                    ///
 ///               - Free for non-commercial use                                       ///
 ///               - Commercial license available                                      ///
@@ -62,19 +62,19 @@ namespace MML
 				case SIMPSON:
 					return IntegrateSimpson(_fInnermost, 
 											_zRangeLow(_fInnermost._currX, y), 
-											_zRangeUpp(_fInnermost._currX, y));
+											_zRangeUpp(_fInnermost._currX, y)).value;
 				case ROMBERG:
 					return IntegrateRomberg(_fInnermost, 
 											_zRangeLow(_fInnermost._currX, y), 
-											_zRangeUpp(_fInnermost._currX, y));
+											_zRangeUpp(_fInnermost._currX, y)).value;
 				case GAUSS10:
 					return IntegrateGauss10(_fInnermost, 
 											_zRangeLow(_fInnermost._currX, y), 
-											_zRangeUpp(_fInnermost._currX, y));
+											_zRangeUpp(_fInnermost._currX, y)).value;
 				default:  // TRAP
 					return IntegrateTrap(_fInnermost, 
 										 _zRangeLow(_fInnermost._currX, y), 
-										 _zRangeUpp(_fInnermost._currX, y));
+										 _zRangeUpp(_fInnermost._currX, y)).value;
 			}
 		}
 	};
@@ -103,13 +103,13 @@ namespace MML
 			switch (_integrMethod)
 			{
 				case SIMPSON:
-					return IntegrateSimpson(_fInner, _yRangeLow(x), _yRangeUpp(x));
+					return IntegrateSimpson(_fInner, _yRangeLow(x), _yRangeUpp(x)).value;
 				case ROMBERG:
-					return IntegrateRomberg(_fInner, _yRangeLow(x), _yRangeUpp(x));
+					return IntegrateRomberg(_fInner, _yRangeLow(x), _yRangeUpp(x)).value;
 				case GAUSS10:
-					return IntegrateGauss10(_fInner, _yRangeLow(x), _yRangeUpp(x));
+					return IntegrateGauss10(_fInner, _yRangeLow(x), _yRangeUpp(x)).value;
 				default:  // TRAP
-					return IntegrateTrap(_fInner, _yRangeLow(x), _yRangeUpp(x));
+					return IntegrateTrap(_fInner, _yRangeLow(x), _yRangeUpp(x)).value;
 			}
 		}
 	};

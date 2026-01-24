@@ -5,7 +5,7 @@
 ///  Description: Improper integrals with infinite bounds                             ///
 ///               Variable substitution for semi-infinite and infinite intervals      ///
 ///                                                                                   ///
-///  Copyright:   (c) 2024-2025 Zvonimir Vanjak                                       ///
+///  Copyright:   (c) 2024-2026 Zvonimir Vanjak                                       ///
 ///  License:     Licensed under MML dual-license (see LICENSE.md)                    ///
 ///               - Free for non-commercial use                                       ///
 ///               - Commercial license available                                      ///
@@ -19,6 +19,8 @@
 
 #include "MMLBase.h"
 #include "interfaces/IFunction.h"
+
+#include "IntegrationBase.h"
 #include "Integration1D.h"
 
 namespace MML

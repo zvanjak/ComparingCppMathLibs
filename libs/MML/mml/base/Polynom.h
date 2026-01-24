@@ -5,7 +5,7 @@
 ///  Description: Polynomial class with arithmetic, evaluation, differentiation       ///
 ///               Root finding and algebraic operations                               ///
 ///                                                                                   ///
-///  Copyright:   (c) 2024-2025 Zvonimir Vanjak                                       ///
+///  Copyright:   (c) 2024-2026 Zvonimir Vanjak                                       ///
 ///  License:     Licensed under MML dual-license (see LICENSE.md)                    ///
 ///               - Free for non-commercial use                                       ///
 ///               - Commercial license available                                      ///
@@ -14,6 +14,7 @@
 #define MML_POLYNOM_H
 
 #include "MMLBase.h"
+#include "MMLExceptions.h"
 
 #include "interfaces/IFunction.h"
 
@@ -21,52 +22,81 @@
 #include "base/VectorN.h"
 #include "base/MatrixNM.h"
 
+// Standard headers - include what we use
+#include <algorithm>
+#include <iomanip>
+#include <iostream>
+#include <sstream>
+#include <string>
+#include <type_traits>
+#include <vector>
+
 namespace MML
 {
+	/// @brief Polynomial class with arithmetic, evaluation, differentiation, and root finding.
+	/// @tparam CoefT Coefficient type (Real, Complex, etc.)
+	/// @tparam FieldT Field type for evaluation (defaults to CoefT)
 	template <typename CoefT, typename FieldT = CoefT>
 	class Polynom
 	{
 	protected:
-		// polynom coefficients - with _vecCoef[0] being the constant term
+		/// @brief Polynomial coefficients with _vecCoef[0] being the constant term
 		std::vector<CoefT> _vecCoef;
 	public:
+		/// @brief Default constructor.
 		Polynom() {}
+		/// @brief Constructs polynomial of degree n with zero coefficients.
+		/// @param n Degree of polynomial
 		Polynom(int n) { _vecCoef.resize(n + 1); }
+		/// @brief Constructs polynomial from coefficient vector.
+		/// @param vecCoef Coefficients (vecCoef[0] = constant term)
 		Polynom(const std::vector<CoefT>& vecCoef) : _vecCoef(vecCoef) {}
+		/// @brief Constructs polynomial from initializer list.
+		/// @param list Coefficients in ascending order
 		Polynom(std::initializer_list<CoefT> list) : _vecCoef(list) {}
+		/// @brief Copy constructor.
 		Polynom(const Polynom& Copy) = default;
 
+		/// @brief Constructs a constant polynomial from a single coefficient value.
+		/// @param value Constant term value
+		/// @note Uses explicit to avoid ambiguity with Polynom(int)
+		explicit Polynom(const CoefT& value) : _vecCoef{value} {}
+
+		/// @brief Move constructor.
 		Polynom(Polynom&&) noexcept = default;
+		/// @brief Move assignment.
 		Polynom& operator=(Polynom&&) noexcept = default;
 
-		// Static constructors for common polynomials
-		// Returns the zero polynomial (all coefficients zero)
+		/// @brief Returns the zero polynomial (all coefficients zero).
 		static Polynom Zero() {
 			return Polynom(std::initializer_list<CoefT>{CoefT(0)});
 		}
 
-		// Returns the monomial x^degree (coefficient 1 at degree, 0 elsewhere)
+		/// @brief Returns the monomial x^degree (coefficient 1 at degree, 0 elsewhere).
+		/// @param degree Degree of monomial
 		static Polynom Monomial(int degree) {
 			std::vector<CoefT> coef(degree + 1, CoefT(0));
 			if (degree >= 0) coef[degree] = CoefT(1);
 			return Polynom(coef);
 		}
 
-		// Returns the constant polynomial (all coefficients zero except constant term)
+		/// @brief Returns the constant polynomial.
+		/// @param value Constant value
 		static Polynom Constant(const CoefT& value) {
 			return Polynom(std::initializer_list<CoefT>{value});
 		}
 
-    // Given arrays x[0..n-1] and y[0..n-1] containing a tabulated function y[i] = f(x[i]), 
-    // this routine returns a polynomial such that y[i] = P(x[i]) for all i.
-    // Uses Lagrange interpolation via Newton's divided differences method.
+		/// @brief Constructs interpolating polynomial from data points using Lagrange/Newton method.
+		/// @param x X-coordinates of data points
+		/// @param y Y-coordinates of data points
+		/// @return Polynomial such that P(x[i]) = y[i]
     static Polynom FromValues(const std::vector<FieldT>& x, const std::vector<FieldT>& y)
     {
       int n = (int)x.size();
       if (n != (int)y.size())
-        throw std::invalid_argument("FromValues: x and y arrays must have the same size");
+        throw ArgumentError("FromValues: x and y arrays must have the same size");
       if (n == 0)
-        throw std::invalid_argument("FromValues: arrays cannot be empty");
+        throw ArgumentError("FromValues: arrays cannot be empty");
 
       std::vector<FieldT> cof(n, FieldT(0));
       std::vector<FieldT> s(n);
@@ -102,20 +132,33 @@ namespace MML
       return Polynom(cof);
     }    
 
-		// Returns the linear polynomial a*x + b
+		/// @brief Returns the linear polynomial a*x + b.
+		/// @param a Coefficient of x
+		/// @param b Constant term
 		static Polynom Linear(const CoefT& a, const CoefT& b) {
 			return Polynom(std::initializer_list<CoefT>{b, a});
 		}
 
+		/// @brief Returns degree of polynomial.
 		int  GetDegree() const { return (int)_vecCoef.size() - 1; }
+		/// @brief Sets degree of polynomial (resizes coefficient vector).
+		/// @param newDeg New degree
 		void SetDegree(int newDeg) { _vecCoef.resize(newDeg + 1); }
+		/// @brief Checks if polynomial is null (no coefficients).
 		bool IsNullPolynom() const { return _vecCoef.size() == 0; }
+		/// @brief Removes trailing zero coefficients.
 		void Reduce() { while (!_vecCoef.empty() && _vecCoef.back() == CoefT(0)) _vecCoef.pop_back(); }
 
+		/// @brief Returns leading coefficient.
 		CoefT leadingTerm() const { return _vecCoef.empty() ? CoefT(0) : _vecCoef.back(); }
+		/// @brief Returns constant term.
 		CoefT constantTerm() const { return _vecCoef.empty() ? CoefT(0) : _vecCoef[0]; }
 
+		/// @brief Coefficient access (const).
+		/// @param i Coefficient index (0 = constant term)
 		const CoefT& operator[] (int i) const { return _vecCoef[i]; }
+		/// @brief Coefficient access (non-const).
+		/// @param i Coefficient index (0 = constant term)
 		CoefT& operator[] (int i) { return _vecCoef[i]; }
 
 		///////////////////////////            Iterators              ///////////////////////////
@@ -130,9 +173,37 @@ namespace MML
 		const_iterator cbegin() const { return _vecCoef.cbegin(); }
 		const_iterator cend() const { return _vecCoef.cend(); }
 
+		//////////////////   Convenience aliases for MathEngine compatibility   /////////////////
+		/// @brief Alias for GetDegree() - returns polynomial degree.
+		int degree() const { return GetDegree(); }
+		
+		/// @brief Alias for operator() - evaluates polynomial at x.
+		/// @param x Evaluation point
+		FieldT eval(const FieldT& x) const { return operator()(x); }
+		
+		/// @brief Alias for Derive() - returns first derivative polynomial.
+		Polynom derivative() const { return Derive(); }
+		
+		/// @brief Alias for Integrate() - returns indefinite integral polynomial.
+		Polynom integral() const { return Integrate(); }
+		
+		/// @brief Returns coefficient vector (const reference).
+		const std::vector<CoefT>& coefficients() const { return _vecCoef; }
+		
+		/// @brief Returns coefficient at index i.
+		/// @param i Coefficient index (0 = constant term)
+		CoefT coeff(int i) const { return (i >= 0 && i < (int)_vecCoef.size()) ? _vecCoef[i] : CoefT(0); }
+		
+		/// @brief Returns string representation with default formatting.
+		std::string toString() const { return to_string(10, 6); }
+
 		///////////////////////////            Operators              ///////////////////////////
+		/// @brief Copy assignment.
 		Polynom& operator=(const Polynom& Copy) { _vecCoef = Copy._vecCoef; return *this; }
 
+		/// @brief Evaluates polynomial at given value using Horner's method.
+		/// @param x Evaluation point
+		/// @return P(x)
 		FieldT operator() (const FieldT& x) const {
 			int j = GetDegree();
 			FieldT p = _vecCoef[j] * FieldT(1);
@@ -142,6 +213,9 @@ namespace MML
 			return p;
 		}
 
+		/// @brief Checks exact equality with another polynomial (ignoring trailing zeros).
+		/// @param b Polynomial to compare
+		/// @note For tolerance-based comparison, use IsEqualTo()
 		bool IsEqual(const Polynom& b) const
 		{
 			// Compare polynomials by effective degree (ignoring trailing zeros)
@@ -158,16 +232,51 @@ namespace MML
 			return true;
 		}
 
+		/// @brief Checks tolerance-based equality with another polynomial.
+		/// @param b Polynomial to compare
+		/// @param eps Tolerance for coefficient comparison
+		/// @return True if all coefficients are within eps of each other
+		template<typename T = CoefT>
+		typename std::enable_if<std::is_floating_point<T>::value, bool>::type
+		IsEqualTo(const Polynom& b, T eps = Defaults::DefaultTolerance) const
+		{
+			int maxSize = (int)std::max(_vecCoef.size(), b._vecCoef.size());
+			
+			for (int i = 0; i < maxSize; i++)
+			{
+				T a_coef = (i < (int)_vecCoef.size()) ? _vecCoef[i] : T(0);
+				T b_coef = (i < (int)b._vecCoef.size()) ? b._vecCoef[i] : T(0);
+				
+				if (std::abs(a_coef - b_coef) > eps)
+					return false;
+			}
+			return true;
+		}
+
+		/// @brief Equality operator.
 		bool operator==(const Polynom& b) const
 		{
 			return IsEqual(b);
 		}
 
+		/// @brief Inequality operator.
 		bool operator!=(const Polynom& b) const
 		{
 			return !IsEqual(b);
 		}
 
+		/// @brief Unary negation operator.
+		Polynom operator-() const
+		{
+			Polynom result;
+			result._vecCoef.resize(_vecCoef.size());
+			for (size_t i = 0; i < _vecCoef.size(); i++)
+				result._vecCoef[i] = -_vecCoef[i];
+			return result;
+		}
+
+		/// @brief Polynomial addition.
+		/// @param b Polynomial to add
 		Polynom operator+(const Polynom& b) const
 		{
 			Polynom result;
@@ -183,6 +292,8 @@ namespace MML
 			return result;
 		}
 
+		/// @brief Polynomial subtraction.
+		/// @param b Polynomial to subtract
 		Polynom operator-(const Polynom& b) const
 		{
 			Polynom result;
@@ -198,6 +309,8 @@ namespace MML
 			return result;
 		}
 
+		/// @brief Polynomial multiplication.
+		/// @param b Polynomial to multiply
 		Polynom operator*(const Polynom& b) const
 		{
 			Polynom result;
@@ -210,7 +323,8 @@ namespace MML
 			return result;
 		}
 
-		// Addition by scalar (adds scalar to the constant term)
+		/// @brief Addition by scalar (adds to constant term).
+		/// @param scalar Value to add
 		Polynom operator+(const CoefT& scalar) const {
 			Polynom result = *this;
 			if (result._vecCoef.empty())
@@ -218,11 +332,13 @@ namespace MML
 			result._vecCoef[0] += scalar;
 			return result;
 		}
+		/// @brief Scalar + polynomial addition.
 		friend Polynom operator+(const CoefT& scalar, const Polynom& poly) {
 			return poly + scalar;
 		}
 
-		// Subtraction by scalar (subtracts scalar from the constant term)
+		/// @brief Subtraction by scalar (subtracts from constant term).
+		/// @param scalar Value to subtract
 		Polynom operator-(const CoefT& scalar) const {
 			Polynom result = *this;
 			if (result._vecCoef.empty())
@@ -230,6 +346,7 @@ namespace MML
 			result._vecCoef[0] -= scalar;
 			return result;
 		}
+		/// @brief Scalar - polynomial subtraction.
 		friend Polynom operator-(const CoefT& scalar, const Polynom& poly) {
 			Polynom result = -poly;
 			if (result._vecCoef.empty())
@@ -238,18 +355,21 @@ namespace MML
 			return result;
 		}
 
-		// Multiplication by scalar
+		/// @brief Multiplication by scalar.
+		/// @param scalar Multiplier
 		Polynom operator*(const CoefT& scalar) const {
 			Polynom result = *this;
 			for (auto& coef : result._vecCoef)
 				coef *= scalar;
 			return result;
 		}
+		/// @brief Scalar * polynomial multiplication.
 		friend Polynom operator*(const CoefT& scalar, const Polynom& poly) {
 			return poly * scalar;
 		}
 
-		// Division by scalar
+		/// @brief Division by scalar.
+		/// @param scalar Divisor
 		Polynom operator/(const CoefT& scalar) const {
 			Polynom result = *this;
 			for (auto& coef : result._vecCoef)
@@ -257,6 +377,11 @@ namespace MML
 			return result;
 		}
 
+		/// @brief Polynomial division with quotient and remainder.
+		/// @param u Dividend polynomial
+		/// @param v Divisor polynomial
+		/// @param qout Quotient (output)
+		/// @param rout Remainder (output)
 		static void poldiv(const Polynom& u, const Polynom& v, Polynom& qout, Polynom& rout)
 		{
 			int k, j, n = u.GetDegree(), nv = v.GetDegree();
@@ -266,7 +391,7 @@ namespace MML
 				nv--;
 
 			if (nv < 0)
-				throw std::domain_error("poldiv divide by zero polynomial");
+				throw DivisionByZeroError("poldiv: divide by zero polynomial");
 
 			Polynom r = u;
 			Polynom q(u.GetDegree());
@@ -297,10 +422,9 @@ namespace MML
 		}
 
 		///////////////////////////           Operations              ///////////////////////////
-		// Given the coefficients of a polynomial of degree nc as an array c[0..nc] of size nc+1 (with
-		// c[0] being the constant term), and given a value x, this routine fills an output array pd of size
-		// nd+1 with the value of the polynomial evaluated at x in pd[0], and the first nd derivatives at
-		// x in pd[1..nd].
+		/// @brief Evaluates polynomial and its first n derivatives at point x.
+		/// @param x Evaluation point
+		/// @param pd Output vector: pd[0]=P(x), pd[1]=P'(x), ..., pd[n]=P^(n)(x)
 		void Derive(const Real x, Vector<Real>& pd)
 		{
 			int  nnd, j, i;
@@ -326,7 +450,7 @@ namespace MML
 			}
 		}
 
-		// Returns the first derivative of the polynomial as a new Polynom
+		/// @brief Returns the first derivative as a new polynomial.
 		Polynom Derive() const {
 			Polynom result;
 			int deg = GetDegree();
@@ -341,8 +465,7 @@ namespace MML
 			return result;
 		}
 
-		// Returns the indefinite integral of the polynomial as a new Polynom.
-		// The constant of integration is set to zero.
+		/// @brief Returns the indefinite integral (antiderivative) with constant = 0.
 		Polynom Integrate() const {
 			Polynom result;
 			int deg = GetDegree();
@@ -354,6 +477,9 @@ namespace MML
 		}
 
 		///////////////////////////               I/O                 ///////////////////////////
+		/// @brief Converts polynomial to string representation.
+		/// @param width Field width
+		/// @param precision Decimal precision
 		std::string to_string(int width, int precision) const
 		{
 			std::stringstream str;
@@ -363,11 +489,16 @@ namespace MML
 			return str.str();
 		}
 
+		/// @brief Prints polynomial to stream with default formatting.
 		std::ostream& Print(std::ostream& stream) const
 		{
 			return Print(stream, 10, 6); // Default width and precision
 		}
 
+		/// @brief Prints polynomial to stream with custom formatting.
+		/// @param stream Output stream
+		/// @param width Field width
+		/// @param precision Decimal precision
 		std::ostream& Print(std::ostream& stream, int width, int precision) const
 		{
 			using std::abs;
@@ -431,22 +562,30 @@ namespace MML
 			return stream;
 		}
 
+		/// @brief Stream output operator.
 		friend std::ostream& operator<<(std::ostream& stream, const Polynom& poly)
 		{
 			return poly.Print(stream);
 		}
 	};
 
+	/// @brief Real polynomial that implements IRealFunction interface.
 	class PolynomRealFunc : public Polynom<Real>, public IRealFunction
 	{
 	public:
+		/// @brief Default constructor.
 		PolynomRealFunc() {}
+		/// @brief Constructs polynomial of degree n.
 		PolynomRealFunc(int n) { _vecCoef.resize(n + 1); }
+		/// @brief Constructs from coefficient vector.
 		PolynomRealFunc(const std::vector<Real>& vecCoef) : Polynom(vecCoef) {}
+		/// @brief Constructs from initializer list.
 		PolynomRealFunc(std::initializer_list<Real> list) : Polynom(list) {}
+		/// @brief Constructs from existing polynomial.
 		PolynomRealFunc(const Polynom& Copy) : Polynom(Copy) {}
 		~PolynomRealFunc() {}
 
+		/// @brief Evaluates polynomial at x (IRealFunction interface).
 		Real operator()(Real x) const { return Polynom::operator()(x); }
 	};
 

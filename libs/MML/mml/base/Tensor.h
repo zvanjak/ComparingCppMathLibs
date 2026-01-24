@@ -5,7 +5,7 @@
 ///  Description: Tensor classes for multi-linear algebra                             ///
 ///               Rank-2, Rank-3, Rank-4 tensors with index notation                  ///
 ///                                                                                   ///
-///  Copyright:   (c) 2024-2025 Zvonimir Vanjak                                       ///
+///  Copyright:   (c) 2024-2026 Zvonimir Vanjak                                       ///
 ///  License:     Licensed under MML dual-license (see LICENSE.md)                    ///
 ///               - Free for non-commercial use                                       ///
 ///               - Commercial license available                                      ///
@@ -21,6 +21,11 @@
 
 #include "base/VectorN.h"
 #include "base/MatrixNM.h"
+
+// Standard headers - include what we use
+#include <iomanip>
+#include <initializer_list>
+#include <iostream>
 
 namespace MML
 {
@@ -264,36 +269,38 @@ namespace MML
 			return sum;
 		}
 
+		// Contract two indices, returning a VectorN (rank-1 tensor)
+		// ind1 and ind2 are the indices to contract (0-2), must be different
 		VectorN<Real, N> Contract(int ind1, int ind2) const
 		{
+			if (ind1 < 0 || ind1 > 2 || ind2 < 0 || ind2 > 2)
+				throw TensorIndexError("Tensor3 Contract, index out of range [0,2]");
+			if (ind1 == ind2)
+				throw TensorIndexError("Tensor3 Contract, indices must be different");
+			if (ind1 > ind2) std::swap(ind1, ind2);  // Normalize: ind1 < ind2
+
 			VectorN<Real, N> result;
 
-			if (ind1 < 0 || ind1 >= N || ind2 < 0 || ind2 >= N)
-				throw TensorIndexError("Tensor3 Contract, wrong index");
+			// Find the remaining index (the one not being contracted)
+			int remaining = -1;
+			for (int i = 0; i < 3; i++)
+				if (i != ind1 && i != ind2)
+					remaining = i;
 
-			if (ind1 == ind2)
-				throw TensorIndexError("Tensor3 Contract, indices are the same");
-
-			if (ind1 == 0 && ind2 == 1)
+			// Contract: sum over the contracted index
+			for (int a = 0; a < N; a++)  // result index
 			{
-				for (int i = 0; i < N; i++)
-					for (int j = 0; j < N; j++)
-						result[i] += _coeff[j][j][i];
+				Real sum = 0.0;
+				for (int s = 0; s < N; s++)  // contracted index
+				{
+					int idx[3];
+					idx[ind1] = s;
+					idx[ind2] = s;
+					idx[remaining] = a;
+					sum += _coeff[idx[0]][idx[1]][idx[2]];
+				}
+				result[a] = sum;
 			}
-			else if (ind1 == 0 && ind2 == 2)
-			{
-				for (int i = 0; i < N; i++)
-					for (int j = 0; j < N; j++)
-						result[i] += _coeff[j][i][j];
-			}
-			else if (ind1 == 1 && ind2 == 2)
-			{
-				for (int i = 0; i < N; i++)
-					for (int j = 0; j < N; j++)
-						result[i] += _coeff[i][j][j];
-			}
-			else
-				throw TensorIndexError("Tensor3 Contract, wrong indices");
 
 			return result;
 		}
@@ -362,73 +369,56 @@ namespace MML
 			return sum;
 		}
 
+		// Contract two indices, returning a Tensor2
+		// ind1 and ind2 are the indices to contract (0-3), must be different
 		Tensor2<N> Contract(int ind1, int ind2) const
 		{
-			MatrixNM<Real, N, N> result;
-			Tensor2<N> ret;
-
-			// check covar contravar!!!!
-			if (ind1 < 0 || ind1 >= N || ind2 < 0 || ind2 >= N)
-				throw TensorIndexError("Tensor4 Contract, wrong index");
-
+			if (ind1 < 0 || ind1 > 3 || ind2 < 0 || ind2 > 3)
+				throw TensorIndexError("Tensor4 Contract, index out of range [0,3]");
 			if (ind1 == ind2)
-				throw TensorIndexError("Tensor4 Contract, indices are the same");
+				throw TensorIndexError("Tensor4 Contract, indices must be different");
+			if (ind1 > ind2) std::swap(ind1, ind2);  // Normalize: ind1 < ind2
 
-			if (ind1 == 0 && ind2 == 1)
-			{
-				for (int i = 0; i < N; i++)
-					for (int j = 0; j < N; j++)
-						for(int k = 0; k < N; k++)
-							result[i][j] += _coeff[k][k][i][j];
-			}
-			else if (ind1 == 0 && ind2 == 2)
-			{
-				for (int i = 0; i < N; i++)
-					for (int j = 0; j < N; j++)
-						for(int k = 0; k < N; k++)
-							result[i][j] += _coeff[k][i][k][j];
-			}
-			else if (ind1 == 0 && ind2 == 3)
-			{
-				for (int i = 0; i < N; i++)
-					for (int j = 0; j < N; j++)
-						for(int k = 0; k < N; k++)
-							result[i][j] += _coeff[k][i][j][k];
-			}
-			else if (ind1 == 1 && ind2 == 2)
-			{
-				for (int i = 0; i < N; i++)
-					for (int j = 0; j < N; j++)
-						for(int k = 0; k < N; k++)
-							result[i][j] += _coeff[i][k][k][j];
-			}
-			else if (ind1 == 1 && ind2 == 3)
-			{
-				for (int i = 0; i < N; i++)
-					for (int j = 0; j < N; j++)
-						for(int k = 0; k < N; k++)
-							result[i][j] += _coeff[i][k][j][k];
-			}
-			else if (ind1 == 2 && ind2 == 3)
-			{
-				for (int i = 0; i < N; i++)
-					for (int j = 0; j < N; j++)
-						for(int k = 0; k < N; k++)
-							result[i][j] += _coeff[i][j][k][k];
-			}
-			else
-				throw TensorIndexError("Tensor4 Contract, wrong indices");
+			// Determine covariant/contravariant counts for result
+			int newCovar = _numCovar;
+			int newContravar = _numContravar;
+			if (_isContravar[ind1]) newContravar--; else newCovar--;
+			if (_isContravar[ind2]) newContravar--; else newCovar--;
 
-			ret._coeff = result;
+			Tensor2<N> result(newCovar, newContravar);
 
-			return ret;
+			// Build mapping: which original indices become result indices
+			int map[2];  // map[result_idx] = original_idx
+			int m_idx = 0;
+			for (int i = 0; i < 4; i++)
+				if (i != ind1 && i != ind2)
+					map[m_idx++] = i;
+
+			// Contract: sum over the contracted index
+			for (int a = 0; a < N; a++)        // result index 0
+				for (int b = 0; b < N; b++)    // result index 1
+				{
+					Real sum = 0.0;
+					for (int s = 0; s < N; s++)  // contracted index
+					{
+						int idx[4];
+						idx[ind1] = s;
+						idx[ind2] = s;
+						idx[map[0]] = a;
+						idx[map[1]] = b;
+						sum += _coeff[idx[0]][idx[1]][idx[2]][idx[3]];
+					}
+					result(a, b) = sum;
+				}
+
+			return result;
 		}
 	};
 
 	template <int N>
 	class Tensor5 : public ITensor5<N>
 	{
-		Real _coeff[N][N][N][N][N];
+		Real _coeff[N][N][N][N][N] = { 0 };
 	public:
 		int _numContravar;
 		int _numCovar;
@@ -477,6 +467,69 @@ namespace MML
 			if (i < 0 || i >= N || j < 0 || j >= N || k < 0 || k >= N || l < 0 || l >= N || m < 0 || m >= N)
 				throw TensorIndexError("Tensor5::at - index out of bounds");
 			return _coeff[i][j][k][l][m];
+		}
+
+		Real operator()(const VectorN<Real, N>& v1, const VectorN<Real, N>& v2, 
+		                const VectorN<Real, N>& v3, const VectorN<Real, N>& v4, 
+		                const VectorN<Real, N>& v5) const
+		{
+			Real sum = 0.0;
+			for (int i = 0; i < N; i++)
+				for (int j = 0; j < N; j++)
+					for (int k = 0; k < N; k++)
+						for (int l = 0; l < N; l++)
+							for (int m = 0; m < N; m++)
+								sum += _coeff[i][j][k][l][m] * v1[i] * v2[j] * v3[k] * v4[l] * v5[m];
+			return sum;
+		}
+
+		// Contract two indices, returning a Tensor3
+		// ind1 and ind2 are the indices to contract (0-4), must be different
+		// Result tensor has indices in order of remaining indices
+		Tensor3<N> Contract(int ind1, int ind2) const
+		{
+			if (ind1 < 0 || ind1 > 4 || ind2 < 0 || ind2 > 4)
+				throw TensorIndexError("Tensor5 Contract, index out of range [0,4]");
+			if (ind1 == ind2)
+				throw TensorIndexError("Tensor5 Contract, indices must be different");
+			if (ind1 > ind2) std::swap(ind1, ind2);  // Normalize: ind1 < ind2
+
+			// Determine covariant/contravariant counts for result
+			int newCovar = _numCovar;
+			int newContravar = _numContravar;
+			if (_isContravar[ind1]) newContravar--; else newCovar--;
+			if (_isContravar[ind2]) newContravar--; else newCovar--;
+
+			Tensor3<N> result(newCovar, newContravar);
+
+			// Build mapping: which original indices become result indices
+			int map[3];  // map[result_idx] = original_idx
+			int m_idx = 0;
+			for (int i = 0; i < 5; i++)
+				if (i != ind1 && i != ind2)
+					map[m_idx++] = i;
+
+			// Contract: sum over the contracted index
+			for (int a = 0; a < N; a++)        // result index 0
+				for (int b = 0; b < N; b++)    // result index 1
+					for (int c = 0; c < N; c++)// result index 2
+					{
+						Real sum = 0.0;
+						for (int s = 0; s < N; s++)  // contracted index
+						{
+							// Build the 5 indices for _coeff access
+							int idx[5];
+							idx[ind1] = s;
+							idx[ind2] = s;
+							idx[map[0]] = a;
+							idx[map[1]] = b;
+							idx[map[2]] = c;
+							sum += _coeff[idx[0]][idx[1]][idx[2]][idx[3]][idx[4]];
+						}
+						result(a, b, c) = sum;
+					}
+
+			return result;
 		}
 	};
 }

@@ -5,7 +5,7 @@
 ///  Description: Tridiagonal matrix with O(n) storage and specialized solvers        ///
 ///               Thomas algorithm implementation for efficient solving               ///
 ///                                                                                   ///
-///  Copyright:   (c) 2024-2025 Zvonimir Vanjak                                       ///
+///  Copyright:   (c) 2024-2026 Zvonimir Vanjak                                       ///
 ///  License:     Licensed under MML dual-license (see LICENSE.md)                    ///
 ///               - Free for non-commercial use                                       ///
 ///               - Commercial license available                                      ///
@@ -14,6 +14,14 @@
 #define MML_MATRIX_TRIDIAG_H
 
 #include "MMLBase.h"
+#include "MMLExceptions.h"
+
+#include <limits>
+
+// Standard headers - include what we use
+#include <iomanip>
+#include <initializer_list>
+#include <iostream>
 
 namespace MML
 {
@@ -56,8 +64,8 @@ namespace MML
 			_aboveDiag[dim - 1] = 0.0;
 		}
 
-		int RowNum() const { return _dim; }
-		int ColNum() const { return _dim; }
+		int RowNum() const noexcept { return _dim; }
+		int ColNum() const noexcept { return _dim; }
 
 		Type  operator()(int i, int j) const {
 			if (i == j)
@@ -80,7 +88,7 @@ namespace MML
 				throw MatrixAccessBoundsError("TridiagonalMatrix::operator()", i, j, _dim, _dim);
 		}
 
-		bool IsEqual(const TridiagonalMatrix& b, Type eps = Defaults::MatrixIsEqualTolerance) const
+		bool IsEqualTo(const TridiagonalMatrix& b, Type eps = Defaults::MatrixIsEqualTolerance) const
 		{
 			if (_dim != b._dim)
 				return false;
@@ -194,7 +202,7 @@ namespace MML
 			// For tridiagonal matrices, computing the exact inverse is complex
 			// and often results in a full matrix (not tridiagonal)
 			// This would require returning a full Matrix<Type> instead
-			throw std::runtime_error("TridiagonalMatrix::GetInverse() - "
+			throw NotImplementedError("TridiagonalMatrix::GetInverse() - "
 				"inverse of tridiagonal matrix is generally not tridiagonal. "
 				"Use Matrix<Type> conversion or solve linear systems directly with Solve()");
 		}
@@ -202,11 +210,12 @@ namespace MML
 		void Solve(const Vector<Type>& rhs, Vector<Type>& sol)
 		{
 			int j, n = _belowDiag.size();
-			Real bet;
+			Type bet;  // Must be Type to work with complex matrices
 			Vector<Type> gam(n);
 
-			if (_diag[0] == 0.0)
-				throw("Error 1 in tridag");
+			// Use tolerance-based zero check for numerical stability
+			if (std::abs(_diag[0]) < std::numeric_limits<Real>::epsilon())
+				throw SingularMatrixError("TridiagonalMatrix::Solve - zero pivot at element 0", 0, 0);
 
 			sol[0] = rhs[0] / (bet = _diag[0]);
 
@@ -214,8 +223,8 @@ namespace MML
 				gam[j] = _aboveDiag[j - 1] / bet;
 				bet = _diag[j] - _belowDiag[j] * gam[j];
 
-				if (bet == 0.0)
-					throw("Error 2 in tridag");
+				if (std::abs(bet) < std::numeric_limits<Real>::epsilon())
+					throw SingularMatrixError("TridiagonalMatrix::Solve - zero pivot during elimination", j, j);
 
 				sol[j] = (rhs[j] - _belowDiag[j] * sol[j - 1]) / bet;
 			}
