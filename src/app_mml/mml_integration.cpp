@@ -2,8 +2,8 @@
 #include <iomanip>
 #include <cmath>
 
-#include "MMLBase.h"
-#include "core/Integration.h"
+#include "mml/MMLBase.h"
+#include "mml/core/Integration.h"
 
 using namespace MML;
 
