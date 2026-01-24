@@ -8,10 +8,10 @@
 #include <chrono>
 #include <limits>
 
-#include "mml/MMLBase.h"
-#include "mml/base/Vector.h"
-#include "mml/base/VectorN.h"
-#include "mml/base/VectorTypes.h"
+#include "MMLBase.h"
+#include "base/Vector.h"
+#include "base/VectorN.h"
+#include "base/VectorTypes.h"
 
 using namespace MML;
 

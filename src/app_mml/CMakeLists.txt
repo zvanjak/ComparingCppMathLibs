@@ -13,7 +13,4 @@ set(MML_APP_SOURCES
 )
 
 add_executable(MML_DemoApp ${MML_APP_SOURCES})
-target_include_directories(MML_DemoApp PRIVATE 
-    ${CMAKE_SOURCE_DIR}/libs/MML
-    ${CMAKE_SOURCE_DIR}/libs/MML/mml
-)
+target_include_directories(MML_DemoApp PRIVATE ${CMAKE_SOURCE_DIR}/libs/MML)

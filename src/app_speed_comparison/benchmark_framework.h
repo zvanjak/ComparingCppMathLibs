@@ -20,22 +20,17 @@
 
 // Extensible category system - add new categories as needed
 namespace BenchCategory {
-    // Linear Algebra categories (7 libraries: MML, Eigen, GSL, Boost, Armadillo, Blaze, MKL)
+    // Core categories
     constexpr const char* VECMAT_BASIC = "VecMatBasic";     // Basic vector/matrix ops
     constexpr const char* VECMAT_ADV = "VecMatAdvanced";    // Advanced vector/matrix algorithms
     constexpr const char* SOLVERS = "Solvers";              // Linear algebra solvers
     constexpr const char* EIGEN = "EigenSolvers";           // Eigenvalue problems
     
-    // Numerical Analysis categories (3 libraries: MML, GSL, Boost)
-    constexpr const char* DERIVATION = "Derivation";        // Numerical differentiation
-    constexpr const char* INTEGRATION = "Integration";      // Numerical integration (quadrature)
-    constexpr const char* ODE = "ODE Solvers";              // ODE integration
-    constexpr const char* INTERPOLATION = "Interpolation";  // Function interpolation
-    constexpr const char* ROOTFINDING = "Root Finding";     // Nonlinear equation solvers
-    
-    // Future categories (not yet implemented)
-    constexpr const char* OPTIMIZATION = "Optimization";    // Optimization algorithms
-    constexpr const char* SPECIAL = "Special";              // Special functions
+    // Future categories (placeholder names)
+    constexpr const char* INTEGRATION = "Integration"; // Numerical integration
+    constexpr const char* ODE = "ODE";                 // ODE solvers
+    constexpr const char* OPTIMIZATION = "Optimization"; // Optimization algorithms
+    constexpr const char* SPECIAL = "Special";         // Special functions
 }
 
 // =========================================================================
@@ -328,40 +323,6 @@ struct BenchmarkConfig {
     // Ray-Triangle intersection
     static constexpr int RAYTRI_TRIANGLES = 5000; // Number of triangles
     static constexpr int RAYTRI_RAYS = 5000;      // Number of rays
-    
-    // =====================================================================
-    // NUMERICAL ANALYSIS BENCHMARKS (MML, GSL, Boost)
-    // =====================================================================
-    
-    // Derivation (Numerical Differentiation)
-    static constexpr int DERIV_POINTS = 100;    // Number of points for derivative tests
-    static constexpr double DERIV_H = 1e-5;     // Step size for finite differences
-    static constexpr int DERIV_DIM = 10;        // Dimension for gradient/Jacobian tests
-    
-    // Integration (Numerical Quadrature)
-    static constexpr double INTEG_TOL = 1e-8;   // Tolerance for integration
-    static constexpr int INTEG_MAX_EVALS = 10000; // Max function evaluations
-    static constexpr double INTEG_A = 0.0;      // Default lower bound
-    static constexpr double INTEG_B = 1.0;      // Default upper bound
-    
-    // ODE Solvers
-    static constexpr double ODE_T0 = 0.0;       // Initial time
-    static constexpr double ODE_T1 = 10.0;      // Final time
-    static constexpr double ODE_TOL = 1e-6;     // Error tolerance
-    static constexpr int ODE_STEPS = 1000;      // Number of time steps
-    static constexpr double ODE_DT = 0.01;      // Fixed time step (for non-adaptive solvers)
-    
-    // Interpolation
-    static constexpr int INTERP_DATA_POINTS = 50;  // Number of data points
-    static constexpr int INTERP_EVAL_POINTS = 1000; // Number of evaluation queries
-    static constexpr double INTERP_XMIN = -1.0;    // Domain minimum
-    static constexpr double INTERP_XMAX = 1.0;     // Domain maximum
-    
-    // Root Finding
-    static constexpr double ROOT_TOL = 1e-10;   // Convergence tolerance
-    static constexpr int ROOT_MAX_ITER = 100;   // Maximum iterations
-    static constexpr double ROOT_XMIN = -10.0;  // Search interval minimum
-    static constexpr double ROOT_XMAX = 10.0;   // Search interval maximum
     
     // Timing parameters
     static constexpr int WARMUP_RUNS = 2;
