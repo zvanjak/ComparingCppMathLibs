@@ -12,6 +12,9 @@
 #include "mml/core/LinAlgEqSolvers.h"
 #include "mml/algorithms/EigenSystemSolvers.h"
 #include "mml/core/Integration/Integration1D.h"
+#include "mml/core/Derivation/DerivationRealFunction.h"
+#include "mml/core/Derivation/DerivationScalarFunction.h"
+#include "mml/core/Derivation/Jacobians.h"
 
 using namespace MML;
 
@@ -542,6 +545,125 @@ void run_mml_benchmarks(BenchmarkSuite& suite) {
         }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
         
         suite.add_result(BenchCategory::INTEGRATION, "MML", "Singular", time);
+    }
+    
+    // =========================================================================
+    //                       DERIVATION CATEGORY
+    // =========================================================================
+    
+    const int DERIV_POINTS = BenchmarkConfig::DERIV_POINTS;
+    const Real DERIV_H = BenchmarkConfig::DERIV_H;
+    
+    // Test: FirstDeriv - f'(x) for sin(x) at multiple points
+    {
+        std::function<Real(Real)> sin_func = TestFunctions::f_sin;
+        RealFunctionFromStdFunc func(sin_func);
+        
+        double time = benchmark([&]() {
+            Real sum = 0.0;
+            for (int i = 0; i < DERIV_POINTS; ++i) {
+                Real x = -3.0 + 6.0 * i / DERIV_POINTS;
+                sum += Derivation::NDer2(func, x, DERIV_H);
+            }
+            (void)sum;
+        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
+        
+        suite.add_result(BenchCategory::DERIVATION, "MML", "FirstDeriv", time);
+    }
+    
+    // Test: SecondDeriv - f''(x) for x^3 at multiple points
+    {
+        std::function<Real(Real)> poly_func = TestFunctions::f_poly;
+        RealFunctionFromStdFunc func(poly_func);
+        
+        double time = benchmark([&]() {
+            Real sum = 0.0;
+            for (int i = 0; i < DERIV_POINTS; ++i) {
+                Real x = -2.0 + 4.0 * i / DERIV_POINTS;
+                // Second derivative using central differences twice
+                Real x1 = func(x + DERIV_H);
+                Real x0 = func(x);
+                Real xm1 = func(x - DERIV_H);
+                sum += (x1 - 2*x0 + xm1) / (DERIV_H * DERIV_H);
+            }
+            (void)sum;
+        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
+        
+        suite.add_result(BenchCategory::DERIVATION, "MML", "SecondDeriv", time);
+    }
+    
+    // Test: PartialDeriv - ∂f/∂x for 2D function
+    {
+        auto gauss_2d = [](const VectorN<Real, 2>& x) {
+            return std::exp(-(x[0]*x[0] + x[1]*x[1]));
+        };
+        ScalarFunctionFromStdFunc<2> func(gauss_2d);
+        
+        double time = benchmark([&]() {
+            Real sum = 0.0;
+            for (int i = 0; i < DERIV_POINTS; ++i) {
+                VectorN<Real, 2> point;
+                point[0] = -2.0 + 4.0 * i / DERIV_POINTS;
+                point[1] = 1.0;
+                sum += Derivation::NDer2Partial<2>(func, 0, point, DERIV_H);
+            }
+            (void)sum;
+        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
+        
+        suite.add_result(BenchCategory::DERIVATION, "MML", "PartialDeriv", time);
+    }
+    
+    // Test: Gradient - ∇f for 3D function
+    {
+        auto sphere = [](const VectorN<Real, 3>& x) {
+            return x[0]*x[0] + x[1]*x[1] + x[2]*x[2];
+        };
+        ScalarFunctionFromStdFunc<3> func(sphere);
+        
+        double time = benchmark([&]() {
+            VectorN<Real, 3> sum;
+            sum[0] = 0; sum[1] = 0; sum[2] = 0;
+            for (int i = 0; i < DERIV_POINTS; ++i) {
+                VectorN<Real, 3> point;
+                point[0] = -1.0 + 2.0 * i / DERIV_POINTS;
+                point[1] = 0.5;
+                point[2] = -0.5;
+                auto grad = Derivation::NDer2PartialByAll<3>(func, point, DERIV_H);
+                sum = sum + grad;
+            }
+            (void)sum;
+        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
+        
+        suite.add_result(BenchCategory::DERIVATION, "MML", "Gradient", time);
+    }
+    
+    // Test: Jacobian - 2x2 system
+    {
+        auto vec_func = [](const VectorN<Real, 2>& x) {
+            VectorN<Real, 2> result;
+            result[0] = x[0]*x[0] + x[1];
+            result[1] = x[0] + x[1]*x[1];
+            return result;
+        };
+        VectorFunctionFromStdFunc<2> func(vec_func);
+        
+        double time = benchmark([&]() {
+            MatrixNM<Real, 2, 2> sum;
+            for (int i = 0; i < 2; ++i)
+                for (int j = 0; j < 2; ++j)
+                    sum(i, j) = 0.0;
+            
+            for (int i = 0; i < DERIV_POINTS; ++i) {
+                VectorN<Real, 2> point;
+                point[0] = -1.0 + 2.0 * i / DERIV_POINTS;
+                point[1] = 0.5;
+                auto jac = Derivation::calcJacobian<2>(func, point);
+                sum = sum + jac;
+            }
+            (void)sum;
+        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
+        
+        suite.add_result(BenchCategory::DERIVATION, "MML", "Jacobian", time);
     }
     
     std::cout << "  MML: Done" << std::endl;

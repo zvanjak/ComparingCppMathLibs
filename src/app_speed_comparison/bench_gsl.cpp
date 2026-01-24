@@ -12,6 +12,7 @@
 #include <gsl/gsl_permutation.h>
 #include <gsl/gsl_eigen.h>
 #include <gsl/gsl_integration.h>
+#include <gsl/gsl_deriv.h>
 
 namespace {
     std::mt19937 gen(42);
@@ -714,6 +715,205 @@ void run_gsl_benchmarks(BenchmarkSuite& suite) {
         }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
         
         suite.add_result(BenchCategory::INTEGRATION, "GSL", "Singular", time);
+    }
+    
+    // =========================================================================
+    //                       DERIVATION CATEGORY
+    // =========================================================================
+    
+    const int DERIV_POINTS = BenchmarkConfig::DERIV_POINTS;
+    const double DERIV_H = BenchmarkConfig::DERIV_H;
+    
+    // Test: FirstDeriv - f'(x) for sin(x) at multiple points
+    {
+        auto sin_func = TestFunctions::f_sin;
+        gsl_function F;
+        F.function = [](double x, void* params) -> double {
+            auto* func = static_cast<decltype(&sin_func)>(params);
+            return (*func)(x);
+        };
+        F.params = &sin_func;
+        
+        double time = benchmark([&]() {
+            double sum = 0.0;
+            for (int i = 0; i < DERIV_POINTS; ++i) {
+                double x = -3.0 + 6.0 * i / DERIV_POINTS;
+                double result, error;
+                gsl_deriv_central(&F, x, DERIV_H, &result, &error);
+                sum += result;
+            }
+            (void)sum;
+        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
+        
+        suite.add_result(BenchCategory::DERIVATION, "GSL", "FirstDeriv", time);
+    }
+    
+    // Test: SecondDeriv - f''(x) for x^3 at multiple points
+    {
+        // GSL doesn't have direct second derivative, so we use finite differences
+        auto poly_func = TestFunctions::f_poly;
+        gsl_function F;
+        F.function = [](double x, void* params) -> double {
+            auto* func = static_cast<decltype(&poly_func)>(params);
+            return (*func)(x);
+        };
+        F.params = &poly_func;
+        
+        double time = benchmark([&]() {
+            double sum = 0.0;
+            for (int i = 0; i < DERIV_POINTS; ++i) {
+                double x = -2.0 + 4.0 * i / DERIV_POINTS;
+                // Second derivative via finite differences
+                double x1 = F.function(x + DERIV_H, F.params);
+                double x0 = F.function(x, F.params);
+                double xm1 = F.function(x - DERIV_H, F.params);
+                sum += (x1 - 2*x0 + xm1) / (DERIV_H * DERIV_H);
+            }
+            (void)sum;
+        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
+        
+        suite.add_result(BenchCategory::DERIVATION, "GSL", "SecondDeriv", time);
+    }
+    
+    // Test: PartialDeriv - ∂f/∂x for 2D function
+    {
+        // For partial derivatives, we fix one variable and differentiate wrt other
+        auto gauss_2d_x = [](double x, void* params) -> double {
+            double y = *static_cast<double*>(params);
+            return std::exp(-(x*x + y*y));
+        };
+        
+        double time = benchmark([&]() {
+            double sum = 0.0;
+            for (int i = 0; i < DERIV_POINTS; ++i) {
+                double x = -2.0 + 4.0 * i / DERIV_POINTS;
+                double y = 1.0;
+                gsl_function F;
+                F.function = gauss_2d_x;
+                F.params = &y;
+                double result, error;
+                gsl_deriv_central(&F, x, DERIV_H, &result, &error);
+                sum += result;
+            }
+            (void)sum;
+        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
+        
+        suite.add_result(BenchCategory::DERIVATION, "GSL", "PartialDeriv", time);
+    }
+    
+    // Test: Gradient - ∇f for 3D function
+    {
+        // Gradient computation using partial derivatives
+        auto sphere_x = [](double x, void* params) -> double {
+            double* yz = static_cast<double*>(params);
+            return x*x + yz[0]*yz[0] + yz[1]*yz[1];
+        };
+        auto sphere_y = [](double y, void* params) -> double {
+            double* xz = static_cast<double*>(params);
+            return xz[0]*xz[0] + y*y + xz[1]*xz[1];
+        };
+        auto sphere_z = [](double z, void* params) -> double {
+            double* xy = static_cast<double*>(params);
+            return xy[0]*xy[0] + xy[1]*xy[1] + z*z;
+        };
+        
+        double time = benchmark([&]() {
+            double sum[3] = {0, 0, 0};
+            for (int i = 0; i < DERIV_POINTS; ++i) {
+                double x = -1.0 + 2.0 * i / DERIV_POINTS;
+                double y = 0.5;
+                double z = -0.5;
+                
+                // Partial wrt x
+                double yz[2] = {y, z};
+                gsl_function Fx;
+                Fx.function = sphere_x;
+                Fx.params = yz;
+                double dx, err;
+                gsl_deriv_central(&Fx, x, DERIV_H, &dx, &err);
+                
+                // Partial wrt y
+                double xz[2] = {x, z};
+                gsl_function Fy;
+                Fy.function = sphere_y;
+                Fy.params = xz;
+                double dy;
+                gsl_deriv_central(&Fy, y, DERIV_H, &dy, &err);
+                
+                // Partial wrt z
+                double xy[2] = {x, y};
+                gsl_function Fz;
+                Fz.function = sphere_z;
+                Fz.params = xy;
+                double dz;
+                gsl_deriv_central(&Fz, z, DERIV_H, &dz, &err);
+                
+                sum[0] += dx;
+                sum[1] += dy;
+                sum[2] += dz;
+            }
+            (void)sum;
+        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
+        
+        suite.add_result(BenchCategory::DERIVATION, "GSL", "Gradient", time);
+    }
+    
+    // Test: Jacobian - 2x2 system
+    {
+        // Jacobian matrix via partial derivatives
+        auto f1_x = [](double x, void* params) -> double {
+            double y = *static_cast<double*>(params);
+            return x*x + y;
+        };
+        auto f1_y = [](double y, void* params) -> double {
+            double x = *static_cast<double*>(params);
+            return x*x + y;
+        };
+        auto f2_x = [](double x, void* params) -> double {
+            double y = *static_cast<double*>(params);
+            return x + y*y;
+        };
+        auto f2_y = [](double y, void* params) -> double {
+            double x = *static_cast<double*>(params);
+            return x + y*y;
+        };
+        
+        double time = benchmark([&]() {
+            double sum[4] = {0, 0, 0, 0};
+            for (int i = 0; i < DERIV_POINTS; ++i) {
+                double x = -1.0 + 2.0 * i / DERIV_POINTS;
+                double y = 0.5;
+                
+                // J(0,0) = ∂f1/∂x
+                gsl_function F;
+                F.function = f1_x;
+                F.params = &y;
+                double result, error;
+                gsl_deriv_central(&F, x, DERIV_H, &result, &error);
+                sum[0] += result;
+                
+                // J(0,1) = ∂f1/∂y
+                F.function = f1_y;
+                F.params = &x;
+                gsl_deriv_central(&F, y, DERIV_H, &result, &error);
+                sum[1] += result;
+                
+                // J(1,0) = ∂f2/∂x
+                F.function = f2_x;
+                F.params = &y;
+                gsl_deriv_central(&F, x, DERIV_H, &result, &error);
+                sum[2] += result;
+                
+                // J(1,1) = ∂f2/∂y
+                F.function = f2_y;
+                F.params = &x;
+                gsl_deriv_central(&F, y, DERIV_H, &result, &error);
+                sum[3] += result;
+            }
+            (void)sum;
+        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
+        
+        suite.add_result(BenchCategory::DERIVATION, "GSL", "Jacobian", time);
     }
     
     std::cout << "  GSL: Done" << std::endl;
