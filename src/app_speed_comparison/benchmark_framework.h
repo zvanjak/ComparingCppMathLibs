@@ -28,6 +28,7 @@ namespace BenchCategory {
     
     // Future categories (placeholder names)
     constexpr const char* INTEGRATION = "Integration"; // Numerical integration
+    constexpr const char* DERIVATION = "Derivation";   // Numerical differentiation
     constexpr const char* ODE = "ODE";                 // ODE solvers
     constexpr const char* OPTIMIZATION = "Optimization"; // Optimization algorithms
     constexpr const char* SPECIAL = "Special";         // Special functions
@@ -319,6 +320,10 @@ struct BenchmarkConfig {
     static constexpr int KMEANS_POINTS = 10000; // Number of data points
     static constexpr int KMEANS_K = 15;         // Number of clusters
     static constexpr int KMEANS_ITERATIONS = 20; // Fixed iterations (for consistent timing)
+    
+    // Derivation benchmarks
+    static constexpr int DERIV_POINTS = 10000;     // Number of points for derivation
+    static constexpr double DERIV_H = 1e-6;        // Step size for finite differences
     
     // Ray-Triangle intersection
     static constexpr int RAYTRI_TRIANGLES = 5000; // Number of triangles
