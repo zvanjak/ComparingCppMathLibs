@@ -10,6 +10,7 @@
 #include <gsl/gsl_linalg.h>
 #include <gsl/gsl_permutation.h>
 #include <gsl/gsl_eigen.h>
+#include <gsl/gsl_roots.h>
 
 namespace {
     std::mt19937 gen(42);
@@ -600,6 +601,206 @@ void run_gsl_benchmarks(BenchmarkSuite& suite) {
         }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
         
         suite.add_result(BenchCategory::EIGEN, "GSL", "EigenSym", time);
+    }
+    
+    // =========================================================================
+    //                         ROOT FINDING CATEGORY
+    // =========================================================================
+    
+    // GSL root finder RAII wrapper
+    struct GslRootFsolverDeleter {
+        void operator()(gsl_root_fsolver* s) { if (s) gsl_root_fsolver_free(s); }
+    };
+    using RootFsolverPtr = std::unique_ptr<gsl_root_fsolver, GslRootFsolverDeleter>;
+    
+    // Test: Polynomial root - x^3 - x - 2 = 0  (root ≈ 1.5214)
+    {
+        auto poly_func = [](double x, void*) -> double { return x*x*x - x - 2.0; };
+        gsl_function F;
+        F.function = poly_func;
+        F.params = nullptr;
+        
+        double time = benchmark([&]() {
+            double sum = 0.0;
+            for (int i = 0; i < BenchmarkConfig::ROOT_ITERATIONS; ++i) {
+                RootFsolverPtr solver(gsl_root_fsolver_alloc(gsl_root_fsolver_brent));
+                double x_lo = 1.0, x_hi = 2.0;
+                gsl_root_fsolver_set(solver.get(), &F, x_lo, x_hi);
+                
+                int status;
+                int iter = 0, max_iter = 100;
+                do {
+                    iter++;
+                    status = gsl_root_fsolver_iterate(solver.get());
+                    double root = gsl_root_fsolver_root(solver.get());
+                    x_lo = gsl_root_fsolver_x_lower(solver.get());
+                    x_hi = gsl_root_fsolver_x_upper(solver.get());
+                    status = gsl_root_test_interval(x_lo, x_hi, 0, BenchmarkConfig::ROOT_TOL);
+                    if (status == GSL_SUCCESS) {
+                        sum += root;
+                        break;
+                    }
+                } while (status == GSL_CONTINUE && iter < max_iter);
+            }
+            return sum;
+        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
+        
+        suite.add_result(BenchCategory::ROOTFINDING, "GSL", "PolyRoot", time);
+    }
+    
+    // Test: Transcendental root - cos(x) - x = 0  (root ≈ 0.7391)
+    {
+        auto trans_func = [](double x, void*) -> double { return std::cos(x) - x; };
+        gsl_function F;
+        F.function = trans_func;
+        F.params = nullptr;
+        
+        double time = benchmark([&]() {
+            double sum = 0.0;
+            for (int i = 0; i < BenchmarkConfig::ROOT_ITERATIONS; ++i) {
+                RootFsolverPtr solver(gsl_root_fsolver_alloc(gsl_root_fsolver_brent));
+                double x_lo = 0.0, x_hi = 1.0;
+                gsl_root_fsolver_set(solver.get(), &F, x_lo, x_hi);
+                
+                int status;
+                int iter = 0, max_iter = 100;
+                do {
+                    iter++;
+                    status = gsl_root_fsolver_iterate(solver.get());
+                    double root = gsl_root_fsolver_root(solver.get());
+                    x_lo = gsl_root_fsolver_x_lower(solver.get());
+                    x_hi = gsl_root_fsolver_x_upper(solver.get());
+                    status = gsl_root_test_interval(x_lo, x_hi, 0, BenchmarkConfig::ROOT_TOL);
+                    if (status == GSL_SUCCESS) {
+                        sum += root;
+                        break;
+                    }
+                } while (status == GSL_CONTINUE && iter < max_iter);
+            }
+            return sum;
+        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
+        
+        suite.add_result(BenchCategory::ROOTFINDING, "GSL", "TransRoot", time);
+    }
+    
+    // Test: Exponential root - exp(x) - 3x = 0  (root ≈ 0.6191)
+    {
+        auto exp_func = [](double x, void*) -> double { return std::exp(x) - 3.0*x; };
+        gsl_function F;
+        F.function = exp_func;
+        F.params = nullptr;
+        
+        double time = benchmark([&]() {
+            double sum = 0.0;
+            for (int i = 0; i < BenchmarkConfig::ROOT_ITERATIONS; ++i) {
+                RootFsolverPtr solver(gsl_root_fsolver_alloc(gsl_root_fsolver_brent));
+                double x_lo = 0.0, x_hi = 1.0;
+                gsl_root_fsolver_set(solver.get(), &F, x_lo, x_hi);
+                
+                int status;
+                int iter = 0, max_iter = 100;
+                do {
+                    iter++;
+                    status = gsl_root_fsolver_iterate(solver.get());
+                    double root = gsl_root_fsolver_root(solver.get());
+                    x_lo = gsl_root_fsolver_x_lower(solver.get());
+                    x_hi = gsl_root_fsolver_x_upper(solver.get());
+                    status = gsl_root_test_interval(x_lo, x_hi, 0, BenchmarkConfig::ROOT_TOL);
+                    if (status == GSL_SUCCESS) {
+                        sum += root;
+                        break;
+                    }
+                } while (status == GSL_CONTINUE && iter < max_iter);
+            }
+            return sum;
+        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
+        
+        suite.add_result(BenchCategory::ROOTFINDING, "GSL", "ExpRoot", time);
+    }
+    
+    // Test: Multiple root - (x-1)^2 * (x-2) = 0  (root at 2)
+    {
+        auto mult_func = [](double x, void*) -> double { 
+            return (x - 1.0) * (x - 1.0) * (x - 2.0); 
+        };
+        gsl_function F;
+        F.function = mult_func;
+        F.params = nullptr;
+        
+        double time = benchmark([&]() {
+            double sum = 0.0;
+            for (int i = 0; i < BenchmarkConfig::ROOT_ITERATIONS; ++i) {
+                RootFsolverPtr solver(gsl_root_fsolver_alloc(gsl_root_fsolver_brent));
+                double x_lo = 1.5, x_hi = 2.5;
+                gsl_root_fsolver_set(solver.get(), &F, x_lo, x_hi);
+                
+                int status;
+                int iter = 0, max_iter = 100;
+                do {
+                    iter++;
+                    status = gsl_root_fsolver_iterate(solver.get());
+                    double root = gsl_root_fsolver_root(solver.get());
+                    x_lo = gsl_root_fsolver_x_lower(solver.get());
+                    x_hi = gsl_root_fsolver_x_upper(solver.get());
+                    status = gsl_root_test_interval(x_lo, x_hi, 0, BenchmarkConfig::ROOT_TOL);
+                    if (status == GSL_SUCCESS) {
+                        sum += root;
+                        break;
+                    }
+                } while (status == GSL_CONTINUE && iter < max_iter);
+            }
+            return sum;
+        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
+        
+        suite.add_result(BenchCategory::ROOTFINDING, "GSL", "MultRoot", time);
+    }
+    
+    // Test: Newton-Raphson - sin(x) = 0  (root at π)
+    // GSL Newton requires derivative, use fdfsolver
+    {
+        struct sin_params { };
+        
+        auto sin_f = [](double x, void*) -> double { return std::sin(x); };
+        auto sin_df = [](double x, void*) -> double { return std::cos(x); };
+        auto sin_fdf = [](double x, void*, double* f, double* df) {
+            *f = std::sin(x);
+            *df = std::cos(x);
+        };
+        
+        gsl_function_fdf FDF;
+        FDF.f = sin_f;
+        FDF.df = sin_df;
+        FDF.fdf = sin_fdf;
+        FDF.params = nullptr;
+        
+        struct GslRootFdfsolverDeleter {
+            void operator()(gsl_root_fdfsolver* s) { if (s) gsl_root_fdfsolver_free(s); }
+        };
+        using RootFdfsolverPtr = std::unique_ptr<gsl_root_fdfsolver, GslRootFdfsolverDeleter>;
+        
+        double time = benchmark([&]() {
+            double sum = 0.0;
+            for (int i = 0; i < BenchmarkConfig::ROOT_ITERATIONS; ++i) {
+                RootFdfsolverPtr solver(gsl_root_fdfsolver_alloc(gsl_root_fdfsolver_newton));
+                double x = 3.0; // Initial guess near π
+                gsl_root_fdfsolver_set(solver.get(), &FDF, x);
+                
+                int status;
+                int iter = 0, max_iter = 100;
+                double x0;
+                do {
+                    iter++;
+                    status = gsl_root_fdfsolver_iterate(solver.get());
+                    x0 = x;
+                    x = gsl_root_fdfsolver_root(solver.get());
+                    status = gsl_root_test_delta(x, x0, 0, BenchmarkConfig::ROOT_TOL);
+                } while (status == GSL_CONTINUE && iter < max_iter);
+                sum += x;
+            }
+            return sum;
+        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
+        
+        suite.add_result(BenchCategory::ROOTFINDING, "GSL", "NewtonRoot", time);
     }
     
     std::cout << "  GSL: Done" << std::endl;

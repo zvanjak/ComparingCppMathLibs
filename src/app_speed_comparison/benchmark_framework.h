@@ -29,6 +29,7 @@ namespace BenchCategory {
     // Future categories (placeholder names)
     constexpr const char* INTEGRATION = "Integration"; // Numerical integration
     constexpr const char* DERIVATION = "Derivation";   // Numerical differentiation
+    constexpr const char* ROOTFINDING = "RootFinding"; // Root finding algorithms
     constexpr const char* ODE = "ODE";                 // ODE solvers
     constexpr const char* OPTIMIZATION = "Optimization"; // Optimization algorithms
     constexpr const char* SPECIAL = "Special";         // Special functions
@@ -324,6 +325,10 @@ struct BenchmarkConfig {
     // Derivation benchmarks
     static constexpr int DERIV_POINTS = 10000;     // Number of points for derivation
     static constexpr double DERIV_H = 1e-6;        // Step size for finite differences
+    
+    // Root finding benchmarks
+    static constexpr int ROOT_ITERATIONS = 1000;    // Number of root finding iterations for timing
+    static constexpr double ROOT_TOL = 1e-10;       // Tolerance for root finding
     
     // Ray-Triangle intersection
     static constexpr int RAYTRI_TRIANGLES = 5000; // Number of triangles

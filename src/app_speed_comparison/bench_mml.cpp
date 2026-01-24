@@ -7,8 +7,10 @@
 #include "base/Vector.h"
 #include "base/VectorTypes.h"
 #include "base/Matrix.h"
+#include "base/Function.h"
 #include "core/LinAlgEqSolvers.h"
 #include "algorithms/EigenSystemSolvers.h"
+#include "algorithms/RootFinding.h"
 
 using namespace MML;
 
@@ -468,6 +470,98 @@ void run_mml_benchmarks(BenchmarkSuite& suite) {
         }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
         
         suite.add_result(BenchCategory::EIGEN, "MML", "EigenSym", time);
+    }
+    
+    // =========================================================================
+    //                         ROOT FINDING CATEGORY
+    // =========================================================================
+    
+    // Test: Polynomial root - x^3 - x - 2 = 0  (root ≈ 1.5214)
+    {
+        RealFunctionFromStdFunc poly([](double x) { return x*x*x - x - 2.0; });
+        const double TOL = BenchmarkConfig::ROOT_TOL;
+        
+        double time = benchmark([&]() {
+            double sum = 0.0;
+            for (int i = 0; i < BenchmarkConfig::ROOT_ITERATIONS; ++i) {
+                auto result = RootFinding::FindRootBrent(poly, 1.0, 2.0, TOL);
+                sum += result;
+            }
+            return sum;
+        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
+        
+        suite.add_result(BenchCategory::ROOTFINDING, "MML", "PolyRoot", time);
+    }
+    
+    // Test: Transcendental root - cos(x) - x = 0  (root ≈ 0.7391)
+    {
+        RealFunctionFromStdFunc trans([](double x) { return std::cos(x) - x; });
+        const double TOL = BenchmarkConfig::ROOT_TOL;
+        
+        double time = benchmark([&]() {
+            double sum = 0.0;
+            for (int i = 0; i < BenchmarkConfig::ROOT_ITERATIONS; ++i) {
+                auto result = RootFinding::FindRootBrent(trans, 0.0, 1.0, TOL);
+                sum += result;
+            }
+            return sum;
+        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
+        
+        suite.add_result(BenchCategory::ROOTFINDING, "MML", "TransRoot", time);
+    }
+    
+    // Test: Exponential root - exp(x) - 3x = 0  (root ≈ 0.6191 and 1.5121)
+    {
+        RealFunctionFromStdFunc expfn([](double x) { return std::exp(x) - 3.0*x; });
+        const double TOL = BenchmarkConfig::ROOT_TOL;
+        
+        double time = benchmark([&]() {
+            double sum = 0.0;
+            for (int i = 0; i < BenchmarkConfig::ROOT_ITERATIONS; ++i) {
+                auto result = RootFinding::FindRootBrent(expfn, 0.0, 1.0, TOL);
+                sum += result;
+            }
+            return sum;
+        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
+        
+        suite.add_result(BenchCategory::ROOTFINDING, "MML", "ExpRoot", time);
+    }
+    
+    // Test: Multiple root - (x-1)^2 * (x-2) = 0  (roots at 1 and 2)
+    {
+        RealFunctionFromStdFunc multroot([](double x) { 
+            return (x - 1.0) * (x - 1.0) * (x - 2.0); 
+        });
+        const double TOL = BenchmarkConfig::ROOT_TOL;
+        
+        double time = benchmark([&]() {
+            double sum = 0.0;
+            for (int i = 0; i < BenchmarkConfig::ROOT_ITERATIONS; ++i) {
+                // Find root near x=2 (simple root, easier for Brent)
+                auto result = RootFinding::FindRootBrent(multroot, 1.5, 2.5, TOL);
+                sum += result;
+            }
+            return sum;
+        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
+        
+        suite.add_result(BenchCategory::ROOTFINDING, "MML", "MultRoot", time);
+    }
+    
+    // Test: Newton-Raphson comparison - sin(x) = 0  (root at π)
+    {
+        RealFunctionFromStdFunc sinfn([](double x) { return std::sin(x); });
+        const double TOL = BenchmarkConfig::ROOT_TOL;
+        
+        double time = benchmark([&]() {
+            double sum = 0.0;
+            for (int i = 0; i < BenchmarkConfig::ROOT_ITERATIONS; ++i) {
+                auto result = RootFinding::FindRootNewton(sinfn, 2.5, 3.5, TOL);
+                sum += result;
+            }
+            return sum;
+        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
+        
+        suite.add_result(BenchCategory::ROOTFINDING, "MML", "NewtonRoot", time);
     }
     
     std::cout << "  MML: Done" << std::endl;

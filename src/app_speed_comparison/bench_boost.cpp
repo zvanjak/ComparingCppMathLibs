@@ -11,6 +11,7 @@
 #include <boost/numeric/ublas/lu.hpp>
 #include <boost/numeric/ublas/io.hpp>
 #include <boost/math/differentiation/finite_difference.hpp>
+#include <boost/math/tools/roots.hpp>
 
 namespace ublas = boost::numeric::ublas;
 
@@ -537,6 +538,107 @@ void run_boost_benchmarks(BenchmarkSuite& suite) {
         }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
         
         suite.add_result(BenchCategory::DERIVATION, "Boost", "Jacobian", time);
+    }
+    
+    // =========================================================================
+    //                         ROOT FINDING CATEGORY
+    // =========================================================================
+    
+    using namespace boost::math::tools;
+    
+    // Tolerance functor for eps_tolerance
+    auto tol = [](double a, double b) {
+        return std::abs(b - a) < BenchmarkConfig::ROOT_TOL;
+    };
+    
+    // Test: Polynomial root - x^3 - x - 2 = 0  (root ≈ 1.5214)
+    {
+        auto poly = [](double x) { return x*x*x - x - 2.0; };
+        
+        double time = benchmark([&]() {
+            double sum = 0.0;
+            for (int i = 0; i < BenchmarkConfig::ROOT_ITERATIONS; ++i) {
+                std::uintmax_t max_iter = 100;
+                auto result = bisect(poly, 1.0, 2.0, tol, max_iter);
+                sum += (result.first + result.second) / 2.0;
+            }
+            return sum;
+        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
+        
+        suite.add_result(BenchCategory::ROOTFINDING, "Boost", "PolyRoot", time);
+    }
+    
+    // Test: Transcendental root - cos(x) - x = 0  (root ≈ 0.7391)
+    {
+        auto trans = [](double x) { return std::cos(x) - x; };
+        
+        double time = benchmark([&]() {
+            double sum = 0.0;
+            for (int i = 0; i < BenchmarkConfig::ROOT_ITERATIONS; ++i) {
+                std::uintmax_t max_iter = 100;
+                auto result = bisect(trans, 0.0, 1.0, tol, max_iter);
+                sum += (result.first + result.second) / 2.0;
+            }
+            return sum;
+        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
+        
+        suite.add_result(BenchCategory::ROOTFINDING, "Boost", "TransRoot", time);
+    }
+    
+    // Test: Exponential root - exp(x) - 3x = 0  (root ≈ 0.6191)
+    {
+        auto expfn = [](double x) { return std::exp(x) - 3.0*x; };
+        
+        double time = benchmark([&]() {
+            double sum = 0.0;
+            for (int i = 0; i < BenchmarkConfig::ROOT_ITERATIONS; ++i) {
+                std::uintmax_t max_iter = 100;
+                auto result = bisect(expfn, 0.0, 1.0, tol, max_iter);
+                sum += (result.first + result.second) / 2.0;
+            }
+            return sum;
+        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
+        
+        suite.add_result(BenchCategory::ROOTFINDING, "Boost", "ExpRoot", time);
+    }
+    
+    // Test: Multiple root - (x-1)^2 * (x-2) = 0  (root at 2)
+    {
+        auto multroot = [](double x) { return (x - 1.0) * (x - 1.0) * (x - 2.0); };
+        
+        double time = benchmark([&]() {
+            double sum = 0.0;
+            for (int i = 0; i < BenchmarkConfig::ROOT_ITERATIONS; ++i) {
+                std::uintmax_t max_iter = 100;
+                auto result = bisect(multroot, 1.5, 2.5, tol, max_iter);
+                sum += (result.first + result.second) / 2.0;
+            }
+            return sum;
+        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
+        
+        suite.add_result(BenchCategory::ROOTFINDING, "Boost", "MultRoot", time);
+    }
+    
+    // Test: Newton-Raphson - sin(x) = 0  (root at π)
+    // Boost newton_raphson_iterate requires functor returning tuple<f, f'>
+    {
+        auto sin_fdf = [](double x) -> std::pair<double, double> {
+            return {std::sin(x), std::cos(x)};
+        };
+        
+        int digits = static_cast<int>(std::numeric_limits<double>::digits * 0.6);
+        
+        double time = benchmark([&]() {
+            double sum = 0.0;
+            for (int i = 0; i < BenchmarkConfig::ROOT_ITERATIONS; ++i) {
+                std::uintmax_t max_iter = 100;
+                double root = newton_raphson_iterate(sin_fdf, 3.0, 2.5, 3.5, digits, max_iter);
+                sum += root;
+            }
+            return sum;
+        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
+        
+        suite.add_result(BenchCategory::ROOTFINDING, "Boost", "NewtonRoot", time);
     }
     
     std::cout << "  Boost: Done" << std::endl;
