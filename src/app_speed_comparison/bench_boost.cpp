@@ -4,13 +4,10 @@
 #include <random>
 
 #include "bench_interface.h"
-#include "benchmark_framework.h"
-#include "test_functions.h"
 #include <boost/numeric/ublas/matrix.hpp>
 #include <boost/numeric/ublas/vector.hpp>
 #include <boost/numeric/ublas/lu.hpp>
 #include <boost/numeric/ublas/io.hpp>
-#include <boost/math/differentiation/finite_difference.hpp>
 
 namespace ublas = boost::numeric::ublas;
 
@@ -430,114 +427,6 @@ void run_boost_benchmarks(BenchmarkSuite& suite) {
     
     // Note: Boost uBLAS does not provide eigenvalue solvers
     // EigenSolvers category not available for Boost
-    
-    // ========== DERIVATION Benchmarks ==========
-    // Boost Math finite_difference derivatives
-    
-    {
-        // FirstDeriv: First derivative of sin(x) at 100 points
-        auto time = benchmark([&]() {
-            double sum = 0.0;
-            for (int i = 0; i < BenchmarkConfig::DERIV_POINTS; ++i) {
-                double x = i * 0.1;
-                auto f = [](double t) { return std::sin(t); };
-                sum += boost::math::differentiation::finite_difference_derivative<decltype(f), double, 2>(f, x);
-            }
-            return sum;
-        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
-        
-        suite.add_result(BenchCategory::DERIVATION, "Boost", "FirstDeriv", time);
-    }
-    
-    {
-        // SecondDeriv: Second derivative using finite differences
-        auto time = benchmark([&]() {
-            double sum = 0.0;
-            for (int i = 0; i < BenchmarkConfig::DERIV_POINTS; ++i) {
-                double x = -5.0 + i * 0.1;
-                double h = BenchmarkConfig::DERIV_H;
-                sum += (TestFunctions::f_poly(x + h) - 2.0 * TestFunctions::f_poly(x) + TestFunctions::f_poly(x - h)) / (h * h);
-            }
-            return sum;
-        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
-        
-        suite.add_result(BenchCategory::DERIVATION, "Boost", "SecondDeriv", time);
-    }
-    
-    {
-        // PartialDeriv: Partial derivative ∂f/∂x for 2D Gaussian
-        auto time = benchmark([&]() {
-            double sum = 0.0;
-            for (int i = 0; i < BenchmarkConfig::DERIV_POINTS; ++i) {
-                double x = -2.0 + i * 0.04;
-                double y = 1.0;  // Fixed y parameter
-                auto f_x = [y](double t) { 
-                    return std::exp(-(t*t + y*y));  // 2D Gaussian with y fixed
-                };
-                sum += boost::math::differentiation::finite_difference_derivative<decltype(f_x), double, 2>(f_x, x);
-            }
-            return sum;
-        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
-        
-        suite.add_result(BenchCategory::DERIVATION, "Boost", "PartialDeriv", time);
-    }
-    
-    {
-        // Gradient: Gradient of f(x,y,z) = x^2 + y^2 + z^2 (sphere function)
-        auto time = benchmark([&]() {
-            double sum = 0.0;
-            for (int i = 0; i < BenchmarkConfig::DERIV_POINTS; ++i) {
-                double x = -1.0 + i * 0.02;
-                double y = 0.5;
-                double z = -0.3;
-                
-                // Compute gradient components using finite differences
-                auto f_x = [y, z](double t) { return t*t + y*y + z*z; };
-                auto f_y = [x, z](double t) { return x*x + t*t + z*z; };
-                auto f_z = [x, y](double t) { return x*x + y*y + t*t; };
-                
-                double grad_x = boost::math::differentiation::finite_difference_derivative<decltype(f_x), double, 2>(f_x, x);
-                double grad_y = boost::math::differentiation::finite_difference_derivative<decltype(f_y), double, 2>(f_y, y);
-                double grad_z = boost::math::differentiation::finite_difference_derivative<decltype(f_z), double, 2>(f_z, z);
-                
-                sum += grad_x + grad_y + grad_z;
-            }
-            return sum;
-        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
-        
-        suite.add_result(BenchCategory::DERIVATION, "Boost", "Gradient", time);
-    }
-    
-    {
-        // Jacobian: 2x2 Jacobian for F(x,y) = [x^2 + y, x + y^2]
-        auto time = benchmark([&]() {
-            double sum = 0.0;
-            for (int i = 0; i < BenchmarkConfig::DERIV_POINTS; ++i) {
-                double x = -1.0 + i * 0.02;
-                double y = 0.5;
-                
-                // Component functions
-                auto f1 = [](double x, double y) { return x*x + y; };
-                auto f2 = [](double x, double y) { return x + y*y; };
-                
-                // Compute Jacobian elements: J(i,j) = ∂fᵢ/∂xⱼ
-                auto f1_x = [y, f1](double t) { return f1(t, y); };
-                auto f1_y = [x, f1](double t) { return f1(x, t); };
-                auto f2_x = [y, f2](double t) { return f2(t, y); };
-                auto f2_y = [x, f2](double t) { return f2(x, t); };
-                
-                double J11 = boost::math::differentiation::finite_difference_derivative<decltype(f1_x), double, 2>(f1_x, x);
-                double J12 = boost::math::differentiation::finite_difference_derivative<decltype(f1_y), double, 2>(f1_y, y);
-                double J21 = boost::math::differentiation::finite_difference_derivative<decltype(f2_x), double, 2>(f2_x, x);
-                double J22 = boost::math::differentiation::finite_difference_derivative<decltype(f2_y), double, 2>(f2_y, y);
-                
-                sum += J11 + J12 + J21 + J22;
-            }
-            return sum;
-        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
-        
-        suite.add_result(BenchCategory::DERIVATION, "Boost", "Jacobian", time);
-    }
     
     std::cout << "  Boost: Done" << std::endl;
 }
