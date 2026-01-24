@@ -3,12 +3,15 @@
 #include <random>
 
 #include "bench_interface.h"
-#include "MMLBase.h"
-#include "base/Vector.h"
-#include "base/VectorTypes.h"
-#include "base/Matrix.h"
-#include "core/LinAlgEqSolvers.h"
-#include "algorithms/EigenSystemSolvers.h"
+#include "test_functions.h"
+#include "mml/MMLBase.h"
+#include "mml/base/Vector.h"
+#include "mml/base/VectorTypes.h"
+#include "mml/base/Matrix.h"
+#include "mml/base/Function.h"
+#include "mml/core/LinAlgEqSolvers.h"
+#include "mml/algorithms/EigenSystemSolvers.h"
+#include "mml/core/Integration/Integration1D.h"
 
 using namespace MML;
 
@@ -468,6 +471,77 @@ void run_mml_benchmarks(BenchmarkSuite& suite) {
         }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
         
         suite.add_result(BenchCategory::EIGEN, "MML", "EigenSym", time);
+    }
+    
+    // =========================================================================
+    //                       INTEGRATION CATEGORY
+    // =========================================================================
+    
+    const Real TOL = BenchmarkConfig::INTEG_TOL;
+    
+    // Test: SimplePoly - ∫₀¹ x² dx = 1/3
+    {
+        std::function<Real(Real)> poly_func = TestFunctions::f_poly;
+        RealFunctionFromStdFunc func(poly_func);
+        
+        double time = benchmark([&]() {
+            auto result = IntegrateSimpson(func, 0.0, 1.0, TOL);
+            (void)result;
+        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
+        
+        suite.add_result(BenchCategory::INTEGRATION, "MML", "SimplePoly", time);
+    }
+    
+    // Test: TrigFunc - ∫₀ᵖⁱ sin(x) dx = 2
+    {
+        std::function<Real(Real)> sin_func = TestFunctions::f_sin;
+        RealFunctionFromStdFunc func(sin_func);
+        
+        double time = benchmark([&]() {
+            auto result = IntegrateSimpson(func, 0.0, Constants::PI, TOL);
+            (void)result;
+        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
+        
+        suite.add_result(BenchCategory::INTEGRATION, "MML", "TrigFunc", time);
+    }
+    
+    // Test: Gaussian - ∫₋₃³ exp(-x²) dx ≈ 1.7724538... × 2
+    {
+        std::function<Real(Real)> gauss_func = TestFunctions::f_gaussian;
+        RealFunctionFromStdFunc func(gauss_func);
+        
+        double time = benchmark([&]() {
+            auto result = IntegrateRomberg(func, -3.0, 3.0, TOL);
+            (void)result;
+        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
+        
+        suite.add_result(BenchCategory::INTEGRATION, "MML", "Gaussian", time);
+    }
+    
+    // Test: Oscillatory - ∫₀.₀₁¹ sin(1/x) dx (challenging)
+    {
+        std::function<Real(Real)> osc_func = TestFunctions::f_oscillatory;
+        RealFunctionFromStdFunc func(osc_func);
+        
+        double time = benchmark([&]() {
+            auto result = IntegrateRomberg(func, 0.01, 1.0, TOL * 10);
+            (void)result;
+        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
+        
+        suite.add_result(BenchCategory::INTEGRATION, "MML", "Oscillatory", time);
+    }
+    
+    // Test: Singular - ∫₀¹ 1/√x dx = 2 (weakly singular at x=0)
+    {
+        std::function<Real(Real)> sing_func = TestFunctions::f_singular;
+        RealFunctionFromStdFunc func(sing_func);
+        
+        double time = benchmark([&]() {
+            auto result = IntegrateTrap(func, 0.001, 1.0, TOL * 10);
+            (void)result;
+        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
+        
+        suite.add_result(BenchCategory::INTEGRATION, "MML", "Singular", time);
     }
     
     std::cout << "  MML: Done" << std::endl;
