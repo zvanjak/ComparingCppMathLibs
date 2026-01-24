@@ -8,10 +8,10 @@
 #include <cmath>
 #include <complex>
 
-#include "mml/MMLBase.h"
-#include "mml/base/Vector.h"
-#include "mml/base/Matrix.h"
-#include "mml/algorithms/EigenSystemSolvers.h"
+#include "MMLBase.h"
+#include "base/Vector.h"
+#include "base/Matrix.h"
+#include "algorithms/EigenSystemSolvers.h"
 
 #include "../../converters/convert_mml.h"
 

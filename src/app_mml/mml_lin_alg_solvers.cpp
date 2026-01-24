@@ -6,10 +6,10 @@
 #include <iostream>
 #include <iomanip>
 
-#include "mml/MMLBase.h"
-#include "mml/base/Vector.h"
-#include "mml/base/Matrix.h"
-#include "mml/core/LinAlgEqSolvers.h"
+#include "MMLBase.h"
+#include "base/Vector.h"
+#include "base/Matrix.h"
+#include "core/LinAlgEqSolvers.h"
 
 #include "../../converters/convert_mml.h"
 

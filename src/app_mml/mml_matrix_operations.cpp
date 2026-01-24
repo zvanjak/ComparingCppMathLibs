@@ -11,12 +11,12 @@
 #include <numeric>
 #include <algorithm>
 
-#include "mml/MMLBase.h"
-#include "mml/base/Vector.h"
-#include "mml/base/VectorN.h"
-#include "mml/base/Matrix.h"
-#include "mml/base/MatrixNM.h"
-#include "mml/core/LinAlgEqSolvers.h"
+#include "MMLBase.h"
+#include "base/Vector.h"
+#include "base/VectorN.h"
+#include "base/Matrix.h"
+#include "base/MatrixNM.h"
+#include "core/LinAlgEqSolvers.h"
 
 using namespace MML;
 

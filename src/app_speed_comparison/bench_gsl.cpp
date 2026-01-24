@@ -4,14 +4,12 @@
 #include <memory>
 
 #include "bench_interface.h"
-#include "test_functions.h"
 #include <gsl/gsl_matrix.h>
 #include <gsl/gsl_vector.h>
 #include <gsl/gsl_blas.h>
 #include <gsl/gsl_linalg.h>
 #include <gsl/gsl_permutation.h>
 #include <gsl/gsl_eigen.h>
-#include <gsl/gsl_integration.h>
 
 namespace {
     std::mt19937 gen(42);
@@ -602,118 +600,6 @@ void run_gsl_benchmarks(BenchmarkSuite& suite) {
         }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
         
         suite.add_result(BenchCategory::EIGEN, "GSL", "EigenSym", time);
-    }
-    
-    // =========================================================================
-    //                       INTEGRATION CATEGORY
-    // =========================================================================
-    
-    const double TOL = BenchmarkConfig::INTEG_TOL;
-    const size_t MAX_INTERVALS = BenchmarkConfig::INTEG_MAX_EVALS / 10;  // Conservative estimate
-    
-    struct GslIntegrationWorkspaceDeleter {
-        void operator()(gsl_integration_workspace* w) { if (w) gsl_integration_workspace_free(w); }
-    };
-    using IntegrationWorkspacePtr = std::unique_ptr<gsl_integration_workspace, GslIntegrationWorkspaceDeleter>;
-    
-    // Test: SimplePoly - ∫₀¹ x² dx = 1/3
-    {
-        auto poly_func = TestFunctions::f_poly;
-        gsl_function F;
-        F.function = [](double x, void* params) -> double {
-            auto* func = static_cast<decltype(&poly_func)>(params);
-            return (*func)(x);
-        };
-        F.params = &poly_func;
-        
-        IntegrationWorkspacePtr workspace(gsl_integration_workspace_alloc(MAX_INTERVALS));
-        
-        double time = benchmark([&]() {
-            double result, error;
-            gsl_integration_qags(&F, 0.0, 1.0, 0, TOL, MAX_INTERVALS, workspace.get(), &result, &error);
-        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
-        
-        suite.add_result(BenchCategory::INTEGRATION, "GSL", "SimplePoly", time);
-    }
-    
-    // Test: TrigFunc - ∫₀ᵖⁱ sin(x) dx = 2
-    {
-        auto sin_func = TestFunctions::f_sin;
-        gsl_function F;
-        F.function = [](double x, void* params) -> double {
-            auto* func = static_cast<decltype(&sin_func)>(params);
-            return (*func)(x);
-        };
-        F.params = &sin_func;
-        
-        IntegrationWorkspacePtr workspace(gsl_integration_workspace_alloc(MAX_INTERVALS));
-        
-        double time = benchmark([&]() {
-            double result, error;
-            gsl_integration_qags(&F, 0.0, M_PI, 0, TOL, MAX_INTERVALS, workspace.get(), &result, &error);
-        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
-        
-        suite.add_result(BenchCategory::INTEGRATION, "GSL", "TrigFunc", time);
-    }
-    
-    // Test: Gaussian - ∫₋₃³ exp(-x²) dx
-    {
-        auto gauss_func = TestFunctions::f_gaussian;
-        gsl_function F;
-        F.function = [](double x, void* params) -> double {
-            auto* func = static_cast<decltype(&gauss_func)>(params);
-            return (*func)(x);
-        };
-        F.params = &gauss_func;
-        
-        IntegrationWorkspacePtr workspace(gsl_integration_workspace_alloc(MAX_INTERVALS));
-        
-        double time = benchmark([&]() {
-            double result, error;
-            gsl_integration_qags(&F, -3.0, 3.0, 0, TOL, MAX_INTERVALS, workspace.get(), &result, &error);
-        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
-        
-        suite.add_result(BenchCategory::INTEGRATION, "GSL", "Gaussian", time);
-    }
-    
-    // Test: Oscillatory - ∫₀.₀₁¹ sin(1/x) dx
-    {
-        auto osc_func = TestFunctions::f_oscillatory;
-        gsl_function F;
-        F.function = [](double x, void* params) -> double {
-            auto* func = static_cast<decltype(&osc_func)>(params);
-            return (*func)(x);
-        };
-        F.params = &osc_func;
-        
-        IntegrationWorkspacePtr workspace(gsl_integration_workspace_alloc(MAX_INTERVALS * 2));
-        
-        double time = benchmark([&]() {
-            double result, error;
-            gsl_integration_qags(&F, 0.01, 1.0, 0, TOL * 10, MAX_INTERVALS * 2, workspace.get(), &result, &error);
-        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
-        
-        suite.add_result(BenchCategory::INTEGRATION, "GSL", "Oscillatory", time);
-    }
-    
-    // Test: Singular - ∫₀¹ 1/√x dx = 2 (weakly singular at x=0)
-    {
-        auto sing_func = TestFunctions::f_singular;
-        gsl_function F;
-        F.function = [](double x, void* params) -> double {
-            auto* func = static_cast<decltype(&sing_func)>(params);
-            return (*func)(x);
-        };
-        F.params = &sing_func;
-        
-        IntegrationWorkspacePtr workspace(gsl_integration_workspace_alloc(MAX_INTERVALS));
-        
-        double time = benchmark([&]() {
-            double result, error;
-            gsl_integration_qags(&F, 0.001, 1.0, 0, TOL * 10, MAX_INTERVALS, workspace.get(), &result, &error);
-        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
-        
-        suite.add_result(BenchCategory::INTEGRATION, "GSL", "Singular", time);
     }
     
     std::cout << "  GSL: Done" << std::endl;
