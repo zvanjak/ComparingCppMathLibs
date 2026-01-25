@@ -12,6 +12,8 @@
 #include <gsl/gsl_eigen.h>
 #include <gsl/gsl_roots.h>
 #include <gsl/gsl_odeiv2.h>
+#include <gsl/gsl_spline.h>
+#include <gsl/gsl_interp.h>
 
 namespace {
     std::mt19937 gen(42);
@@ -1024,4 +1026,154 @@ void run_gsl_ode_benchmarks(BenchmarkSuite& suite) {
     }
     
     std::cout << "  GSL ODE: Done" << std::endl;
+}
+
+// ===================================================================================
+// GSL INTERPOLATION BENCHMARKS
+// ===================================================================================
+
+void run_gsl_interp_benchmarks(BenchmarkSuite& suite) {
+    std::cout << "Running GSL Interpolation benchmarks..." << std::endl;
+    
+    const int N = BenchmarkConfig::INTERP_DATA_POINTS;
+    const int QUERIES = BenchmarkConfig::INTERP_QUERY_POINTS;
+    const double XMIN = BenchmarkConfig::INTERP_XMIN;
+    const double XMAX = BenchmarkConfig::INTERP_XMAX;
+    
+    // Generate data points: y = sin(x)
+    std::vector<double> x_data(N), y_data(N);
+    for (int i = 0; i < N; ++i) {
+        x_data[i] = XMIN + (XMAX - XMIN) * i / (N - 1);
+        y_data[i] = std::sin(x_data[i]);
+    }
+    
+    // Generate query points
+    std::vector<double> query_pts(QUERIES);
+    for (int i = 0; i < QUERIES; ++i) {
+        query_pts[i] = XMIN + (XMAX - XMIN) * i / (QUERIES - 1);
+    }
+    
+    // 1. Linear Interpolation
+    {
+        double time = benchmark([&]() {
+            double sum = 0.0;
+            gsl_interp* interp = gsl_interp_alloc(gsl_interp_linear, N);
+            gsl_interp_accel* acc = gsl_interp_accel_alloc();
+            gsl_interp_init(interp, x_data.data(), y_data.data(), N);
+            
+            for (int i = 0; i < QUERIES; ++i) {
+                sum += gsl_interp_eval(interp, x_data.data(), y_data.data(), 
+                                       query_pts[i], acc);
+            }
+            
+            gsl_interp_free(interp);
+            gsl_interp_accel_free(acc);
+            return sum;
+        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
+        
+        suite.add_result(BenchCategory::INTERPOLATION, "GSL", "Linear", time);
+    }
+    
+    // 2. Polynomial Interpolation - use smaller dataset
+    {
+        const int POLY_N = 15;
+        std::vector<double> x_poly(POLY_N), y_poly(POLY_N);
+        for (int i = 0; i < POLY_N; ++i) {
+            x_poly[i] = XMIN + (XMAX - XMIN) * i / (POLY_N - 1);
+            y_poly[i] = std::sin(x_poly[i]);
+        }
+        
+        double time = benchmark([&]() {
+            double sum = 0.0;
+            gsl_interp* interp = gsl_interp_alloc(gsl_interp_polynomial, POLY_N);
+            gsl_interp_accel* acc = gsl_interp_accel_alloc();
+            gsl_interp_init(interp, x_poly.data(), y_poly.data(), POLY_N);
+            
+            for (int i = 0; i < QUERIES; ++i) {
+                // Clamp to valid range for polynomial
+                double x = std::max(x_poly[0], std::min(x_poly[POLY_N-1], query_pts[i]));
+                sum += gsl_interp_eval(interp, x_poly.data(), y_poly.data(), x, acc);
+            }
+            
+            gsl_interp_free(interp);
+            gsl_interp_accel_free(acc);
+            return sum;
+        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
+        
+        suite.add_result(BenchCategory::INTERPOLATION, "GSL", "Polynomial", time);
+    }
+    
+    // 3. Cubic Spline
+    {
+        double time = benchmark([&]() {
+            double sum = 0.0;
+            gsl_spline* spline = gsl_spline_alloc(gsl_interp_cspline, N);
+            gsl_interp_accel* acc = gsl_interp_accel_alloc();
+            gsl_spline_init(spline, x_data.data(), y_data.data(), N);
+            
+            for (int i = 0; i < QUERIES; ++i) {
+                sum += gsl_spline_eval(spline, query_pts[i], acc);
+            }
+            
+            gsl_spline_free(spline);
+            gsl_interp_accel_free(acc);
+            return sum;
+        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
+        
+        suite.add_result(BenchCategory::INTERPOLATION, "GSL", "CubicSpline", time);
+    }
+    
+    // 4. Akima Spline (available in GSL)
+    {
+        double time = benchmark([&]() {
+            double sum = 0.0;
+            gsl_spline* spline = gsl_spline_alloc(gsl_interp_akima, N);
+            gsl_interp_accel* acc = gsl_interp_accel_alloc();
+            gsl_spline_init(spline, x_data.data(), y_data.data(), N);
+            
+            for (int i = 0; i < QUERIES; ++i) {
+                sum += gsl_spline_eval(spline, query_pts[i], acc);
+            }
+            
+            gsl_spline_free(spline);
+            gsl_interp_accel_free(acc);
+            return sum;
+        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
+        
+        suite.add_result(BenchCategory::INTERPOLATION, "GSL", "Akima", time);
+    }
+    
+    // 5. Runge Function Test
+    {
+        std::vector<double> x_runge(N), y_runge(N);
+        for (int i = 0; i < N; ++i) {
+            double t = -1.0 + 2.0 * i / (N - 1);
+            x_runge[i] = t;
+            y_runge[i] = 1.0 / (1.0 + 25.0 * t * t);
+        }
+        
+        std::vector<double> runge_queries(QUERIES);
+        for (int i = 0; i < QUERIES; ++i) {
+            runge_queries[i] = -1.0 + 2.0 * i / (QUERIES - 1);
+        }
+        
+        double time = benchmark([&]() {
+            double sum = 0.0;
+            gsl_spline* spline = gsl_spline_alloc(gsl_interp_cspline, N);
+            gsl_interp_accel* acc = gsl_interp_accel_alloc();
+            gsl_spline_init(spline, x_runge.data(), y_runge.data(), N);
+            
+            for (int i = 0; i < QUERIES; ++i) {
+                sum += gsl_spline_eval(spline, runge_queries[i], acc);
+            }
+            
+            gsl_spline_free(spline);
+            gsl_interp_accel_free(acc);
+            return sum;
+        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
+        
+        suite.add_result(BenchCategory::INTERPOLATION, "GSL", "Runge", time);
+    }
+    
+    std::cout << "  GSL Interpolation: Done" << std::endl;
 }

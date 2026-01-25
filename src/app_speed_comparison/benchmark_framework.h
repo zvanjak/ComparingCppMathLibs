@@ -31,6 +31,7 @@ namespace BenchCategory {
     constexpr const char* DERIVATION = "Derivation";   // Numerical differentiation
     constexpr const char* ROOTFINDING = "RootFinding"; // Root finding algorithms
     constexpr const char* ODE = "ODE";                 // ODE solvers
+    constexpr const char* INTERPOLATION = "Interpolation"; // Interpolation methods
     constexpr const char* OPTIMIZATION = "Optimization"; // Optimization algorithms
     constexpr const char* SPECIAL = "Special";         // Special functions
 }
@@ -336,6 +337,13 @@ struct BenchmarkConfig {
     static constexpr double ODE_T1 = 10.0;           // End time
     static constexpr int ODE_STEPS = 1000;           // Number of steps for fixed-step solvers
     static constexpr double ODE_TOL = 1e-6;          // Tolerance for adaptive solvers
+    
+    // Interpolation benchmarks
+    static constexpr int INTERP_DATA_POINTS = 50;     // Number of data points for interpolation
+    static constexpr int INTERP_QUERY_POINTS = 10000; // Number of query points for evaluation
+    static constexpr int INTERP_ITERATIONS = 100;     // Iterations for construction timing
+    static constexpr double INTERP_XMIN = 0.0;        // Interpolation range min
+    static constexpr double INTERP_XMAX = 10.0;       // Interpolation range max
     
     // Ray-Triangle intersection
     static constexpr int RAYTRI_TRIANGLES = 5000; // Number of triangles

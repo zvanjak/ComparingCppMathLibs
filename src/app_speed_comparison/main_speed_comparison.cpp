@@ -78,6 +78,11 @@ int main(int argc, char* argv[]) {
     run_gsl_ode_benchmarks(suite);
     run_boost_ode_benchmarks(suite);
     
+    // Interpolation Benchmarks (MML, GSL)
+    std::cout << "\n[INTERP] Running Interpolation benchmarks..." << std::endl;
+    run_mml_interp_benchmarks(suite);
+    run_gsl_interp_benchmarks(suite);
+    
     std::cout << "\nAll benchmarks complete!" << std::endl;
     
     // Print detailed results grouped by category

@@ -49,4 +49,10 @@ void run_mml_ode_benchmarks(BenchmarkSuite& suite);
 void run_gsl_ode_benchmarks(BenchmarkSuite& suite);
 void run_boost_ode_benchmarks(BenchmarkSuite& suite);
 
+// =========================================================================
+// Category-Specific Benchmark Functions (Interpolation)
+// =========================================================================
+void run_mml_interp_benchmarks(BenchmarkSuite& suite);
+void run_gsl_interp_benchmarks(BenchmarkSuite& suite);
+
 #endif // BENCH_INTERFACE_H

@@ -9,6 +9,7 @@
 #include "base/Matrix.h"
 #include "base/Function.h"
 #include "base/ODESystem.h"
+#include "base/InterpolatedFunction.h"
 #include "core/LinAlgEqSolvers.h"
 #include "algorithms/EigenSystemSolvers.h"
 #include "algorithms/RootFinding.h"
@@ -738,4 +739,121 @@ void run_mml_ode_benchmarks(BenchmarkSuite& suite) {
     }
     
     std::cout << "  MML ODE: Done" << std::endl;
+}
+
+// ===================================================================================
+// MML INTERPOLATION BENCHMARKS
+// ===================================================================================
+
+void run_mml_interp_benchmarks(BenchmarkSuite& suite) {
+    std::cout << "Running MML Interpolation benchmarks..." << std::endl;
+    
+    const int N = BenchmarkConfig::INTERP_DATA_POINTS;
+    const int QUERIES = BenchmarkConfig::INTERP_QUERY_POINTS;
+    const double XMIN = BenchmarkConfig::INTERP_XMIN;
+    const double XMAX = BenchmarkConfig::INTERP_XMAX;
+    
+    // Generate data points: y = sin(x)
+    Vector<Real> x_data(N), y_data(N);
+    for (int i = 0; i < N; ++i) {
+        x_data[i] = XMIN + (XMAX - XMIN) * i / (N - 1);
+        y_data[i] = std::sin(x_data[i]);
+    }
+    
+    // Generate query points
+    std::vector<double> query_pts(QUERIES);
+    for (int i = 0; i < QUERIES; ++i) {
+        query_pts[i] = XMIN + (XMAX - XMIN) * i / (QUERIES - 1);
+    }
+    
+    // 1. Linear Interpolation
+    {
+        double time = benchmark([&]() {
+            double sum = 0.0;
+            LinearInterpRealFunc interp(x_data, y_data, true);
+            for (int i = 0; i < QUERIES; ++i) {
+                sum += interp(query_pts[i]);
+            }
+            return sum;
+        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
+        
+        suite.add_result(BenchCategory::INTERPOLATION, "MML", "Linear", time);
+    }
+    
+    // 2. Polynomial Interpolation (Lagrange/Neville) - use smaller dataset to avoid Runge
+    {
+        const int POLY_N = 15;  // Smaller for polynomial
+        Vector<Real> x_poly(POLY_N), y_poly(POLY_N);
+        for (int i = 0; i < POLY_N; ++i) {
+            x_poly[i] = XMIN + (XMAX - XMIN) * i / (POLY_N - 1);
+            y_poly[i] = std::sin(x_poly[i]);
+        }
+        
+        double time = benchmark([&]() {
+            double sum = 0.0;
+            PolynomInterpRealFunc interp(x_poly, y_poly, POLY_N);
+            for (int i = 0; i < QUERIES; ++i) {
+                sum += interp(query_pts[i]);
+            }
+            return sum;
+        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
+        
+        suite.add_result(BenchCategory::INTERPOLATION, "MML", "Polynomial", time);
+    }
+    
+    // 3. Cubic Spline
+    {
+        double time = benchmark([&]() {
+            double sum = 0.0;
+            SplineInterpRealFunc interp(x_data, y_data);
+            for (int i = 0; i < QUERIES; ++i) {
+                sum += interp(query_pts[i]);
+            }
+            return sum;
+        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
+        
+        suite.add_result(BenchCategory::INTERPOLATION, "MML", "CubicSpline", time);
+    }
+    
+    // 4. Barycentric Rational (Floater-Hormann)
+    {
+        double time = benchmark([&]() {
+            double sum = 0.0;
+            BarycentricRationalInterp interp(x_data, y_data, 3);  // degree 3
+            for (int i = 0; i < QUERIES; ++i) {
+                sum += interp(query_pts[i]);
+            }
+            return sum;
+        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
+        
+        suite.add_result(BenchCategory::INTERPOLATION, "MML", "Barycentric", time);
+    }
+    
+    // 5. Runge Function Test: f(x) = 1/(1+25x^2) - notorious for oscillation
+    {
+        Vector<Real> x_runge(N), y_runge(N);
+        for (int i = 0; i < N; ++i) {
+            double t = -1.0 + 2.0 * i / (N - 1);  // Range [-1, 1]
+            x_runge[i] = t;
+            y_runge[i] = 1.0 / (1.0 + 25.0 * t * t);
+        }
+        
+        std::vector<double> runge_queries(QUERIES);
+        for (int i = 0; i < QUERIES; ++i) {
+            runge_queries[i] = -1.0 + 2.0 * i / (QUERIES - 1);
+        }
+        
+        double time = benchmark([&]() {
+            double sum = 0.0;
+            SplineInterpRealFunc interp(x_runge, y_runge);
+            for (int i = 0; i < QUERIES; ++i) {
+                sum += interp(runge_queries[i]);
+            }
+            return sum;
+        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
+        
+        suite.add_result(BenchCategory::INTERPOLATION, "MML", "Runge", time);
+    }
+    
+    std::cout << "  MML Interpolation: Done" << std::endl;
 }
