@@ -330,6 +330,13 @@ struct BenchmarkConfig {
     static constexpr int ROOT_ITERATIONS = 1000;    // Number of root finding iterations for timing
     static constexpr double ROOT_TOL = 1e-10;       // Tolerance for root finding
     
+    // ODE solver benchmarks
+    static constexpr int ODE_ITERATIONS = 100;       // Number of ODE solve iterations for timing
+    static constexpr double ODE_T0 = 0.0;            // Start time
+    static constexpr double ODE_T1 = 10.0;           // End time
+    static constexpr int ODE_STEPS = 1000;           // Number of steps for fixed-step solvers
+    static constexpr double ODE_TOL = 1e-6;          // Tolerance for adaptive solvers
+    
     // Ray-Triangle intersection
     static constexpr int RAYTRI_TRIANGLES = 5000; // Number of triangles
     static constexpr int RAYTRI_RAYS = 5000;      // Number of rays

@@ -12,6 +12,7 @@
 #include <boost/numeric/ublas/io.hpp>
 #include <boost/math/differentiation/finite_difference.hpp>
 #include <boost/math/tools/roots.hpp>
+#include <boost/numeric/odeint.hpp>
 
 namespace ublas = boost::numeric::ublas;
 
@@ -642,4 +643,131 @@ void run_boost_benchmarks(BenchmarkSuite& suite) {
     }
     
     std::cout << "  Boost: Done" << std::endl;
+}
+
+// ===================================================================================
+// BOOST ODE BENCHMARKS
+// ===================================================================================
+
+void run_boost_ode_benchmarks(BenchmarkSuite& suite) {
+    std::cout << "Running Boost ODE benchmarks..." << std::endl;
+    
+    using namespace boost::numeric::odeint;
+    using state_type = std::vector<double>;
+    
+    const double T0 = BenchmarkConfig::ODE_T0;
+    const double T1 = BenchmarkConfig::ODE_T1;
+    const double STEP_SIZE = (T1 - T0) / BenchmarkConfig::ODE_STEPS;
+    
+    // Using RK4 fixed step for consistency with MML and GSL
+    runge_kutta4<state_type> stepper;
+    
+    // 1. Harmonic Oscillator: x'' + gamma*x' + x = 0
+    {
+        const double gamma = 0.15;
+        auto harmonic_osc = [gamma](const state_type& y, state_type& dydt, double) {
+            dydt[0] = y[1];
+            dydt[1] = -y[0] - gamma * y[1];
+        };
+        
+        double time = benchmark([&]() {
+            double sum = 0.0;
+            for (int iter = 0; iter < BenchmarkConfig::ODE_ITERATIONS; ++iter) {
+                state_type y = {1.0, 0.0};
+                integrate_const(stepper, harmonic_osc, y, T0, T1, STEP_SIZE);
+                sum += y[0];
+            }
+            return sum;
+        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
+        
+        suite.add_result(BenchCategory::ODE, "Boost", "HarmonicOsc", time);
+    }
+    
+    // 2. Van der Pol Oscillator: x'' - mu*(1-x^2)*x' + x = 0
+    {
+        const double mu = 1.0;
+        auto van_der_pol = [mu](const state_type& y, state_type& dydt, double) {
+            dydt[0] = y[1];
+            dydt[1] = mu * (1.0 - y[0] * y[0]) * y[1] - y[0];
+        };
+        
+        double time = benchmark([&]() {
+            double sum = 0.0;
+            for (int iter = 0; iter < BenchmarkConfig::ODE_ITERATIONS; ++iter) {
+                state_type y = {2.0, 0.0};
+                integrate_const(stepper, van_der_pol, y, T0, T1, STEP_SIZE);
+                sum += y[0];
+            }
+            return sum;
+        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
+        
+        suite.add_result(BenchCategory::ODE, "Boost", "VanDerPol", time);
+    }
+    
+    // 3. Lorenz System
+    {
+        const double sigma = 10.0, rho = 28.0, beta = 8.0/3.0;
+        auto lorenz = [sigma, rho, beta](const state_type& y, state_type& dydt, double) {
+            dydt[0] = sigma * (y[1] - y[0]);
+            dydt[1] = y[0] * (rho - y[2]) - y[1];
+            dydt[2] = y[0] * y[1] - beta * y[2];
+        };
+        
+        double time = benchmark([&]() {
+            double sum = 0.0;
+            for (int iter = 0; iter < BenchmarkConfig::ODE_ITERATIONS; ++iter) {
+                state_type y = {1.0, 1.0, 1.0};
+                integrate_const(stepper, lorenz, y, T0, T1, STEP_SIZE);
+                sum += y[0];
+            }
+            return sum;
+        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
+        
+        suite.add_result(BenchCategory::ODE, "Boost", "Lorenz", time);
+    }
+    
+    // 4. SIR Epidemic Model
+    {
+        const double beta_sir = 0.3, gamma_sir = 0.1;
+        auto sir_model = [beta_sir, gamma_sir](const state_type& y, state_type& dydt, double) {
+            dydt[0] = -beta_sir * y[0] * y[1];           // dS/dt
+            dydt[1] = beta_sir * y[0] * y[1] - gamma_sir * y[1];  // dI/dt
+            dydt[2] = gamma_sir * y[1];                   // dR/dt
+        };
+        
+        double time = benchmark([&]() {
+            double sum = 0.0;
+            for (int iter = 0; iter < BenchmarkConfig::ODE_ITERATIONS; ++iter) {
+                state_type y = {0.99, 0.01, 0.0};
+                integrate_const(stepper, sir_model, y, T0, T1, STEP_SIZE);
+                sum += y[0];
+            }
+            return sum;
+        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
+        
+        suite.add_result(BenchCategory::ODE, "Boost", "SIR", time);
+    }
+    
+    // 5. Nonlinear Pendulum: theta'' + (g/L)*sin(theta) = 0
+    {
+        const double gOverL = 9.81;
+        auto pendulum = [gOverL](const state_type& y, state_type& dydt, double) {
+            dydt[0] = y[1];
+            dydt[1] = -gOverL * std::sin(y[0]);
+        };
+        
+        double time = benchmark([&]() {
+            double sum = 0.0;
+            for (int iter = 0; iter < BenchmarkConfig::ODE_ITERATIONS; ++iter) {
+                state_type y = {3.0, 0.0};  // Large angle: ~172 degrees
+                integrate_const(stepper, pendulum, y, T0, T1, STEP_SIZE);
+                sum += y[0];
+            }
+            return sum;
+        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
+        
+        suite.add_result(BenchCategory::ODE, "Boost", "Pendulum", time);
+    }
+    
+    std::cout << "  Boost ODE: Done" << std::endl;
 }

@@ -11,6 +11,7 @@
 #include <gsl/gsl_permutation.h>
 #include <gsl/gsl_eigen.h>
 #include <gsl/gsl_roots.h>
+#include <gsl/gsl_odeiv2.h>
 
 namespace {
     std::mt19937 gen(42);
@@ -804,4 +805,223 @@ void run_gsl_benchmarks(BenchmarkSuite& suite) {
     }
     
     std::cout << "  GSL: Done" << std::endl;
+}
+
+// ===================================================================================
+// GSL ODE BENCHMARKS
+// ===================================================================================
+
+// ODE system functions for GSL
+namespace GslOdeSystems {
+
+// 1. Harmonic Oscillator: x'' + gamma*x' + x = 0
+// State: y[0] = x, y[1] = x'
+int harmonic_osc(double t, const double y[], double f[], void *params) {
+    (void)(t);
+    double gamma = *(double *)params;  // damping coefficient
+    f[0] = y[1];
+    f[1] = -y[0] - gamma * y[1];
+    return GSL_SUCCESS;
+}
+
+// 2. Van der Pol: x'' - mu*(1-x^2)*x' + x = 0
+// State: y[0] = x, y[1] = x'
+int van_der_pol(double t, const double y[], double f[], void *params) {
+    (void)(t);
+    double mu = *(double *)params;
+    f[0] = y[1];
+    f[1] = mu * (1.0 - y[0] * y[0]) * y[1] - y[0];
+    return GSL_SUCCESS;
+}
+
+// 3. Lorenz System: dx/dt = sigma*(y-x), dy/dt = x*(rho-z)-y, dz/dt = x*y - beta*z
+// params[0] = sigma, params[1] = rho, params[2] = beta
+int lorenz(double t, const double y[], double f[], void *params) {
+    (void)(t);
+    double* p = (double*)params;
+    double sigma = p[0], rho = p[1], beta = p[2];
+    f[0] = sigma * (y[1] - y[0]);
+    f[1] = y[0] * (rho - y[2]) - y[1];
+    f[2] = y[0] * y[1] - beta * y[2];
+    return GSL_SUCCESS;
+}
+
+// 4. SIR Model: dS/dt = -beta*S*I, dI/dt = beta*S*I - gamma*I, dR/dt = gamma*I
+// params[0] = beta, params[1] = gamma
+int sir_model(double t, const double y[], double f[], void *params) {
+    (void)(t);
+    double* p = (double*)params;
+    double beta = p[0], gamma = p[1];
+    f[0] = -beta * y[0] * y[1];
+    f[1] = beta * y[0] * y[1] - gamma * y[1];
+    f[2] = gamma * y[1];
+    return GSL_SUCCESS;
+}
+
+// 5. Nonlinear Pendulum: theta'' + (g/L)*sin(theta) = 0
+// State: y[0] = theta, y[1] = theta'
+int pendulum(double t, const double y[], double f[], void *params) {
+    (void)(t);
+    double gOverL = *(double *)params;  // g/L
+    f[0] = y[1];
+    f[1] = -gOverL * std::sin(y[0]);
+    return GSL_SUCCESS;
+}
+
+} // namespace GslOdeSystems
+
+void run_gsl_ode_benchmarks(BenchmarkSuite& suite) {
+    std::cout << "Running GSL ODE benchmarks..." << std::endl;
+    
+    const int STEPS = BenchmarkConfig::ODE_STEPS;
+    const double T0 = BenchmarkConfig::ODE_T0;
+    const double T1 = BenchmarkConfig::ODE_T1;
+    const double STEP_SIZE = (T1 - T0) / STEPS;
+    
+    // 1. Harmonic Oscillator
+    {
+        double gamma = 0.15;
+        gsl_odeiv2_system sys = {GslOdeSystems::harmonic_osc, nullptr, 2, &gamma};
+        
+        double time = benchmark([&]() {
+            double sum = 0.0;
+            for (int iter = 0; iter < BenchmarkConfig::ODE_ITERATIONS; ++iter) {
+                double y[2] = {1.0, 0.0};
+                double t = T0;
+                
+                gsl_odeiv2_driver* d = gsl_odeiv2_driver_alloc_y_new(
+                    &sys, gsl_odeiv2_step_rk4, STEP_SIZE, 
+                    BenchmarkConfig::ODE_TOL, BenchmarkConfig::ODE_TOL);
+                
+                for (int i = 1; i <= STEPS; ++i) {
+                    double ti = T0 + i * STEP_SIZE;
+                    gsl_odeiv2_driver_apply(d, &t, ti, y);
+                }
+                
+                sum += y[0];
+                gsl_odeiv2_driver_free(d);
+            }
+            return sum;
+        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
+        
+        suite.add_result(BenchCategory::ODE, "GSL", "HarmonicOsc", time);
+    }
+    
+    // 2. Van der Pol Oscillator
+    {
+        double mu = 1.0;
+        gsl_odeiv2_system sys = {GslOdeSystems::van_der_pol, nullptr, 2, &mu};
+        
+        double time = benchmark([&]() {
+            double sum = 0.0;
+            for (int iter = 0; iter < BenchmarkConfig::ODE_ITERATIONS; ++iter) {
+                double y[2] = {2.0, 0.0};
+                double t = T0;
+                
+                gsl_odeiv2_driver* d = gsl_odeiv2_driver_alloc_y_new(
+                    &sys, gsl_odeiv2_step_rk4, STEP_SIZE, 
+                    BenchmarkConfig::ODE_TOL, BenchmarkConfig::ODE_TOL);
+                
+                for (int i = 1; i <= STEPS; ++i) {
+                    double ti = T0 + i * STEP_SIZE;
+                    gsl_odeiv2_driver_apply(d, &t, ti, y);
+                }
+                
+                sum += y[0];
+                gsl_odeiv2_driver_free(d);
+            }
+            return sum;
+        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
+        
+        suite.add_result(BenchCategory::ODE, "GSL", "VanDerPol", time);
+    }
+    
+    // 3. Lorenz System
+    {
+        double params[3] = {10.0, 28.0, 8.0/3.0};  // sigma, rho, beta
+        gsl_odeiv2_system sys = {GslOdeSystems::lorenz, nullptr, 3, params};
+        
+        double time = benchmark([&]() {
+            double sum = 0.0;
+            for (int iter = 0; iter < BenchmarkConfig::ODE_ITERATIONS; ++iter) {
+                double y[3] = {1.0, 1.0, 1.0};
+                double t = T0;
+                
+                gsl_odeiv2_driver* d = gsl_odeiv2_driver_alloc_y_new(
+                    &sys, gsl_odeiv2_step_rk4, STEP_SIZE, 
+                    BenchmarkConfig::ODE_TOL, BenchmarkConfig::ODE_TOL);
+                
+                for (int i = 1; i <= STEPS; ++i) {
+                    double ti = T0 + i * STEP_SIZE;
+                    gsl_odeiv2_driver_apply(d, &t, ti, y);
+                }
+                
+                sum += y[0];
+                gsl_odeiv2_driver_free(d);
+            }
+            return sum;
+        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
+        
+        suite.add_result(BenchCategory::ODE, "GSL", "Lorenz", time);
+    }
+    
+    // 4. SIR Epidemic Model
+    {
+        double params[2] = {0.3, 0.1};  // beta, gamma
+        gsl_odeiv2_system sys = {GslOdeSystems::sir_model, nullptr, 3, params};
+        
+        double time = benchmark([&]() {
+            double sum = 0.0;
+            for (int iter = 0; iter < BenchmarkConfig::ODE_ITERATIONS; ++iter) {
+                double y[3] = {0.99, 0.01, 0.0};  // S, I, R
+                double t = T0;
+                
+                gsl_odeiv2_driver* d = gsl_odeiv2_driver_alloc_y_new(
+                    &sys, gsl_odeiv2_step_rk4, STEP_SIZE, 
+                    BenchmarkConfig::ODE_TOL, BenchmarkConfig::ODE_TOL);
+                
+                for (int i = 1; i <= STEPS; ++i) {
+                    double ti = T0 + i * STEP_SIZE;
+                    gsl_odeiv2_driver_apply(d, &t, ti, y);
+                }
+                
+                sum += y[0];
+                gsl_odeiv2_driver_free(d);
+            }
+            return sum;
+        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
+        
+        suite.add_result(BenchCategory::ODE, "GSL", "SIR", time);
+    }
+    
+    // 5. Nonlinear Pendulum
+    {
+        double gOverL = 9.81;  // g/L
+        gsl_odeiv2_system sys = {GslOdeSystems::pendulum, nullptr, 2, &gOverL};
+        
+        double time = benchmark([&]() {
+            double sum = 0.0;
+            for (int iter = 0; iter < BenchmarkConfig::ODE_ITERATIONS; ++iter) {
+                double y[2] = {3.0, 0.0};  // Large angle: ~172 degrees
+                double t = T0;
+                
+                gsl_odeiv2_driver* d = gsl_odeiv2_driver_alloc_y_new(
+                    &sys, gsl_odeiv2_step_rk4, STEP_SIZE, 
+                    BenchmarkConfig::ODE_TOL, BenchmarkConfig::ODE_TOL);
+                
+                for (int i = 1; i <= STEPS; ++i) {
+                    double ti = T0 + i * STEP_SIZE;
+                    gsl_odeiv2_driver_apply(d, &t, ti, y);
+                }
+                
+                sum += y[0];
+                gsl_odeiv2_driver_free(d);
+            }
+            return sum;
+        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
+        
+        suite.add_result(BenchCategory::ODE, "GSL", "Pendulum", time);
+    }
+    
+    std::cout << "  GSL ODE: Done" << std::endl;
 }

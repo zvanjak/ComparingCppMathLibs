@@ -39,6 +39,7 @@ void print_config() {
     std::cout << "  - K-Means Clustering:   " << BenchmarkConfig::KMEANS_POINTS << " points, " << BenchmarkConfig::KMEANS_K << " clusters" << std::endl;
     std::cout << "  - Ray-Triangle Tests:   " << BenchmarkConfig::RAYTRI_RAYS << " rays x " << BenchmarkConfig::RAYTRI_TRIANGLES << " triangles" << std::endl;
     std::cout << "  - Vector Size:          " << BenchmarkConfig::VEC_SIZE << " elements" << std::endl;
+    std::cout << "  - ODE Parameters:       t=[" << BenchmarkConfig::ODE_T0 << ", " << BenchmarkConfig::ODE_T1 << "], " << BenchmarkConfig::ODE_STEPS << " steps, tol=" << BenchmarkConfig::ODE_TOL << std::endl;
     std::cout << "  - Warmup Runs:          " << BenchmarkConfig::WARMUP_RUNS << std::endl;
     std::cout << "  - Timed Runs:           " << BenchmarkConfig::TIMED_RUNS << std::endl;
     std::cout << std::endl;
@@ -70,6 +71,12 @@ int main(int argc, char* argv[]) {
     
     std::cout << "[7/7] Running Intel MKL benchmarks..." << std::endl;
     run_mkl_benchmarks(suite);
+    
+    // ODE Benchmarks (MML, GSL, Boost only)
+    std::cout << "\n[ODE] Running ODE Solver benchmarks..." << std::endl;
+    run_mml_ode_benchmarks(suite);
+    run_gsl_ode_benchmarks(suite);
+    run_boost_ode_benchmarks(suite);
     
     std::cout << "\nAll benchmarks complete!" << std::endl;
     
