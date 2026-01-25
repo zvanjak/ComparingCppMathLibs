@@ -42,11 +42,4 @@ void run_blaze_benchmarks(BenchmarkSuite& suite);
 // =========================================================================
 void run_mkl_benchmarks(BenchmarkSuite& suite);
 
-// =========================================================================
-// Category-Specific Benchmark Functions (ODE)
-// =========================================================================
-void run_mml_ode_benchmarks(BenchmarkSuite& suite);
-void run_gsl_ode_benchmarks(BenchmarkSuite& suite);
-void run_boost_ode_benchmarks(BenchmarkSuite& suite);
-
 #endif // BENCH_INTERFACE_H
