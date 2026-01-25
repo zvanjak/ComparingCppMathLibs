@@ -10,6 +10,8 @@
 #include <gsl/gsl_linalg.h>
 #include <gsl/gsl_permutation.h>
 #include <gsl/gsl_eigen.h>
+#include <gsl/gsl_roots.h>
+#include <gsl/gsl_odeiv2.h>
 
 namespace {
     std::mt19937 gen(42);
@@ -602,5 +604,424 @@ void run_gsl_benchmarks(BenchmarkSuite& suite) {
         suite.add_result(BenchCategory::EIGEN, "GSL", "EigenSym", time);
     }
     
+    // =========================================================================
+    //                         ROOT FINDING CATEGORY
+    // =========================================================================
+    
+    // GSL root finder RAII wrapper
+    struct GslRootFsolverDeleter {
+        void operator()(gsl_root_fsolver* s) { if (s) gsl_root_fsolver_free(s); }
+    };
+    using RootFsolverPtr = std::unique_ptr<gsl_root_fsolver, GslRootFsolverDeleter>;
+    
+    // Test: Polynomial root - x^3 - x - 2 = 0  (root ≈ 1.5214)
+    {
+        auto poly_func = [](double x, void*) -> double { return x*x*x - x - 2.0; };
+        gsl_function F;
+        F.function = poly_func;
+        F.params = nullptr;
+        
+        double time = benchmark([&]() {
+            double sum = 0.0;
+            for (int i = 0; i < BenchmarkConfig::ROOT_ITERATIONS; ++i) {
+                RootFsolverPtr solver(gsl_root_fsolver_alloc(gsl_root_fsolver_brent));
+                double x_lo = 1.0, x_hi = 2.0;
+                gsl_root_fsolver_set(solver.get(), &F, x_lo, x_hi);
+                
+                int status;
+                int iter = 0, max_iter = 100;
+                do {
+                    iter++;
+                    status = gsl_root_fsolver_iterate(solver.get());
+                    double root = gsl_root_fsolver_root(solver.get());
+                    x_lo = gsl_root_fsolver_x_lower(solver.get());
+                    x_hi = gsl_root_fsolver_x_upper(solver.get());
+                    status = gsl_root_test_interval(x_lo, x_hi, 0, BenchmarkConfig::ROOT_TOL);
+                    if (status == GSL_SUCCESS) {
+                        sum += root;
+                        break;
+                    }
+                } while (status == GSL_CONTINUE && iter < max_iter);
+            }
+            return sum;
+        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
+        
+        suite.add_result(BenchCategory::ROOTFINDING, "GSL", "PolyRoot", time);
+    }
+    
+    // Test: Transcendental root - cos(x) - x = 0  (root ≈ 0.7391)
+    {
+        auto trans_func = [](double x, void*) -> double { return std::cos(x) - x; };
+        gsl_function F;
+        F.function = trans_func;
+        F.params = nullptr;
+        
+        double time = benchmark([&]() {
+            double sum = 0.0;
+            for (int i = 0; i < BenchmarkConfig::ROOT_ITERATIONS; ++i) {
+                RootFsolverPtr solver(gsl_root_fsolver_alloc(gsl_root_fsolver_brent));
+                double x_lo = 0.0, x_hi = 1.0;
+                gsl_root_fsolver_set(solver.get(), &F, x_lo, x_hi);
+                
+                int status;
+                int iter = 0, max_iter = 100;
+                do {
+                    iter++;
+                    status = gsl_root_fsolver_iterate(solver.get());
+                    double root = gsl_root_fsolver_root(solver.get());
+                    x_lo = gsl_root_fsolver_x_lower(solver.get());
+                    x_hi = gsl_root_fsolver_x_upper(solver.get());
+                    status = gsl_root_test_interval(x_lo, x_hi, 0, BenchmarkConfig::ROOT_TOL);
+                    if (status == GSL_SUCCESS) {
+                        sum += root;
+                        break;
+                    }
+                } while (status == GSL_CONTINUE && iter < max_iter);
+            }
+            return sum;
+        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
+        
+        suite.add_result(BenchCategory::ROOTFINDING, "GSL", "TransRoot", time);
+    }
+    
+    // Test: Exponential root - exp(x) - 3x = 0  (root ≈ 0.6191)
+    {
+        auto exp_func = [](double x, void*) -> double { return std::exp(x) - 3.0*x; };
+        gsl_function F;
+        F.function = exp_func;
+        F.params = nullptr;
+        
+        double time = benchmark([&]() {
+            double sum = 0.0;
+            for (int i = 0; i < BenchmarkConfig::ROOT_ITERATIONS; ++i) {
+                RootFsolverPtr solver(gsl_root_fsolver_alloc(gsl_root_fsolver_brent));
+                double x_lo = 0.0, x_hi = 1.0;
+                gsl_root_fsolver_set(solver.get(), &F, x_lo, x_hi);
+                
+                int status;
+                int iter = 0, max_iter = 100;
+                do {
+                    iter++;
+                    status = gsl_root_fsolver_iterate(solver.get());
+                    double root = gsl_root_fsolver_root(solver.get());
+                    x_lo = gsl_root_fsolver_x_lower(solver.get());
+                    x_hi = gsl_root_fsolver_x_upper(solver.get());
+                    status = gsl_root_test_interval(x_lo, x_hi, 0, BenchmarkConfig::ROOT_TOL);
+                    if (status == GSL_SUCCESS) {
+                        sum += root;
+                        break;
+                    }
+                } while (status == GSL_CONTINUE && iter < max_iter);
+            }
+            return sum;
+        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
+        
+        suite.add_result(BenchCategory::ROOTFINDING, "GSL", "ExpRoot", time);
+    }
+    
+    // Test: Multiple root - (x-1)^2 * (x-2) = 0  (root at 2)
+    {
+        auto mult_func = [](double x, void*) -> double { 
+            return (x - 1.0) * (x - 1.0) * (x - 2.0); 
+        };
+        gsl_function F;
+        F.function = mult_func;
+        F.params = nullptr;
+        
+        double time = benchmark([&]() {
+            double sum = 0.0;
+            for (int i = 0; i < BenchmarkConfig::ROOT_ITERATIONS; ++i) {
+                RootFsolverPtr solver(gsl_root_fsolver_alloc(gsl_root_fsolver_brent));
+                double x_lo = 1.5, x_hi = 2.5;
+                gsl_root_fsolver_set(solver.get(), &F, x_lo, x_hi);
+                
+                int status;
+                int iter = 0, max_iter = 100;
+                do {
+                    iter++;
+                    status = gsl_root_fsolver_iterate(solver.get());
+                    double root = gsl_root_fsolver_root(solver.get());
+                    x_lo = gsl_root_fsolver_x_lower(solver.get());
+                    x_hi = gsl_root_fsolver_x_upper(solver.get());
+                    status = gsl_root_test_interval(x_lo, x_hi, 0, BenchmarkConfig::ROOT_TOL);
+                    if (status == GSL_SUCCESS) {
+                        sum += root;
+                        break;
+                    }
+                } while (status == GSL_CONTINUE && iter < max_iter);
+            }
+            return sum;
+        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
+        
+        suite.add_result(BenchCategory::ROOTFINDING, "GSL", "MultRoot", time);
+    }
+    
+    // Test: Newton-Raphson - sin(x) = 0  (root at π)
+    // GSL Newton requires derivative, use fdfsolver
+    {
+        struct sin_params { };
+        
+        auto sin_f = [](double x, void*) -> double { return std::sin(x); };
+        auto sin_df = [](double x, void*) -> double { return std::cos(x); };
+        auto sin_fdf = [](double x, void*, double* f, double* df) {
+            *f = std::sin(x);
+            *df = std::cos(x);
+        };
+        
+        gsl_function_fdf FDF;
+        FDF.f = sin_f;
+        FDF.df = sin_df;
+        FDF.fdf = sin_fdf;
+        FDF.params = nullptr;
+        
+        struct GslRootFdfsolverDeleter {
+            void operator()(gsl_root_fdfsolver* s) { if (s) gsl_root_fdfsolver_free(s); }
+        };
+        using RootFdfsolverPtr = std::unique_ptr<gsl_root_fdfsolver, GslRootFdfsolverDeleter>;
+        
+        double time = benchmark([&]() {
+            double sum = 0.0;
+            for (int i = 0; i < BenchmarkConfig::ROOT_ITERATIONS; ++i) {
+                RootFdfsolverPtr solver(gsl_root_fdfsolver_alloc(gsl_root_fdfsolver_newton));
+                double x = 3.0; // Initial guess near π
+                gsl_root_fdfsolver_set(solver.get(), &FDF, x);
+                
+                int status;
+                int iter = 0, max_iter = 100;
+                double x0;
+                do {
+                    iter++;
+                    status = gsl_root_fdfsolver_iterate(solver.get());
+                    x0 = x;
+                    x = gsl_root_fdfsolver_root(solver.get());
+                    status = gsl_root_test_delta(x, x0, 0, BenchmarkConfig::ROOT_TOL);
+                } while (status == GSL_CONTINUE && iter < max_iter);
+                sum += x;
+            }
+            return sum;
+        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
+        
+        suite.add_result(BenchCategory::ROOTFINDING, "GSL", "NewtonRoot", time);
+    }
+    
     std::cout << "  GSL: Done" << std::endl;
+}
+
+// ===================================================================================
+// GSL ODE BENCHMARKS
+// ===================================================================================
+
+// ODE system functions for GSL
+namespace GslOdeSystems {
+
+// 1. Harmonic Oscillator: x'' + gamma*x' + x = 0
+// State: y[0] = x, y[1] = x'
+int harmonic_osc(double t, const double y[], double f[], void *params) {
+    (void)(t);
+    double gamma = *(double *)params;  // damping coefficient
+    f[0] = y[1];
+    f[1] = -y[0] - gamma * y[1];
+    return GSL_SUCCESS;
+}
+
+// 2. Van der Pol: x'' - mu*(1-x^2)*x' + x = 0
+// State: y[0] = x, y[1] = x'
+int van_der_pol(double t, const double y[], double f[], void *params) {
+    (void)(t);
+    double mu = *(double *)params;
+    f[0] = y[1];
+    f[1] = mu * (1.0 - y[0] * y[0]) * y[1] - y[0];
+    return GSL_SUCCESS;
+}
+
+// 3. Lorenz System: dx/dt = sigma*(y-x), dy/dt = x*(rho-z)-y, dz/dt = x*y - beta*z
+// params[0] = sigma, params[1] = rho, params[2] = beta
+int lorenz(double t, const double y[], double f[], void *params) {
+    (void)(t);
+    double* p = (double*)params;
+    double sigma = p[0], rho = p[1], beta = p[2];
+    f[0] = sigma * (y[1] - y[0]);
+    f[1] = y[0] * (rho - y[2]) - y[1];
+    f[2] = y[0] * y[1] - beta * y[2];
+    return GSL_SUCCESS;
+}
+
+// 4. SIR Model: dS/dt = -beta*S*I, dI/dt = beta*S*I - gamma*I, dR/dt = gamma*I
+// params[0] = beta, params[1] = gamma
+int sir_model(double t, const double y[], double f[], void *params) {
+    (void)(t);
+    double* p = (double*)params;
+    double beta = p[0], gamma = p[1];
+    f[0] = -beta * y[0] * y[1];
+    f[1] = beta * y[0] * y[1] - gamma * y[1];
+    f[2] = gamma * y[1];
+    return GSL_SUCCESS;
+}
+
+// 5. Nonlinear Pendulum: theta'' + (g/L)*sin(theta) = 0
+// State: y[0] = theta, y[1] = theta'
+int pendulum(double t, const double y[], double f[], void *params) {
+    (void)(t);
+    double gOverL = *(double *)params;  // g/L
+    f[0] = y[1];
+    f[1] = -gOverL * std::sin(y[0]);
+    return GSL_SUCCESS;
+}
+
+} // namespace GslOdeSystems
+
+void run_gsl_ode_benchmarks(BenchmarkSuite& suite) {
+    std::cout << "Running GSL ODE benchmarks..." << std::endl;
+    
+    const int STEPS = BenchmarkConfig::ODE_STEPS;
+    const double T0 = BenchmarkConfig::ODE_T0;
+    const double T1 = BenchmarkConfig::ODE_T1;
+    const double STEP_SIZE = (T1 - T0) / STEPS;
+    
+    // 1. Harmonic Oscillator
+    {
+        double gamma = 0.15;
+        gsl_odeiv2_system sys = {GslOdeSystems::harmonic_osc, nullptr, 2, &gamma};
+        
+        double time = benchmark([&]() {
+            double sum = 0.0;
+            for (int iter = 0; iter < BenchmarkConfig::ODE_ITERATIONS; ++iter) {
+                double y[2] = {1.0, 0.0};
+                double t = T0;
+                
+                gsl_odeiv2_driver* d = gsl_odeiv2_driver_alloc_y_new(
+                    &sys, gsl_odeiv2_step_rk4, STEP_SIZE, 
+                    BenchmarkConfig::ODE_TOL, BenchmarkConfig::ODE_TOL);
+                
+                for (int i = 1; i <= STEPS; ++i) {
+                    double ti = T0 + i * STEP_SIZE;
+                    gsl_odeiv2_driver_apply(d, &t, ti, y);
+                }
+                
+                sum += y[0];
+                gsl_odeiv2_driver_free(d);
+            }
+            return sum;
+        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
+        
+        suite.add_result(BenchCategory::ODE, "GSL", "HarmonicOsc", time);
+    }
+    
+    // 2. Van der Pol Oscillator
+    {
+        double mu = 1.0;
+        gsl_odeiv2_system sys = {GslOdeSystems::van_der_pol, nullptr, 2, &mu};
+        
+        double time = benchmark([&]() {
+            double sum = 0.0;
+            for (int iter = 0; iter < BenchmarkConfig::ODE_ITERATIONS; ++iter) {
+                double y[2] = {2.0, 0.0};
+                double t = T0;
+                
+                gsl_odeiv2_driver* d = gsl_odeiv2_driver_alloc_y_new(
+                    &sys, gsl_odeiv2_step_rk4, STEP_SIZE, 
+                    BenchmarkConfig::ODE_TOL, BenchmarkConfig::ODE_TOL);
+                
+                for (int i = 1; i <= STEPS; ++i) {
+                    double ti = T0 + i * STEP_SIZE;
+                    gsl_odeiv2_driver_apply(d, &t, ti, y);
+                }
+                
+                sum += y[0];
+                gsl_odeiv2_driver_free(d);
+            }
+            return sum;
+        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
+        
+        suite.add_result(BenchCategory::ODE, "GSL", "VanDerPol", time);
+    }
+    
+    // 3. Lorenz System
+    {
+        double params[3] = {10.0, 28.0, 8.0/3.0};  // sigma, rho, beta
+        gsl_odeiv2_system sys = {GslOdeSystems::lorenz, nullptr, 3, params};
+        
+        double time = benchmark([&]() {
+            double sum = 0.0;
+            for (int iter = 0; iter < BenchmarkConfig::ODE_ITERATIONS; ++iter) {
+                double y[3] = {1.0, 1.0, 1.0};
+                double t = T0;
+                
+                gsl_odeiv2_driver* d = gsl_odeiv2_driver_alloc_y_new(
+                    &sys, gsl_odeiv2_step_rk4, STEP_SIZE, 
+                    BenchmarkConfig::ODE_TOL, BenchmarkConfig::ODE_TOL);
+                
+                for (int i = 1; i <= STEPS; ++i) {
+                    double ti = T0 + i * STEP_SIZE;
+                    gsl_odeiv2_driver_apply(d, &t, ti, y);
+                }
+                
+                sum += y[0];
+                gsl_odeiv2_driver_free(d);
+            }
+            return sum;
+        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
+        
+        suite.add_result(BenchCategory::ODE, "GSL", "Lorenz", time);
+    }
+    
+    // 4. SIR Epidemic Model
+    {
+        double params[2] = {0.3, 0.1};  // beta, gamma
+        gsl_odeiv2_system sys = {GslOdeSystems::sir_model, nullptr, 3, params};
+        
+        double time = benchmark([&]() {
+            double sum = 0.0;
+            for (int iter = 0; iter < BenchmarkConfig::ODE_ITERATIONS; ++iter) {
+                double y[3] = {0.99, 0.01, 0.0};  // S, I, R
+                double t = T0;
+                
+                gsl_odeiv2_driver* d = gsl_odeiv2_driver_alloc_y_new(
+                    &sys, gsl_odeiv2_step_rk4, STEP_SIZE, 
+                    BenchmarkConfig::ODE_TOL, BenchmarkConfig::ODE_TOL);
+                
+                for (int i = 1; i <= STEPS; ++i) {
+                    double ti = T0 + i * STEP_SIZE;
+                    gsl_odeiv2_driver_apply(d, &t, ti, y);
+                }
+                
+                sum += y[0];
+                gsl_odeiv2_driver_free(d);
+            }
+            return sum;
+        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
+        
+        suite.add_result(BenchCategory::ODE, "GSL", "SIR", time);
+    }
+    
+    // 5. Nonlinear Pendulum
+    {
+        double gOverL = 9.81;  // g/L
+        gsl_odeiv2_system sys = {GslOdeSystems::pendulum, nullptr, 2, &gOverL};
+        
+        double time = benchmark([&]() {
+            double sum = 0.0;
+            for (int iter = 0; iter < BenchmarkConfig::ODE_ITERATIONS; ++iter) {
+                double y[2] = {3.0, 0.0};  // Large angle: ~172 degrees
+                double t = T0;
+                
+                gsl_odeiv2_driver* d = gsl_odeiv2_driver_alloc_y_new(
+                    &sys, gsl_odeiv2_step_rk4, STEP_SIZE, 
+                    BenchmarkConfig::ODE_TOL, BenchmarkConfig::ODE_TOL);
+                
+                for (int i = 1; i <= STEPS; ++i) {
+                    double ti = T0 + i * STEP_SIZE;
+                    gsl_odeiv2_driver_apply(d, &t, ti, y);
+                }
+                
+                sum += y[0];
+                gsl_odeiv2_driver_free(d);
+            }
+            return sum;
+        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
+        
+        suite.add_result(BenchCategory::ODE, "GSL", "Pendulum", time);
+    }
+    
+    std::cout << "  GSL ODE: Done" << std::endl;
 }
