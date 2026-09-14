@@ -9,10 +9,10 @@
 #include "root_finding_defs.h"
 
 #ifdef MML_USE_SINGLE_HEADER
-#include <mml/single_header/MML.h>
+#include "MML.h"
 #else
-#include <mml/MMLBase.h>
-#include <mml/interfaces/IFunction.h>
+#include "MMLBase.h"
+#include "interfaces/IFunction.h"
 #endif
 
 namespace MML::TestBeds

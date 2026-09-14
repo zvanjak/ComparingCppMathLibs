@@ -7,10 +7,10 @@
 #include <functional>
 
 #ifdef MML_USE_SINGLE_HEADER
-#include <mml/single_header/MML.h>
+#include "MML.h"
 #else
-#include <mml/MMLBase.h>
-#include <mml/base/Vector/Vector.h>
+#include "MMLBase.h"
+#include "base/Vector.h"
 #endif
 
 #include "interpolation_defs.h"

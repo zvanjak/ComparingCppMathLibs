@@ -6,9 +6,9 @@
 #include <vector>
 
 #ifdef MML_USE_SINGLE_HEADER
-#include <mml/single_header/MML.h>
+#include "MML.h"
 #else
-#include <mml/MMLBase.h>
+#include "MMLBase.h"
 #endif
 
 namespace MML::TestBeds

@@ -11,12 +11,12 @@
 #include "eigenvalue_defs.h"
 
 #ifdef MML_USE_SINGLE_HEADER
-#include <mml/single_header/MML.h>
+#include "MML.h"
 #else
-#include <mml/MMLBase.h>
-#include <mml/base/Vector/Vector.h>
-#include <mml/base/Matrix/Matrix.h>
-#include <mml/base/Matrix/MatrixSym.h>
+#include "MMLBase.h"
+#include "base/Vector.h"
+#include "base/Matrix.h"
+#include "base/MatrixSym.h"
 #endif
 
 namespace MML::TestBeds
@@ -690,7 +690,7 @@ namespace MML::TestBeds
      */
     inline bool verifyOrthonormality(const Matrix<Real>& V, Real tolerance = 1e-10)
     {
-        int n = V.rows();
+        int n = V.RowNum();
         for (int i = 0; i < n; ++i) {
             for (int j = 0; j < n; ++j) {
                 Real dot = 0;
@@ -709,7 +709,7 @@ namespace MML::TestBeds
      */
     inline Real computeResidual(const Matrix<Real>& A, const Vector<Real>& v, Real lambda)
     {
-        int n = A.rows();
+        int n = A.RowNum();
         Real residual = 0;
         for (int i = 0; i < n; ++i) {
             Real Av_i = 0;

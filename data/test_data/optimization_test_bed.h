@@ -10,11 +10,11 @@
 #include "optimization_defs.h"
 
 #ifdef MML_USE_SINGLE_HEADER
-#include <mml/single_header/MML.h>
+#include "MML.h"
 #else
-#include <mml/MMLBase.h>
-#include <mml/base/Vector/Vector.h>
-#include <mml/interfaces/IFunction.h>
+#include "MMLBase.h"
+#include "base/Vector.h"
+#include "interfaces/IFunction.h"
 #endif
 
 namespace MML::TestBeds

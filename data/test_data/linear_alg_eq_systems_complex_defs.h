@@ -2,9 +2,9 @@
 #define MML_LINEAR_ALG_EQ_SYSTEMS_COMPLEX_DEFS_H
 
 #ifdef MML_USE_SINGLE_HEADER
-#include <mml/single_header/MML.h>
+#include "MML.h"
 #else
-#include <mml/base/Matrix/Matrix.h>
+#include "base/Matrix.h"
 #endif
 
 namespace MML::TestBeds

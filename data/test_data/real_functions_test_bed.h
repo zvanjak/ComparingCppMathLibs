@@ -4,13 +4,13 @@
 #include <string>
 
 #ifdef MML_USE_SINGLE_HEADER
-#include <mml/single_header/MML.h>
+#include "MML.h"
 #else
-#include <mml/base/StandardFunctions.h>
+#include "base/StandardFunctions.h"
 
-#include <mml/base/Intervals.h>
+#include "base/Intervals.h"
 
-#include <mml/base/Function.h>
+#include "base/Function.h"
 #endif
 
 using namespace MML::Functions;

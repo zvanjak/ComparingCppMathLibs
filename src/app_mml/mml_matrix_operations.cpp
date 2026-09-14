@@ -11,13 +11,12 @@
 #include <numeric>
 #include <algorithm>
 
-#include <mml/MMLBase.h>
-#include <mml/base/Vector/Vector.h>
-#include <mml/base/Vector/VectorN.h>
-#include <mml/base/Matrix/Matrix.h>
-#include <mml/base/Matrix/MatrixNM.h>
-#include <mml/core/LinAlgEqSolvers.h>
-#include <mml/algorithms/MatrixAlg.h>
+#include "MMLBase.h"
+#include "base/Vector.h"
+#include "base/VectorN.h"
+#include "base/Matrix.h"
+#include "base/MatrixNM.h"
+#include "core/LinAlgEqSolvers.h"
 
 using namespace MML;
 
@@ -38,7 +37,7 @@ void Demo_MML_Matrix_Creation()
     // Dynamic matrices
     Matrix<double> zeros(3, 3);                       // Zero-initialized
     Matrix<double> filled(3, 3, 3.14);                // Fill with value
-    Matrix<double> unit = Matrix<double>::Identity(3);
+    Matrix<double> unit = Matrix<double>::GetUnitMatrix(3);
     
     // Initializer list
     Matrix<double> init(3, 3, {1, 2, 3, 4, 5, 6, 7, 8, 9});
@@ -89,7 +88,7 @@ void Demo_MML_Matrix_Creation()
     
     // Diagonal matrix
     Vector<double> diag_vals{1.0, 2.0, 3.0, 4.0};
-    Matrix<double> diag_mat = Matrix<double>::Diagonal(diag_vals);
+    Matrix<double> diag_mat = Matrix<double>::GetDiagonalMatrix(diag_vals);
     std::cout << "\n  Diagonal matrix from vector [1,2,3,4]:" << std::endl;
     PrintMatrix(diag_mat, std::cout, 8, 2);
     std::cout << std::endl;
@@ -175,7 +174,7 @@ void Demo_MML_Matrix_TransposeTrace()
     std::cout << "A (3x4) = " << std::endl;
     PrintMatrix(A, std::cout, 8, 2);
     
-    Matrix<double> At = A.transpose();
+    Matrix<double> At = A.GetTranspose();
     std::cout << "\nA^T (4x3) = " << std::endl;
     PrintMatrix(At, std::cout, 8, 2);
     
@@ -183,7 +182,7 @@ void Demo_MML_Matrix_TransposeTrace()
     Matrix<double> sq(3, 3, {1, 2, 3, 4, 5, 6, 7, 8, 9});
     std::cout << "\n\nSquare matrix:" << std::endl;
     PrintMatrix(sq, std::cout, 8, 2);
-    std::cout << "\nTrace = " << sq.trace() << " (expected: 1+5+9 = 15)" << std::endl;
+    std::cout << "\nTrace = " << sq.Trace() << " (expected: 1+5+9 = 15)" << std::endl;
 }
 
 // =========================================================================
@@ -198,7 +197,7 @@ void Demo_MML_Matrix_Inverse()
     std::cout << "A = " << std::endl;
     PrintMatrix(A, std::cout, 10, 4);
     
-    Matrix<double> A_inv = A.inverse();
+    Matrix<double> A_inv = A.GetInverse();
     std::cout << "\nA^(-1) = " << std::endl;
     PrintMatrix(A_inv, std::cout, 10, 4);
     
@@ -220,25 +219,25 @@ void Demo_MML_Matrix_Properties()
     Matrix<double> sym(3, 3, {1, 2, 3, 2, 4, 5, 3, 5, 6});
     std::cout << "Symmetric matrix:" << std::endl;
     PrintMatrix(sym, std::cout, 8, 2);
-    std::cout << "\nIsSymmetric: " << (MatrixAlg::IsSymmetric(sym) ? "YES" : "NO") << std::endl;
+    std::cout << "\nIsSymmetric: " << (sym.IsSymmetric() ? "YES" : "NO") << std::endl;
     
     // Diagonal dominant matrix
     Matrix<double> diag_dom(3, 3, {10, 1, 1, 2, 12, 1, 1, 1, 15});
     std::cout << "\nDiagonally dominant matrix:" << std::endl;
     PrintMatrix(diag_dom, std::cout, 8, 2);
-    std::cout << "\nIsDiagDominant: " << (MatrixAlg::IsDiagonallyDominant(diag_dom) ? "YES" : "NO") << std::endl;
+    std::cout << "\nIsDiagDominant: " << (diag_dom.IsDiagDominant() ? "YES" : "NO") << std::endl;
     
     // Unit matrix check
-    Matrix<double> unit = Matrix<double>::Identity(3);
-    std::cout << "\nUnit matrix IsUnit: " << (unit.isIdentity() ? "YES" : "NO") << std::endl;
+    Matrix<double> unit = Matrix<double>::GetUnitMatrix(3);
+    std::cout << "\nUnit matrix IsUnit: " << (unit.IsUnit() ? "YES" : "NO") << std::endl;
     
     // Matrix norms
     Matrix<double> norm_test(2, 2, {1, -2, 3, -4});
     std::cout << "\nMatrix for norm calculation:" << std::endl;
     PrintMatrix(norm_test, std::cout, 8, 2);
-    std::cout << "\n  NormL1:   " << MatrixAlg::OneNorm(norm_test) << std::endl;
-    std::cout << "  NormL2:   " << MatrixAlg::FrobeniusNorm(norm_test) << std::endl;
-    std::cout << "  NormLInf: " << MatrixAlg::InfinityNorm(norm_test) << std::endl;
+    std::cout << "\n  NormL1:   " << norm_test.NormL1() << std::endl;
+    std::cout << "  NormL2:   " << norm_test.NormL2() << std::endl;
+    std::cout << "  NormLInf: " << norm_test.NormLInf() << std::endl;
 }
 
 // =========================================================================
@@ -388,8 +387,8 @@ void Test_MML_MatrixChain()
     std::uniform_real_distribution<double> dist(-1.0, 1.0);
     
     auto fill_matrix = [&](Matrix<double>& M) {
-        for (int i = 0; i < M.rows(); ++i)
-            for (int j = 0; j < M.cols(); ++j)
+        for (int i = 0; i < M.RowNum(); ++i)
+            for (int j = 0; j < M.ColNum(); ++j)
                 M[i][j] = dist(rng);
     };
     
@@ -528,7 +527,7 @@ void Test_MML_MatrixPower()
     auto duration = std::chrono::duration_cast<std::chrono::milliseconds>(end - start);
     
     std::cout << "Time: " << duration.count() << " ms" << std::endl;
-    std::cout << "Result trace: " << result.trace() << std::endl;
+    std::cout << "Result trace: " << result.Trace() << std::endl;
 }
 
 // =========================================================================
@@ -645,7 +644,7 @@ void Test_MML_GramMatrix()
     
     for (int iter = 0; iter < ITERATIONS; ++iter) {
         // Traditional: form transpose then multiply
-        Matrix<double> At = A.transpose();
+        Matrix<double> At = A.GetTranspose();
         G = At * A;
     }
     
@@ -653,11 +652,11 @@ void Test_MML_GramMatrix()
     auto duration = std::chrono::duration_cast<std::chrono::milliseconds>(end - start);
     
     // Verify symmetry
-    bool is_symmetric = MatrixAlg::IsSymmetric(G);
+    bool is_symmetric = G.IsSymmetric();
     
     std::cout << "Time: " << duration.count() << " ms" << std::endl;
     std::cout << "Result is symmetric: " << (is_symmetric ? "YES" : "NO") << std::endl;
-    std::cout << "Trace(G): " << G.trace() << std::endl;
+    std::cout << "Trace(G): " << G.Trace() << std::endl;
     std::cout << "\nNote: Expression template libraries can compute A^T*A directly" << std::endl;
     std::cout << "without forming the explicit transpose, halving memory bandwidth." << std::endl;
 }
@@ -757,10 +756,10 @@ void Test_MML_MatrixExponential()
     
     for (int iter = 0; iter < ITERATIONS; ++iter) {
         // Initialize exp(A) = I
-        expA = Matrix<double>::Identity(N);
+        expA = Matrix<double>::GetUnitMatrix(N);
         
         // Term = A^k / k!
-        Matrix<double> term = Matrix<double>::Identity(N);
+        Matrix<double> term = Matrix<double>::GetUnitMatrix(N);
         
         for (int k = 1; k <= TERMS; ++k) {
             term = term * A;
@@ -773,7 +772,7 @@ void Test_MML_MatrixExponential()
     auto duration = std::chrono::duration_cast<std::chrono::milliseconds>(end - start);
     
     std::cout << "Time: " << duration.count() << " ms" << std::endl;
-    std::cout << "Trace(exp(A)): " << expA.trace() << std::endl;
+    std::cout << "Trace(exp(A)): " << expA.Trace() << std::endl;
 }
 
 // =========================================================================
@@ -821,7 +820,7 @@ void Test_MML_CovarianceMatrix()
                 X_centered[i][j] = X[i][j] - mean[j];
         
         // Compute covariance: Cov = X_centered^T * X_centered / (N-1)
-        Matrix<double> Xt = X_centered.transpose();
+        Matrix<double> Xt = X_centered.GetTranspose();
         Cov = Xt * X_centered;
         Cov = Cov / static_cast<double>(N - 1);
     }
@@ -830,8 +829,8 @@ void Test_MML_CovarianceMatrix()
     auto duration = std::chrono::duration_cast<std::chrono::milliseconds>(end - start);
     
     std::cout << "Time: " << duration.count() << " ms" << std::endl;
-    std::cout << "Trace(Cov): " << Cov.trace() << std::endl;
-    std::cout << "Cov is symmetric: " << (MatrixAlg::IsSymmetric(Cov) ? "YES" : "NO") << std::endl;
+    std::cout << "Trace(Cov): " << Cov.Trace() << std::endl;
+    std::cout << "Cov is symmetric: " << (Cov.IsSymmetric() ? "YES" : "NO") << std::endl;
 }
 
 // =========================================================================
@@ -979,7 +978,7 @@ void Test_MML_SylvesterEquation()
         Matrix<double> AX = A * X;
         Matrix<double> XB = X * B;
         Matrix<double> diff = AX + XB - C;
-        total_residual += MatrixAlg::FrobeniusNorm(diff);
+        total_residual += diff.NormL2();
     }
     
     auto end = std::chrono::high_resolution_clock::now();

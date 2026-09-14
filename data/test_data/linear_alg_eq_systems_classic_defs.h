@@ -5,10 +5,10 @@
 // These are standard benchmarks used to test solver robustness and accuracy
 
 #ifdef MML_USE_SINGLE_HEADER
-#include <mml/single_header/MML.h>
+#include "MML.h"
 #else
-#include <mml/base/Matrix/Matrix.h>
-#include <mml/base/Matrix/MatrixSym.h>
+#include "base/Matrix.h"
+#include "base/MatrixSym.h"
 #endif
 
 namespace MML::TestBeds

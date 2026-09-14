@@ -8,12 +8,10 @@
 #include <chrono>
 #include <limits>
 
-#include <mml/MMLBase.h>
-#include <mml/base/Vector/Vector.h>
-#include <mml/base/Vector/VectorN.h>
-#include <mml/base/Vector/VectorTypes2D.h>
-#include <mml/base/Vector/VectorTypes3D.h>
-#include <mml/base/Vector/VectorTypes4D.h>
+#include "MMLBase.h"
+#include "base/Vector.h"
+#include "base/VectorN.h"
+#include "base/VectorTypes.h"
 
 using namespace MML;
 
@@ -53,9 +51,9 @@ void Demo_MML_Vector_Creation()
     std::cout << "  v = " << v << "  (X=" << v.X() << ", Y=" << v.Y() << ", Z=" << v.Z() << ")" << std::endl;
     
     // Unit vectors
-    Vec3D unit_x = Vec3D::UnitVector(0);
-    Vec3D unit_y = Vec3D::UnitVector(1);
-    Vec3D unit_z = Vec3D::UnitVector(2);
+    Vec3D unit_x = Vec3D::GetUnitVector(0);
+    Vec3D unit_y = Vec3D::GetUnitVector(1);
+    Vec3D unit_z = Vec3D::GetUnitVector(2);
     
     std::cout << "\nUnit vectors:" << std::endl;
     std::cout << "  e_x = " << unit_x << std::endl;
@@ -291,8 +289,8 @@ void Demo_MML_Vector_Utilities()
     Vec3Cart non_null{1.0, 0.0, 0.0};
     
     std::cout << "Null vector check:" << std::endl;
-    std::cout << "  " << null_vec << " is null? " << (null_vec.isZero() ? "YES" : "NO") << std::endl;
-    std::cout << "  " << non_null << " is null? " << (non_null.isZero() ? "YES" : "NO") << std::endl;
+    std::cout << "  " << null_vec << " is null? " << (null_vec.IsNullVec() ? "YES" : "NO") << std::endl;
+    std::cout << "  " << non_null << " is null? " << (non_null.IsNullVec() ? "YES" : "NO") << std::endl;
     
     // Equality with tolerance
     Vec3Cart eq1{1.0, 2.0, 3.0};
@@ -300,8 +298,8 @@ void Demo_MML_Vector_Utilities()
     Vec3Cart eq3{1.1, 2.0, 3.0};          // not equal
     
     std::cout << "\nEquality with tolerance:" << std::endl;
-    std::cout << "  " << eq1 << " ≈ " << eq2 << "? " << (eq1.IsEqualTo(eq2) ? "YES" : "NO") << std::endl;
-    std::cout << "  " << eq1 << " ≈ " << eq3 << "? " << (eq1.IsEqualTo(eq3) ? "YES" : "NO") << std::endl;
+    std::cout << "  " << eq1 << " ≈ " << eq2 << "? " << (eq1.IsEqual(eq2) ? "YES" : "NO") << std::endl;
+    std::cout << "  " << eq1 << " ≈ " << eq3 << "? " << (eq1.IsEqual(eq3) ? "YES" : "NO") << std::endl;
     
     // Element access
     Vec3Cart access_demo{10.0, 20.0, 30.0};

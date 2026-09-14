@@ -2,11 +2,11 @@
 #define MML_ODE_SYSTEM_TEST_BED_H
 
 #ifdef MML_USE_SINGLE_HEADER
-#include <mml/single_header/MML.h>
+#include "MML.h"
 #else
-#include <mml/base/Vector/Vector.h>
-#include <mml/base/Matrix/Matrix.h>
-#include <mml/base/ODESystem.h>
+#include "base/Vector.h"
+#include "base/Matrix.h"
+#include "base/ODESystem.h"
 #endif
 
 #include "diff_eq_systems_defs.h"

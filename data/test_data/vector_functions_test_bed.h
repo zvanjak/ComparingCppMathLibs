@@ -5,9 +5,9 @@
 #include <cmath>
 
 #ifdef MML_USE_SINGLE_HEADER
-#include <mml/single_header/MML.h>
+#include "MML.h"
 #else
-#include <mml/base/Function.h>
+#include "base/Function.h"
 #endif
 
 namespace MML::TestBeds

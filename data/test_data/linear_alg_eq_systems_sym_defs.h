@@ -2,9 +2,9 @@
 #define MML_LINEAR_ALG_EQ_SYSTEMS_SYM_DEFS_H
 
 #ifdef MML_USE_SINGLE_HEADER
-#include <mml/single_header/MML.h>
+#include "MML.h"
 #else
-#include <mml/base/Matrix/MatrixSym.h>
+#include "base/MatrixSym.h"
 #endif
 
 namespace MML::TestBeds
