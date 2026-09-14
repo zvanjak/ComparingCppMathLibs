@@ -35,7 +35,7 @@ if(WIN32)
 endif()
 
 # ==========================================================================
-# MML - Header-only custom library
+# MML - Header-only custom library (v2.0, mml/ prefixed includes)
 # ==========================================================================
 target_include_directories(SpeedComparison PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}

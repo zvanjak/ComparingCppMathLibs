@@ -84,6 +84,51 @@ Algorithms:
 
 ¹ Via Boost.uBLAS  ² Boost.Math: finite differences, automatic differentiation  ³ Boost.Math: Gauss-Kronrod, tanh-sinh, Monte Carlo  ⁴ Via Boost.Odeint  ⁵ Boost.Math: B-splines, barycentric rational  ⁶ Boost.Math: Newton-Raphson, Halley, Brent, bisection  ⁷ Boost.Math: Brent minimization  ⁸ Via unsupported/NonLinearOptimization  ⁹ Basic optimization via `arma::fminunc`  ¹⁰ H1, L2, H(div), H(curl) elements, AMR, Poisson, Heat equation
 
+## Speed Comparison Benchmarks
+
+The `SpeedComparison` application provides comprehensive performance benchmarks across 9 categories:
+
+### Benchmark Categories
+
+| Category | Tests | Libraries | Winner |
+|----------|-------|-----------|--------|
+| **VecMatBasic** | Add, DotProd, Transpose, VecNorm | All 7 | Blaze |
+| **VecMatAdvanced** | MatChain, MatExp, NBody, KMeans, RayTri | All 7 | Eigen |
+| **Solvers** | LinSolve, Gram, Inverse, Cholesky, QR, SVD, LstSq | All 7 | Armadillo |
+| **EigenSolvers** | EigenGen, EigenSym | 5 | MKL |
+| **Derivation** | FirstDeriv, SecondDeriv, PartialDeriv, Gradient, Jacobian | MML, GSL, Boost | **Boost** (28-32x) |
+| **Integration** | Gauss, TanhSinh, Oscillatory, Singular | MML, GSL, Boost | **Boost** (2-4x) |
+| **ODE Solvers** | HarmonicOsc, VanDerPol, Lorenz, SIR, Pendulum | MML, GSL, Boost | **Boost** (3.5-4.5x) |
+| **Interpolation** | Linear, Polynomial, CubicSpline, Akima, Barycentric | MML, GSL | **GSL** (3-19x) |
+| **Root Finding** | PolyRoot, TransRoot, ExpRoot, MultRoot, NewtonRoot | MML, GSL, Boost | **Boost** (1.9-44x) |
+
+### Key Performance Findings
+
+**Linear Algebra:**
+- **Armadillo** dominates solvers (30-66x speedup with BLAS/LAPACK)
+- **Intel MKL** best for eigensolvers (9.8ms)
+- **Blaze** wins basic operations (SIMD optimization)
+- ⚠️ **Eigen requires BLAS backend** (218x difference!)
+
+**Numerical Analysis:**
+- **Boost.Math dominates 4/5 categories** (Derivation, Integration, ODE, Roots)
+- **GSL wins Interpolation** (O(n) algorithms vs O(n²))
+- **MML** competitive for educational purposes
+
+### Running Benchmarks
+
+```bash
+cd build/src/app_speed_comparison/Release
+./SpeedComparison
+```
+
+### Analysis Documents
+
+See the `analysis/` folder for detailed benchmark reports:
+- [01_Executive_Summary.md](analysis/01_Executive_Summary.md) - Overall rankings
+- [07_Selection_Guide.md](analysis/07_Selection_Guide.md) - Library selection guide
+- [08-12] - Numerical analysis category details
+
 
 ## Prerequisites
 

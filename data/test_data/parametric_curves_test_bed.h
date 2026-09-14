@@ -2,11 +2,11 @@
 #define MML_PARAMETRIC_CURVES_TEST_BED_H
 
 #ifdef MML_USE_SINGLE_HEADER
-#include "MML.h"
+#include <mml/single_header/MML.h>
 #else
-#include "base/VectorN.h"
-#include "base/Function.h"
-#include "core/Curves.h"
+#include <mml/base/Vector/VectorN.h>
+#include <mml/base/Function.h>
+#include <mml/core/Curves.h>
 #endif
 
 #include "parametric_curves_defs.h"
