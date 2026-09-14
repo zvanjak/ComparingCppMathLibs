@@ -3,17 +3,19 @@
 #include <random>
 
 #include "bench_interface.h"
-#include "MMLBase.h"
-#include "base/Vector.h"
-#include "base/VectorTypes.h"
-#include "base/Matrix.h"
-#include "base/Function.h"
-#include "base/ODESystem.h"
-#include "base/InterpolatedFunction.h"
-#include "core/LinAlgEqSolvers.h"
-#include "algorithms/EigenSystemSolvers.h"
-#include "algorithms/RootFinding.h"
-#include "algorithms/ODESolvers.h"
+#include <mml/MMLBase.h>
+#include <mml/base/Vector/Vector.h>
+#include <mml/base/Vector/VectorTypes2D.h>
+#include <mml/base/Vector/VectorTypes3D.h>
+#include <mml/base/Vector/VectorTypes4D.h>
+#include <mml/base/Matrix/Matrix.h>
+#include <mml/base/Function.h>
+#include <mml/base/ODESystem.h>
+#include <mml/base/InterpolatedFunction.h>
+#include <mml/core/LinAlgEqSolvers.h>
+#include <mml/algorithms/EigenSystemSolvers.h>
+#include <mml/algorithms/RootFinding.h>
+#include <mml/algorithms/ODESolvers.h>
 
 using namespace MML;
 
@@ -32,7 +34,7 @@ namespace {
 
 	Matrix<double> random_spd_matrix(int n) {
 		Matrix<double> A = random_matrix(n, n);
-		Matrix<double> AT = A.GetTranspose();
+		Matrix<double> AT = A.transpose();
 		Matrix<double> result = AT * A;
 		// Add diagonal dominance
 		for (int i = 0; i < n; ++i)
@@ -104,7 +106,7 @@ void run_mml_benchmarks(BenchmarkSuite& suite) {
 		Matrix<double> A = random_matrix(LARGE_N, LARGE_N);
 		Matrix<double> AT;
 
-		double time = benchmark([&]() { AT = A.GetTranspose(); }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
+		double time = benchmark([&]() { AT = A.transpose(); }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
 
 		suite.add_result(BenchCategory::VECMAT_BASIC, "MML", "Transpose", time);
 	}
@@ -148,7 +150,7 @@ void run_mml_benchmarks(BenchmarkSuite& suite) {
 
 		double time = benchmark(
 			[&]() {
-				Matrix<double> I = Matrix<double>::GetUnitMatrix(ME_N);
+				Matrix<double> I = Matrix<double>::Identity(ME_N);
 				Matrix<double> term = I;
 				expA = I;
 				for (int k = 1; k < TERMS; ++k) {
@@ -384,7 +386,7 @@ void run_mml_benchmarks(BenchmarkSuite& suite) {
 
 		double time = benchmark(
 			[&]() {
-				Matrix<double> AT = A.GetTranspose();
+				Matrix<double> AT = A.transpose();
 				gram = AT * A;
 			},
 			BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
@@ -397,7 +399,7 @@ void run_mml_benchmarks(BenchmarkSuite& suite) {
 		Matrix<double> A = random_spd_matrix(INV_N);
 		Matrix<double> inv;
 
-		double time = benchmark([&]() { inv = A.GetInverse(); }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
+		double time = benchmark([&]() { inv = A.inverse(); }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
 
 		suite.add_result(BenchCategory::SOLVERS, "MML", "Inverse", time);
 	}

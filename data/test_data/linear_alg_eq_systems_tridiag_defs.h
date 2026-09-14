@@ -38,10 +38,10 @@
  *******************************************************************************************************************/
 
 #ifdef MML_USE_SINGLE_HEADER
-#include "MML.h"
+#include <mml/single_header/MML.h>
 #else
-#include "base/Matrix.h"
-#include "base/MatrixSym.h"
+#include <mml/base/Matrix/Matrix.h>
+#include <mml/base/Matrix/MatrixSym.h>
 #endif
 
 namespace MML::TestBeds

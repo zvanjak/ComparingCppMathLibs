@@ -5,12 +5,12 @@
 #include <string>
 
 #ifdef MML_USE_SINGLE_HEADER
-#include "MML.h"
+#include <mml/single_header/MML.h>
 #else
-#include "MMLBase.h"
-#include "base/Vector.h"
-#include "base/Matrix.h"
-#include "base/ODESystem.h"
+#include <mml/MMLBase.h>
+#include <mml/base/Vector/Vector.h>
+#include <mml/base/Matrix/Matrix.h>
+#include <mml/base/ODESystem.h>
 #endif
 
 namespace MML::TestBeds

@@ -4,9 +4,9 @@
 #include "../data/test_matrices_data.h"
 
 // MML includes - path relative to include directory set in CMakeLists
-#include "MMLBase.h"
-#include "base/Vector.h"
-#include "base/Matrix.h"
+#include <mml/MMLBase.h>
+#include <mml/base/Vector/Vector.h>
+#include <mml/base/Matrix/Matrix.h>
 
 /**
  * @file convert_mml.h

@@ -2,10 +2,10 @@
 #define __MML_LINEAR_ALG_EQ_SOLVERS_TEST_BED_H
 
 #ifdef MML_USE_SINGLE_HEADER
-#include "MML.h"
+#include <mml/single_header/MML.h>
 #else
-#include "base/Matrix.h"
-#include "base/MatrixSym.h"
+#include <mml/base/Matrix/Matrix.h>
+#include <mml/base/Matrix/MatrixSym.h>
 #endif
 
 #include <vector>
