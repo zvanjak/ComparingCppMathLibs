@@ -5,9 +5,8 @@
 ///  Description: Matrix operation utilities - creation, functions, properties        ///
 ///                                                                                   ///
 ///  Copyright:   (c) 2024-2026 Zvonimir Vanjak                                       ///
-///  License:     Licensed under MML dual-license (see LICENSE.md)                    ///
-///               - Free for non-commercial use                                       ///
-///               - Commercial license available                                      ///
+///  License:     MIT License (see LICENSE.md)                                         ///
+///                                                                                   ///
 ///////////////////////////////////////////////////////////////////////////////////////////
 #ifndef MML_MATRIX_OPS_H
 #define MML_MATRIX_OPS_H
@@ -15,12 +14,12 @@
 #include <vector>
 #include <complex>
 
-#include "mml/MMLBase.h"
-#include "mml/MMLExceptions.h"
-#include "mml/base/Vector.h"
-#include "mml/base/VectorN.h"
-#include "mml/base/Matrix.h"
-#include "mml/base/MatrixNM.h"
+#include <mml/MMLBase.h>
+#include <mml/MMLExceptions.h>
+#include <mml/base/Vector/Vector.h>
+#include <mml/base/Vector/VectorN.h>
+#include <mml/base/Matrix/Matrix.h>
+#include <mml/base/Matrix/MatrixNM.h>
 
 namespace MML
 {
@@ -110,7 +109,7 @@ namespace MML
 		{
 			MatrixNM<Type, 1, N>  ret;
 			for (int j = 0; j < N; j++)
-				ret._vals[0][j] = b[j];
+				ret(0, j) = b[j];
 
 			return ret;
 		}
@@ -125,7 +124,7 @@ namespace MML
 		{
 			MatrixNM<Type, N, 1>  ret;
 			for (int i = 0; i < N; i++)
-				ret._vals[i][0] = b[i];
+				ret(i, 0) = b[i];
 			return ret;
 		}
 
@@ -181,10 +180,10 @@ namespace MML
 		                                        Matrix<Type>& outSym, 
 		                                        Matrix<Type>& outAntiSym)
 		{
-			if (orig.RowNum() != orig.ColNum())
-				throw MatrixDimensionError("MatrixDecompose - matrix must be square", orig.RowNum(), orig.ColNum(), -1, -1);
+			if (orig.rows() != orig.cols())
+				throw MatrixDimensionError("MatrixDecompose - matrix must be square", orig.rows(), orig.cols(), -1, -1);
 
-			auto transp = orig.GetTranspose();
+			auto transp = orig.transpose();
 			outSym = (orig + transp) * 0.5;
 			outAntiSym = (orig - transp) * 0.5;
 		}
@@ -202,7 +201,7 @@ namespace MML
 		template<class Type> 
 		static Matrix<Type> Exp(const Matrix<Type>& a, int n = 10)
 		{
-			Matrix<Type> ret(a.RowNum(), a.ColNum());
+			Matrix<Type> ret(a.rows(), a.cols());
 			Matrix<Type> a_pow_n(a);
 
 			double fact = 1.0;
@@ -210,10 +209,10 @@ namespace MML
 
 			for (int i = 1; i <= n; i++)
 			{
+				fact *= (double)i;
 				ret += a_pow_n / fact;
 
 				a_pow_n = a_pow_n * a;
-				fact *= (double)i;
 			}
 
 			return ret;
@@ -228,7 +227,7 @@ namespace MML
 		template<class Type> 
 		static Matrix<Type> Sin(const Matrix<Type>& a, int n = 10)
 		{
-			Matrix<Type> ret(a.RowNum(), a.ColNum());		// initialized to zero matrix!
+			Matrix<Type> ret(a.rows(), a.cols());		// initialized to zero matrix!
 			Matrix<Type> a_pow_n(a);
 			
 			double fact = 1.0;
@@ -252,8 +251,8 @@ namespace MML
 		template<class Type> 
 		static Matrix<Type> Cos(const Matrix<Type>& a, int n = 10)
 		{
-			Matrix<Type> ret(a.RowNum(), a.ColNum());
-			Matrix<Type> a_pow_n(a.RowNum(), a.ColNum());
+			Matrix<Type> ret(a.rows(), a.cols());
+			Matrix<Type> a_pow_n(a.rows(), a.cols());
 
 			double fact = 1.0;
 			ret.MakeUnitMatrix();
@@ -277,7 +276,7 @@ namespace MML
 		template<class Type> 
 		static Matrix<Type> Sinh(const Matrix<Type>& a, int n = 10)
 		{
-			Matrix<Type> ret(a.RowNum(), a.ColNum());		// initialized to zero matrix
+			Matrix<Type> ret(a.rows(), a.cols());		// initialized to zero matrix
 			Matrix<Type> a_pow_n(a);
 			
 			double fact = 1.0;
@@ -301,8 +300,8 @@ namespace MML
 		template<class Type> 
 		static Matrix<Type> Cosh(const Matrix<Type>& a, int n = 10)
 		{
-			Matrix<Type> ret(a.RowNum(), a.ColNum());
-			Matrix<Type> a_pow_n(a.RowNum(), a.ColNum());
+			Matrix<Type> ret(a.rows(), a.cols());
+			Matrix<Type> a_pow_n(a.rows(), a.cols());
 
 			double fact = 1.0;
 			ret.MakeUnitMatrix();
@@ -320,25 +319,6 @@ namespace MML
 		}
 
 		// ============================================================================
-		// Real Matrix Properties
-		// ============================================================================
-
-		/// @brief Tests if a real matrix is orthogonal (Q·Qᵀ = I).
-		/// @param mat Square real matrix
-		/// @param eps Tolerance for unit matrix comparison
-		/// @return True if matrix is orthogonal within tolerance
-		/// @throws MatrixDimensionError if matrix is not square
-		static bool IsOrthogonal(const Matrix<Real>& mat, double eps = Defaults::IsMatrixOrthogonalTolerance)
-		{
-			if (mat.RowNum() != mat.ColNum())
-				throw MatrixDimensionError("IsOrthogonal - matrix must be square", mat.RowNum(), mat.ColNum(), -1, -1);
-
-			Matrix<Real> matProd = mat * mat.GetTranspose();
-
-			return matProd.IsUnit(eps);
-		}
-
-		// ============================================================================
 		// Complex Matrix Operations
 		// ============================================================================
 
@@ -347,10 +327,10 @@ namespace MML
 		/// @return Real matrix with a[i][j].real()
 		static Matrix<Real> GetRealPart(const Matrix<Complex>& a)
 		{
-			Matrix<Real> ret(a.RowNum(), a.ColNum());
+			Matrix<Real> ret(a.rows(), a.cols());
 
-			for (int i = 0; i < ret.RowNum(); i++)
-				for (int j = 0; j < ret.ColNum(); j++) {
+			for (int i = 0; i < ret.rows(); i++)
+				for (int j = 0; j < ret.cols(); j++) {
 					ret[i][j] = a[i][j].real();
 				}
 
@@ -362,10 +342,10 @@ namespace MML
 		/// @return Real matrix with a[i][j].imag()
 		static Matrix<Real> GetImagPart(const Matrix<Complex>& a)
 		{
-			Matrix<Real> ret(a.RowNum(), a.ColNum());
+			Matrix<Real> ret(a.rows(), a.cols());
 
-			for (int i = 0; i < ret.RowNum(); i++)
-				for (int j = 0; j < ret.ColNum(); j++) {
+			for (int i = 0; i < ret.rows(); i++)
+				for (int j = 0; j < ret.cols(); j++) {
 					ret[i][j] = a[i][j].imag();
 				}
 
@@ -378,10 +358,10 @@ namespace MML
 		/// @return Conjugate transpose matrix
 		static Matrix<Complex> GetConjugateTranspose(const Matrix<Complex>& mat)
 		{
-			Matrix<Complex> ret(mat.ColNum(), mat.RowNum());
+			Matrix<Complex> ret(mat.cols(), mat.rows());
 
-			for (int i = 0; i < mat.RowNum(); i++)
-				for (int j = 0; j < mat.ColNum(); j++)
+			for (int i = 0; i < mat.rows(); i++)
+				for (int j = 0; j < mat.cols(); j++)
 					ret[j][i] = std::conj(mat[i][j]);
 
 			return ret;
@@ -392,10 +372,10 @@ namespace MML
 		/// @return Complex matrix with mat[i][j] + 0i
 		static Matrix<Complex> CmplxMatFromRealMat(const Matrix<Real>& mat)
 		{
-			Matrix<Complex> mat_cmplx(mat.RowNum(), mat.ColNum());
+			Matrix<Complex> mat_cmplx(mat.rows(), mat.cols());
 
-			for (int i = 0; i < mat.RowNum(); i++)
-				for (int j = 0; j < mat.ColNum(); j++)
+			for (int i = 0; i < mat.rows(); i++)
+				for (int j = 0; j < mat.cols(); j++)
 					mat_cmplx[i][j] = Complex(mat(i, j), 0.0);
 
 			return mat_cmplx;
@@ -406,48 +386,16 @@ namespace MML
 		/// @return True if all imaginary parts are exactly zero
 		static bool IsComplexMatReal(const Matrix<Complex>& mat)
 		{
-			for (int i = 0; i < mat.RowNum(); i++)
-				for (int j = 0; j < mat.ColNum(); j++)
+			for (int i = 0; i < mat.rows(); i++)
+				for (int j = 0; j < mat.cols(); j++)
 					if (mat[i][j].imag() != 0.0)
 						return false;
 
 			return true;
 		}
 
-		/// @brief Tests if complex matrix is Hermitian (A = A†).
-		/// @details A Hermitian matrix equals its conjugate transpose: A[i][j] = conj(A[j][i])
-		/// @param mat Square complex matrix
-		/// @return True if matrix is Hermitian
-		/// @throws MatrixDimensionError if matrix is not square
-		static bool IsHermitian(const Matrix<Complex>& mat)
-		{
-			if (mat.RowNum() != mat.ColNum())
-				throw MatrixDimensionError("IsHermitian - matrix must be square", mat.RowNum(), mat.ColNum(), -1, -1);
-
-			for (int i = 0; i < mat.RowNum(); i++)
-				for (int j = i + 1; j < mat.ColNum(); j++)
-					if (mat[i][j] != std::conj(mat[j][i]))
-						return false;
-			return true;
-		}
-
-		/// @brief Tests if complex matrix is unitary (U·U† = I).
-		/// @details A unitary matrix has its conjugate transpose as its inverse.
-		/// @param mat Square complex matrix
-		/// @return True if matrix is unitary
-		/// @throws MatrixDimensionError if matrix is not square
-		static bool IsUnitary(const Matrix<Complex>& mat)
-		{
-			// IsUnitary - complex square matrix U is unitary if its conjugate transpose U* is also its inverse
-			if (mat.RowNum() != mat.ColNum())
-				throw MatrixDimensionError("IsUnitary - matrix must be square", mat.RowNum(), mat.ColNum(), -1, -1);
-
-			Matrix<Complex> matProd = mat * GetConjugateTranspose(mat);
-
-			return matProd.IsUnit();
-		}
-
 	} // namespace Utils
 } // namespace MML
 
 #endif // MML_MATRIX_OPS_H
+

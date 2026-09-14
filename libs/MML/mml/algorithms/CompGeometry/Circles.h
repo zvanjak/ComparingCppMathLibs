@@ -7,16 +7,15 @@
 ///               Closest Pair of Points (Divide and Conquer)                         ///
 ///                                                                                   ///
 ///  Copyright:   (c) 2024-2026 Zvonimir Vanjak                                       ///
-///  License:     Licensed under MML dual-license (see LICENSE.md)                    ///
-///               - Free for non-commercial use                                       ///
-///               - Commercial license available                                      ///
+///  License:     MIT License (see LICENSE.md)                                         ///
+///                                                                                   ///
 ///////////////////////////////////////////////////////////////////////////////////////////
 #if !defined MML_COMP_GEOMETRY_CIRCLES_H
 #define MML_COMP_GEOMETRY_CIRCLES_H
 
-#include "mml/algorithms/CompGeometry/CompGeometryTypes.h"
-#include "mml/MMLBase.h"
-#include "mml/base/Geometry/Geometry2D.h"
+#include <mml/algorithms/CompGeometry/CompGeometryBase.h>
+#include <mml/MMLBase.h>
+#include <mml/base/Geometry/Geometry2D.h>
 
 #include <algorithm>
 #include <random>
@@ -28,7 +27,8 @@ namespace CompGeometry {
 	/// @brief Circle-related computational geometry algorithms
 	class Circles {
 	private:
-		static constexpr Real EPSILON = 1e-10;
+		// Use centralized geometry epsilon from Constants
+		static constexpr Real EPSILON = Constants::GEOMETRY_EPSILON;
 
 		// ========================================================================
 		// Helper functions for Minimum Enclosing Circle

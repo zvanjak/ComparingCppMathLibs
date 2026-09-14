@@ -5,15 +5,14 @@
 ///  Description: CSV and TSV file loading functions                                  ///
 ///                                                                                   ///
 ///  Copyright:   (c) 2024-2026 Zvonimir Vanjak                                       ///
-///  License:     Licensed under MML dual-license (see LICENSE.md)                    ///
-///               - Free for non-commercial use                                       ///
-///               - Commercial license available                                      ///
+///  License:     MIT License (see LICENSE.md)                                         ///
+///                                                                                   ///
 ///////////////////////////////////////////////////////////////////////////////////////////
 #if !defined MML_DATA_LOADER_CSV_H
 #define MML_DATA_LOADER_CSV_H
 
-#include "tools/data_loader/DataLoaderTypes.h"
-#include "tools/data_loader/DataLoaderParsing.h"
+#include <mml/tools/data_loader/DataLoaderTypes.h>
+#include <mml/tools/data_loader/DataLoaderParsing.h>
 
 #include <cmath>
 #include <fstream>
@@ -25,18 +24,24 @@
 namespace MML {
 	namespace Data {
 
+		/// @brief Options for CSV/TSV loading with schema validation
+		struct CSVLoadOptions {
+			bool hasHeader = true;          ///< First row is column names
+			char delimiter = ',';           ///< Field delimiter
+			bool inferTypes = true;         ///< Auto-detect column types
+			bool strictSchema = false;      ///< Throw on row width mismatch
+			std::vector<std::string>* warnings = nullptr;  ///< Collect non-fatal issues (e.g., width mismatches)
+		};
+
 		/////////////////////////////////////////////////////////////////////////////////////
 		///                              CSV/TSV LOADING                                   ///
 		/////////////////////////////////////////////////////////////////////////////////////
-		/// @brief Load dataset from CSV file
+		/// @brief Load dataset from CSV file with full options
 		/// @param filename Path to CSV file
-		/// @param hasHeader If true, first row is column names
-		/// @param delimiter Field delimiter (default ',')
-		/// @param inferTypes If true, automatically infer column types
+		/// @param opts Loading options (schema validation, type inference, etc.)
 		/// @return Loaded dataset
-		/// @throws DataError on file/parse errors
-		inline Dataset LoadCSV(const std::string& filename, bool hasHeader = true,
-		                       char delimiter = ',', bool inferTypes = true) {
+		/// @throws DataError on file/parse errors or schema violations (if strictSchema)
+		inline Dataset LoadCSV(const std::string& filename, const CSVLoadOptions& opts) {
 			std::ifstream file(filename);
 			if (!file.is_open())
 				throw DataError("LoadCSV: Cannot open file '" + filename + "'");
@@ -62,7 +67,7 @@ namespace MML {
 				if (!line.empty() && line.back() == '\r')
 					line.pop_back();
 
-				std::vector<std::string> fields = SplitLine(line, delimiter);
+				std::vector<std::string> fields = SplitLine(line, opts.delimiter);
 				allData.push_back(fields);
 			}
 
@@ -71,13 +76,13 @@ namespace MML {
 
 			// Determine column count
 			size_t numCols = allData[0].size();
-			size_t dataStartRow = hasHeader ? 1 : 0;
+			size_t dataStartRow = opts.hasHeader ? 1 : 0;
 
 			// Setup columns
 			dataset.columns.resize(numCols);
 
 			for (size_t c = 0; c < numCols; ++c) {
-				if (hasHeader) {
+				if (opts.hasHeader) {
 					dataset.columns[c].name = Trim(allData[0][c]);
 					if (dataset.columns[c].name.empty())
 						dataset.columns[c].name = "Column" + std::to_string(c);
@@ -87,8 +92,23 @@ namespace MML {
 				}
 			}
 
+			// Schema validation: check row widths
+			if (opts.strictSchema || opts.warnings) {
+				for (size_t r = dataStartRow; r < allData.size(); ++r) {
+					if (allData[r].size() != numCols) {
+						std::string msg = "Row " + std::to_string(r + 1) + " has " +
+						                  std::to_string(allData[r].size()) + " fields, expected " +
+						                  std::to_string(numCols);
+						if (opts.strictSchema)
+							throw DataError("LoadCSV: Schema mismatch - " + msg);
+						if (opts.warnings)
+							opts.warnings->push_back(msg);
+					}
+				}
+			}
+
 			// Collect string values for type inference
-			if (inferTypes) {
+			if (opts.inferTypes) {
 				for (size_t c = 0; c < numCols; ++c) {
 					std::vector<std::string> colValues;
 					for (size_t r = dataStartRow; r < allData.size(); ++r) {
@@ -125,9 +145,13 @@ namespace MML {
 						col.boolData.resize(dataset.rowCount);
 						break;
 					case ColumnType::STRING:
-					case ColumnType::DATE:
-					case ColumnType::TIME:
 						col.stringData.resize(dataset.rowCount);
+						break;
+					case ColumnType::DATE:
+						col.dateData.resize(dataset.rowCount);
+						break;
+					case ColumnType::TIME:
+						col.timeData.resize(dataset.rowCount);
 						break;
 					case ColumnType::DATETIME:
 						col.dateData.resize(dataset.rowCount);
@@ -151,7 +175,8 @@ namespace MML {
 					bool boolVal = false;
 					std::string strVal;
 
-					bool parsed = ParseValue(value, col.type, realVal, intVal, boolVal, strVal);
+					auto result = ParseValue(value, col.type, realVal, intVal, boolVal, strVal);
+					bool parsed = (result == ParseResult::Parsed);
 					col.missingMask[rowIdx] = !parsed;
 
 					switch (col.type) {
@@ -168,11 +193,9 @@ namespace MML {
 							col.stringData[rowIdx] = parsed ? strVal : "";
 							break;
 						case ColumnType::DATE:
-							col.dateData.resize(dataset.rowCount);
 							col.dateData[rowIdx] = parsed ? strVal : "";
 							break;
 						case ColumnType::TIME:
-							col.timeData.resize(dataset.rowCount);
 							col.timeData[rowIdx] = parsed ? strVal : "";
 							break;
 						case ColumnType::DATETIME:
@@ -198,6 +221,22 @@ namespace MML {
 			return dataset;
 		}
 
+		/// @brief Load dataset from CSV file (convenience overload)
+		/// @param filename Path to CSV file
+		/// @param hasHeader If true, first row is column names
+		/// @param delimiter Field delimiter (default ',')
+		/// @param inferTypes If true, automatically infer column types
+		/// @return Loaded dataset
+		/// @throws DataError on file/parse errors
+		inline Dataset LoadCSV(const std::string& filename, bool hasHeader = true,
+		                       char delimiter = ',', bool inferTypes = true) {
+			CSVLoadOptions opts;
+			opts.hasHeader = hasHeader;
+			opts.delimiter = delimiter;
+			opts.inferTypes = inferTypes;
+			return LoadCSV(filename, opts);
+		}
+
 		/// @brief Load dataset from TSV file
 		inline Dataset LoadTSV(const std::string& filename, bool hasHeader = true, bool inferTypes = true) {
 			return LoadCSV(filename, hasHeader, '\t', inferTypes);
@@ -214,7 +253,7 @@ namespace MML {
 		/// @return LoadResult with success status, error message, and loaded dataset
 		/// @details This function returns errors instead of throwing exceptions.
 		/// Use this for better error composition and when exceptions are not desired.
-		/// For backward compatibility, use LoadCSV() which throws on error.
+		/// Use LoadCSV() when exception-based error handling is preferred.
 		inline LoadResult LoadCSVSafe(const std::string& filename, bool hasHeader = true,
 		                              char delimiter = ',', bool inferTypes = true) {
 			try {
@@ -310,6 +349,19 @@ namespace MML {
 					case ColumnType::BOOL:
 						col.boolData.resize(dataset.rowCount);
 						break;
+					case ColumnType::STRING:
+						col.stringData.resize(dataset.rowCount);
+						break;
+					case ColumnType::DATE:
+						col.dateData.resize(dataset.rowCount);
+						break;
+					case ColumnType::TIME:
+						col.timeData.resize(dataset.rowCount);
+						break;
+					case ColumnType::DATETIME:
+						col.dateData.resize(dataset.rowCount);
+						col.timeData.resize(dataset.rowCount);
+						break;
 					default:
 						col.stringData.resize(dataset.rowCount);
 						break;
@@ -329,7 +381,8 @@ namespace MML {
 					bool boolVal = false;
 					std::string strVal;
 
-					bool parsed = ParseValue(value, col.type, realVal, intVal, boolVal, strVal);
+					auto result = ParseValue(value, col.type, realVal, intVal, boolVal, strVal);
+					bool parsed = (result == ParseResult::Parsed);
 					col.missingMask[rowIdx] = !parsed;
 
 					switch (col.type) {
@@ -341,6 +394,28 @@ namespace MML {
 							break;
 						case ColumnType::BOOL:
 							col.boolData[rowIdx] = parsed ? boolVal : false;
+							break;
+						case ColumnType::STRING:
+							col.stringData[rowIdx] = parsed ? strVal : "";
+							break;
+						case ColumnType::DATE:
+							col.dateData[rowIdx] = parsed ? strVal : "";
+							break;
+						case ColumnType::TIME:
+							col.timeData[rowIdx] = parsed ? strVal : "";
+							break;
+						case ColumnType::DATETIME:
+							if (parsed && !strVal.empty()) {
+								size_t sep = strVal.find_first_of("T ");
+								if (sep != std::string::npos) {
+									col.dateData[rowIdx] = strVal.substr(0, sep);
+									col.timeData[rowIdx] = strVal.substr(sep + 1);
+								}
+								else {
+									col.dateData[rowIdx] = strVal;
+									col.timeData[rowIdx] = "";
+								}
+							}
 							break;
 						default:
 							col.stringData[rowIdx] = parsed ? strVal : "";

@@ -5,9 +5,8 @@
 ///  Description: Mathematical symbol utilities (Levi-Civita, Kronecker delta, etc.)  ///
 ///                                                                                   ///
 ///  Copyright:   (c) 2024-2026 Zvonimir Vanjak                                       ///
-///  License:     Licensed under MML dual-license (see LICENSE.md)                    ///
-///               - Free for non-commercial use                                       ///
-///               - Commercial license available                                      ///
+///  License:     MIT License (see LICENSE.md)                                         ///
+///                                                                                   ///
 ///////////////////////////////////////////////////////////////////////////////////////////
 #ifndef MML_SYMBOL_UTILS_H
 #define MML_SYMBOL_UTILS_H

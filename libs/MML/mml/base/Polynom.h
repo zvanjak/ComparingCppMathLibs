@@ -6,23 +6,21 @@
 ///               Root finding and algebraic operations                               ///
 ///                                                                                   ///
 ///  Copyright:   (c) 2024-2026 Zvonimir Vanjak                                       ///
-///  License:     Licensed under MML dual-license (see LICENSE.md)                    ///
-///               - Free for non-commercial use                                       ///
-///               - Commercial license available                                      ///
+///  License:     MIT License (see LICENSE.md)                                         ///
+///                                                                                   ///
 ///////////////////////////////////////////////////////////////////////////////////////////
 #if !defined  MML_POLYNOM_H
 #define MML_POLYNOM_H
 
-#include "MMLBase.h"
-#include "MMLExceptions.h"
+#include <mml/MMLBase.h>
+#include <mml/MMLExceptions.h>
 
-#include "interfaces/IFunction.h"
+#include <mml/interfaces/IFunction.h>
 
-#include "base/Vector.h"
-#include "base/VectorN.h"
-#include "base/MatrixNM.h"
+#include <mml/base/Vector/Vector.h>
+#include <mml/base/Vector/VectorN.h>
+#include <mml/base/Matrix/MatrixNM.h>
 
-// Standard headers - include what we use
 #include <algorithm>
 #include <iomanip>
 #include <iostream>
@@ -36,6 +34,27 @@ namespace MML
 	/// @brief Polynomial class with arithmetic, evaluation, differentiation, and root finding.
 	/// @tparam CoefT Coefficient type (Real, Complex, etc.)
 	/// @tparam FieldT Field type for evaluation (defaults to CoefT)
+	///
+	/// @par Coefficient Storage Convention (ascending powers)
+	/// Coefficients are stored in **ascending order of power** (index = exponent):
+	///
+	///   `_vecCoef[i]` = coefficient of x^i
+	///
+	/// So the polynomial  P(x) = a₀ + a₁x + a₂x² + ... + aₙxⁿ  is stored as
+	/// `{a₀, a₁, a₂, ..., aₙ}`.
+	///
+	/// @par Examples
+	/// @code
+	///   Polynom<double> p = {3.0, -2.0, 1.0};  // 3 - 2x + x²
+	///   // p[0] == 3.0   (constant term, x⁰)
+	///   // p[1] == -2.0  (coefficient of x¹)
+	///   // p[2] == 1.0   (coefficient of x²)
+	/// @endcode
+	///
+	/// @warning This is the **opposite** of NumPy's `numpy.poly1d` convention,
+	/// which uses **descending** order. MML follows the standard mathematical
+	/// convention where index equals power, matching MATLAB's `polyval` with `fliplr`, Mathematica,
+	/// and the `numpy.polynomial.Polynomial` (new API) convention.
 	template <typename CoefT, typename FieldT = CoefT>
 	class Polynom
 	{
@@ -49,10 +68,10 @@ namespace MML
 		/// @param n Degree of polynomial
 		Polynom(int n) { _vecCoef.resize(n + 1); }
 		/// @brief Constructs polynomial from coefficient vector.
-		/// @param vecCoef Coefficients (vecCoef[0] = constant term)
+		/// @param vecCoef Coefficients in ascending power order: vecCoef[i] = coeff of x^i
 		Polynom(const std::vector<CoefT>& vecCoef) : _vecCoef(vecCoef) {}
 		/// @brief Constructs polynomial from initializer list.
-		/// @param list Coefficients in ascending order
+		/// @param list Coefficients in ascending power order: {a₀, a₁, a₂, ...} → a₀ + a₁x + a₂x² + ...
 		Polynom(std::initializer_list<CoefT> list) : _vecCoef(list) {}
 		/// @brief Copy constructor.
 		Polynom(const Polynom& Copy) = default;
@@ -98,38 +117,49 @@ namespace MML
       if (n == 0)
         throw ArgumentError("FromValues: arrays cannot be empty");
 
-      std::vector<FieldT> cof(n, FieldT(0));
-      std::vector<FieldT> s(n);
+      // Check for duplicate x-values (causes division by zero in interpolation)
+      for (int i = 0; i < n; i++)
+        for (int j = i + 1; j < n; j++)
+          if (x[i] == x[j])
+            throw ArgumentError("FromValues: duplicate x-value at indices " + std::to_string(i) + " and " + std::to_string(j));
+
+	using CalcT = std::conditional_t<std::is_floating_point_v<FieldT>, long double, FieldT>;
+
+	std::vector<CalcT> cof(n, CalcT(0));
+	std::vector<CalcT> s(n);
       
       // Initialize
       for (int i = 0; i < n; i++)
-        s[i] = FieldT(0);
+		s[i] = CalcT(0);
       
-      s[n-1] = -x[0];
+	      s[n-1] = -static_cast<CalcT>(x[0]);
       
       // Build the polynomial basis
       for (int i = 1; i < n; i++) {
         for (int j = n-1-i; j < n-1; j++)
-          s[j] -= x[i] * s[j+1];
-        s[n-1] -= x[i];
+					s[j] -= static_cast<CalcT>(x[i]) * s[j+1];
+				s[n-1] -= static_cast<CalcT>(x[i]);
       }
       
       // Compute coefficients using the basis
       for (int j = 0; j < n; j++) {
-        FieldT phi = FieldT(n);
+				CalcT phi = CalcT(n);
         for (int k = n-1; k > 0; k--)
-          phi = FieldT(k) * s[k] + x[j] * phi;
+					phi = CalcT(k) * s[k] + static_cast<CalcT>(x[j]) * phi;
       
-        FieldT ff = y[j] / phi;
-        FieldT b = FieldT(1);
+				CalcT ff = static_cast<CalcT>(y[j]) / phi;
+				CalcT b = CalcT(1);
         
         for (int k = n-1; k >= 0; k--) {
           cof[k] += b * ff;
-          b = s[k] + x[j] * b;
+					b = s[k] + static_cast<CalcT>(x[j]) * b;
         }
       }
       
-      return Polynom(cof);
+			std::vector<CoefT> result(n);
+			for (int i = 0; i < n; i++)
+				result[i] = static_cast<CoefT>(cof[i]);
+			return Polynom(result);
     }    
 
 		/// @brief Returns the linear polynomial a*x + b.
@@ -139,27 +169,30 @@ namespace MML
 			return Polynom(std::initializer_list<CoefT>{b, a});
 		}
 
-		/// @brief Returns degree of polynomial.
-		int  GetDegree() const { return (int)_vecCoef.size() - 1; }
+		/// @brief Returns degree of polynomial (preferred API).
+		int  degree() const noexcept { return (int)_vecCoef.size() - 1; }
 		/// @brief Sets degree of polynomial (resizes coefficient vector).
 		/// @param newDeg New degree
 		void SetDegree(int newDeg) { _vecCoef.resize(newDeg + 1); }
 		/// @brief Checks if polynomial is null (no coefficients).
-		bool IsNullPolynom() const { return _vecCoef.size() == 0; }
-		/// @brief Removes trailing zero coefficients.
-		void Reduce() { while (!_vecCoef.empty() && _vecCoef.back() == CoefT(0)) _vecCoef.pop_back(); }
-
+		bool isNull() const noexcept { return _vecCoef.size() == 0; }
+		/// @brief Removes trailing near-zero coefficients using machine epsilon.
+		void Reduce() { Reduce(std::numeric_limits<CoefT>::epsilon() * 100); }
+		/// @brief Removes trailing coefficients smaller than eps in absolute value.
+		/// @param eps Tolerance threshold for near-zero coefficients
+		void Reduce(CoefT eps) { while (!_vecCoef.empty() && std::abs(_vecCoef.back()) < eps) _vecCoef.pop_back(); }
+		
 		/// @brief Returns leading coefficient.
-		CoefT leadingTerm() const { return _vecCoef.empty() ? CoefT(0) : _vecCoef.back(); }
+		CoefT leadingTerm() const noexcept { return _vecCoef.empty() ? CoefT(0) : _vecCoef.back(); }
 		/// @brief Returns constant term.
-		CoefT constantTerm() const { return _vecCoef.empty() ? CoefT(0) : _vecCoef[0]; }
+		CoefT constantTerm() const noexcept { return _vecCoef.empty() ? CoefT(0) : _vecCoef[0]; }
 
 		/// @brief Coefficient access (const).
 		/// @param i Coefficient index (0 = constant term)
-		const CoefT& operator[] (int i) const { return _vecCoef[i]; }
+		const CoefT& operator[] (int i) const noexcept { return _vecCoef[i]; }
 		/// @brief Coefficient access (non-const).
 		/// @param i Coefficient index (0 = constant term)
-		CoefT& operator[] (int i) { return _vecCoef[i]; }
+		CoefT& operator[] (int i) noexcept { return _vecCoef[i]; }
 
 		///////////////////////////            Iterators              ///////////////////////////
 
@@ -173,19 +206,11 @@ namespace MML
 		const_iterator cbegin() const { return _vecCoef.cbegin(); }
 		const_iterator cend() const { return _vecCoef.cend(); }
 
-		//////////////////   Convenience aliases for MathEngine compatibility   /////////////////
-		/// @brief Alias for GetDegree() - returns polynomial degree.
-		int degree() const { return GetDegree(); }
+		//////////////////   Additional convenience methods   /////////////////
 		
 		/// @brief Alias for operator() - evaluates polynomial at x.
 		/// @param x Evaluation point
 		FieldT eval(const FieldT& x) const { return operator()(x); }
-		
-		/// @brief Alias for Derive() - returns first derivative polynomial.
-		Polynom derivative() const { return Derive(); }
-		
-		/// @brief Alias for Integrate() - returns indefinite integral polynomial.
-		Polynom integral() const { return Integrate(); }
 		
 		/// @brief Returns coefficient vector (const reference).
 		const std::vector<CoefT>& coefficients() const { return _vecCoef; }
@@ -195,7 +220,7 @@ namespace MML
 		CoefT coeff(int i) const { return (i >= 0 && i < (int)_vecCoef.size()) ? _vecCoef[i] : CoefT(0); }
 		
 		/// @brief Returns string representation with default formatting.
-		std::string toString() const { return to_string(10, 6); }
+		std::string to_string() const { return to_string(10, 6); }
 
 		///////////////////////////            Operators              ///////////////////////////
 		/// @brief Copy assignment.
@@ -205,7 +230,9 @@ namespace MML
 		/// @param x Evaluation point
 		/// @return P(x)
 		FieldT operator() (const FieldT& x) const {
-			int j = GetDegree();
+			if (_vecCoef.empty())
+				return FieldT(0);
+			int j = degree();
 			FieldT p = _vecCoef[j] * FieldT(1);
 
 			while (j > 0)
@@ -384,7 +411,7 @@ namespace MML
 		/// @param rout Remainder (output)
 		static void poldiv(const Polynom& u, const Polynom& v, Polynom& qout, Polynom& rout)
 		{
-			int k, j, n = u.GetDegree(), nv = v.GetDegree();
+			int k, j, n = u.degree(), nv = v.degree();
 
 			// find real degree of v
 			while (nv >= 0 && v._vecCoef[nv] == CoefT(0))
@@ -394,7 +421,7 @@ namespace MML
 				throw DivisionByZeroError("poldiv: divide by zero polynomial");
 
 			Polynom r = u;
-			Polynom q(u.GetDegree());
+			Polynom q(u.degree());
 			for (k = n - nv; k >= 0; k--)
 			{
 				q[k] = r[nv + k] / v[nv];
@@ -406,7 +433,7 @@ namespace MML
 				r[j] = CoefT(0);
 
 
-			int nq = q.GetDegree();
+			int nq = q.degree();
 			while (nq >= 0 && q[nq] == CoefT(0))
 				nq--;
 
@@ -428,7 +455,7 @@ namespace MML
 		void Derive(const Real x, Vector<Real>& pd)
 		{
 			int  nnd, j, i;
-			int  nc = GetDegree();
+			int  nc = degree();
 			int  nd = pd.size() - 1;
 			Real cnst = 1.0;
 
@@ -450,10 +477,10 @@ namespace MML
 			}
 		}
 
-		/// @brief Returns the first derivative as a new polynomial.
-		Polynom Derive() const {
+		/// @brief Returns the first derivative as a new polynomial (preferred API).
+		Polynom derivative() const {
 			Polynom result;
-			int deg = GetDegree();
+			int deg = degree();
 			if (deg <= 0) {
 				result._vecCoef.clear();
 				return result;
@@ -464,18 +491,18 @@ namespace MML
 			}
 			return result;
 		}
-
-		/// @brief Returns the indefinite integral (antiderivative) with constant = 0.
-		Polynom Integrate() const {
+		
+		/// @brief Returns the indefinite integral (antiderivative) with constant = 0 (preferred API).
+		Polynom integral() const {
 			Polynom result;
-			int deg = GetDegree();
+			int deg = degree();
 			result._vecCoef.resize(deg + 2, CoefT(0));
 			for (int i = 0; i <= deg; ++i) {
 				result._vecCoef[i + 1] = _vecCoef[i] / CoefT(i + 1);
 			}
 			return result;
 		}
-
+		
 		///////////////////////////               I/O                 ///////////////////////////
 		/// @brief Converts polynomial to string representation.
 		/// @param width Field width
@@ -515,7 +542,7 @@ namespace MML
 				if constexpr (std::is_floating_point_v<CoefT>) {
 					is_zero = (std::abs(_vecCoef[i]) < PrecisionValues<Real>::PolynomialCoeffZeroThreshold);
 				}
-				else if constexpr (std::is_same_v<CoefT, std::complex<double>> || std::is_same_v<CoefT, std::complex<float>>) {
+				else if constexpr (MMLComplex<CoefT>) {
 					is_zero = (std::abs(_vecCoef[i]) < PrecisionValues<Real>::PolynomialCoeffZeroThreshold);
 				}
 				else {
@@ -525,7 +552,7 @@ namespace MML
 
 				// Print sign and separator
 				if (!first) {
-					if constexpr (std::is_arithmetic_v<CoefT>) {
+					if constexpr (MMLArithmetic<CoefT>) {
 						stream << (_vecCoef[i] >= CoefT(0) ? " + " : " - ");
 					}
 					else {
@@ -533,14 +560,14 @@ namespace MML
 					}
 				}
 				else {
-					if constexpr (std::is_arithmetic_v<CoefT>) {
+					if constexpr (MMLArithmetic<CoefT>) {
 						if (_vecCoef[i] < CoefT(0)) stream << "-";
 					}
 					first = false;
 				}
 
 				// Print coefficient (absolute value for arithmetic types, as-is for others)
-				if constexpr (std::is_arithmetic_v<CoefT>) {
+				if constexpr (MMLArithmetic<CoefT>) {
 					CoefT abs_coef = _vecCoef[i] < CoefT(0) ? -_vecCoef[i] : _vecCoef[i];
 					bool print_coef = (i == 0) || (abs_coef != CoefT(1));
 					if (print_coef) stream << abs_coef;

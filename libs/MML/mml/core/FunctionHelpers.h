@@ -6,23 +6,22 @@
 ///               Adapters for converting between function types                      ///
 ///                                                                                   ///
 ///  Copyright:   (c) 2024-2026 Zvonimir Vanjak                                       ///
-///  License:     Licensed under MML dual-license (see LICENSE.md)                    ///
-///               - Free for non-commercial use                                       ///
-///               - Commercial license available                                      ///
+///  License:     MIT License (see LICENSE.md)                                         ///
+///                                                                                   ///
 ///////////////////////////////////////////////////////////////////////////////////////////
 #if !defined  MML_FUNCTION_HELPERS_H
 #define MML_FUNCTION_HELPERS_H
 
-#include "MMLBase.h"
+#include <mml/MMLBase.h>
 
-#include "interfaces/IFunction.h"
+#include <mml/interfaces/IFunction.h>
 
-#include "base/VectorN.h"
-#include "base/Vector.h"
-#include "base/Matrix.h"
-#include "base/Polynom.h"
+#include <mml/base/Vector/VectorN.h>
+#include <mml/base/Vector/Vector.h>
+#include <mml/base/Matrix/Matrix.h>
+#include <mml/base/Polynom.h>
 
-#include "core/Derivation.h"
+#include <mml/core/Derivation.h>
 
 namespace MML
 {
@@ -216,7 +215,8 @@ namespace MML
 		}
 	};
 
-	/// @brief Second derivative wrapper with 6th order accuracy (7-point stencil)
+	/// @brief Second derivative wrapper with 4th order accuracy (5-point stencil)
+	/// @note Named "6" for future NSecDer6 implementation; currently uses NSecDer4
 	/// @warning Stores reference to f - ensure f outlives this object
 	class RealFuncSecondDerived6 : public IRealFunction
 	{
@@ -229,7 +229,7 @@ namespace MML
 		RealFuncSecondDerived6(const IRealFunction& f, Real step) : _f(f), _step(step) {}
 
 		Real operator()(Real x) const {
-			return _step != 0.0 ? Derivation::NSecDer4(_f, x, _step, nullptr) : Derivation::NSecDer4(_f, x, nullptr);
+			return _step != 0.0 ? Derivation::NSecDer4(_f, x, _step) : Derivation::NSecDer4(_f, x);
 		}
 	};
 
@@ -267,8 +267,6 @@ namespace MML
 		RealFuncDiff(const IRealFunction& f1, const IRealFunction& f2) : _f1(f1), _f2(f2) {}
 		Real operator()(Real x) const { return _f1(x) - _f2(x); }
 	};
-	// Backward compatibility alias
-	using RealFuncDiffHelper = RealFuncDiff;
 
 	/// @brief Product of two functions: h(x) = f(x) * g(x)
 	/// @warning Stores references - ensure f1, f2 outlive this object
@@ -400,8 +398,6 @@ namespace MML
 		RealFuncAbsDiff(const IRealFunction& f1, const IRealFunction& f2) : _f1(f1), _f2(f2) {}
 		Real operator()(Real x) const { return std::abs(_f1(x) - _f2(x)); }
 	};
-	// Backward compatibility alias
-	using RealFuncAbsDiffHelper = RealFuncAbsDiff;
 
 	/// @brief Squared difference: h(x) = [f(x) - g(x)]²
 	/// @note Useful for L² norm computation and least-squares fitting
@@ -417,8 +413,6 @@ namespace MML
 		RealFuncDiffSqr(const IRealFunction& f1, const IRealFunction& f2) : _f1(f1), _f2(f2) {}
 		Real operator()(Real x) const { return POW2(_f1(x) - _f2(x)); }
 	};
-	// Backward compatibility alias
-	using RealFuncDiffSqrHelper = RealFuncDiffSqr;
 
 } // end namespace
 

@@ -8,11 +8,11 @@
 ///  @warning   Boolean operations are APPROXIMATE for non-convex polygons!
 /////////////////////////////////////////////////////////////////////////////////////////
 
-#include "mml/MMLBase.h"
-#include "mml/base/Geometry/Geometry2D.h"
-#include "mml/algorithms/CompGeometry/CompGeometryTypes.h"
-#include "mml/algorithms/CompGeometry/ConvexHull.h"
-#include "mml/algorithms/CompGeometry/Intersections.h"
+#include <mml/MMLBase.h>
+#include <mml/base/Geometry/Geometry2D.h>
+#include <mml/algorithms/CompGeometry/CompGeometryBase.h>
+#include <mml/algorithms/CompGeometry/ConvexHull.h>
+#include <mml/algorithms/CompGeometry/Intersections.h>
 
 #include <algorithm>
 #include <vector>
@@ -27,7 +27,8 @@ namespace MML::CompGeometry {
 ///          for exact operations on arbitrary polygons.
 //////////////////////////////////////////////////////////////////////////////////////////
 class PolygonOps {
-	static constexpr Real EPSILON = 1e-10;
+	// Use centralized geometry epsilon from Constants
+	static constexpr Real EPSILON = Constants::GEOMETRY_EPSILON;
 
 public:
 	// ========================================================================
@@ -254,28 +255,6 @@ public:
 		}
 
 		return result;
-	}
-
-	// ----------------------------------------------------------------------------
-	// DEPRECATED: Old names without "Approx" suffix (backward compatibility)
-	// ----------------------------------------------------------------------------
-
-	/// @deprecated Use PolygonIntersectionApprox instead
-	[[deprecated("Use PolygonIntersectionApprox - name clarifies approximate nature")]]
-	static std::vector<Polygon2D> PolygonIntersection(const Polygon2D& polyA, const Polygon2D& polyB) {
-		return PolygonIntersectionApprox(polyA, polyB);
-	}
-
-	/// @deprecated Use PolygonUnionApprox instead
-	[[deprecated("Use PolygonUnionApprox - name clarifies approximate nature")]]
-	static std::vector<Polygon2D> PolygonUnion(const Polygon2D& polyA, const Polygon2D& polyB) {
-		return PolygonUnionApprox(polyA, polyB);
-	}
-
-	/// @deprecated Use PolygonDifferenceApprox instead
-	[[deprecated("Use PolygonDifferenceApprox - name clarifies approximate nature")]]
-	static std::vector<Polygon2D> PolygonDifference(const Polygon2D& polyA, const Polygon2D& polyB) {
-		return PolygonDifferenceApprox(polyA, polyB);
 	}
 
 private:

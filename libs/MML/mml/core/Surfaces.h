@@ -6,24 +6,23 @@
 ///               Normal vectors, surface area, Gaussian/mean curvature               ///
 ///                                                                                   ///
 ///  Copyright:   (c) 2024-2026 Zvonimir Vanjak                                       ///
-///  License:     Licensed under MML dual-license (see LICENSE.md)                    ///
-///               - Free for non-commercial use                                       ///
-///               - Commercial license available                                      ///
+///  License:     MIT License (see LICENSE.md)                                         ///
+///                                                                                   ///
 ///////////////////////////////////////////////////////////////////////////////////////////
 #if !defined  MML_CURVES_SURFACES_H
 #define MML_CURVES_SURFACES_H
 
-#include "MMLBase.h"
+#include <mml/MMLBase.h>
 
-#include "base/VectorN.h"
-#include "base/Vector.h"
-#include "base/VectorTypes.h"
-#include "base/BaseUtils.h"
+#include <mml/base/Vector/VectorN.h>
+#include <mml/base/Vector/Vector.h>
+#include <mml/base/Vector/VectorTypes3D.h>
+#include <mml/base/BaseUtils.h>
 
-#include "base/Function.h"
-#include "mml/base/Geometry/Geometry3D.h"
+#include <mml/base/Function.h>
+#include <mml/base/Geometry/Geometry3D.h>
 
-#include "core/Derivation.h"
+#include <mml/core/Derivation.h>
 
 namespace MML
 {
@@ -199,8 +198,18 @@ namespace MML
 				Vec3Cart r_by_u = Derivation::NDer1_u(*this, u, w);
 				Vec3Cart r_by_w = Derivation::NDer1_w(*this, u, w);
 				
-			// normal
-			Vec3Cart n = VectorProduct(r_by_u, r_by_w).Normalized();				// now we can calculate second derivatives
+				// normal — check for degenerate point (parallel tangents / cusp / fold)
+				Vec3Cart cross = VectorProduct(r_by_u, r_by_w);
+				Real mag = cross.NormL2();
+				constexpr Real eps = PrecisionValues<Real>::NumericalZeroThreshold;
+				if (mag < eps) {
+					// Degenerate point: second fundamental form is undefined
+					outL = outM = outN = 0.0;
+					return;
+				}
+				Vec3Cart n = cross / mag;
+
+				// now we can calculate second derivatives
 				Vec3Cart r_by_uu = Derivation::NDer2_uu(*this, u, w);
 				Vec3Cart r_by_uw = Derivation::NDer2_uw(*this, u, w);
 				Vec3Cart r_by_ww = Derivation::NDer2_ww(*this, u, w);
@@ -285,15 +294,15 @@ namespace MML
 				constexpr Real eps = PrecisionValues<Real>::NumericalZeroThreshold;
 				return n.NormL2() > eps;
 			}
-			bool isFlat(Real u, Real w, Real eps = PrecisionValues<Real>::DefaultToleranceRelaxed)
+			bool isFlat(Real u, Real w, Real eps = PrecisionValues<Real>::DefaultToleranceStrict)
 			{
 				return std::abs(GaussianCurvature(u, w)) < eps;
 			}
-			bool isParabolic(Real u, Real w, Real eps = PrecisionValues<Real>::DefaultToleranceRelaxed)
+			bool isParabolic(Real u, Real w, Real eps = PrecisionValues<Real>::DefaultToleranceStrict)
 			{
-				return std::abs(GaussianCurvature(u, w)) < eps && !isFlat(u, w, eps);
+				return std::abs(GaussianCurvature(u, w)) < eps && std::abs(MeanCurvature(u, w)) > eps;
 			}
-			bool isHyperbolic(Real u, Real w, Real eps = PrecisionValues<Real>::DefaultToleranceRelaxed)
+			bool isHyperbolic(Real u, Real w, Real eps = PrecisionValues<Real>::DefaultToleranceStrict)
 			{
 				return GaussianCurvature(u, w) < -eps;
 			}
@@ -395,7 +404,7 @@ namespace MML
 			Real getMinW() const { return 0; }
 			Real getMaxW() const { return _H; }
 
-			VectorN<Real, 3> operator()(Real u, Real w) const { return VectorN<Real, 3>{_R* cos(u), _R* sin(u), w}; }
+			VectorN<Real, 3> operator()(Real u, Real w) const { return VectorN<Real, 3>{static_cast<Real>(_R* cos(u)), static_cast<Real>(_R* sin(u)), w}; }
 		};
 		
 		/// @brief Torus r(u,w) = ((R+r·cos(w))·cos(u), (R+r·cos(w))·sin(u), r·sin(w))
@@ -412,7 +421,7 @@ namespace MML
 			Real getMinW() const { return 0; }
 			Real getMaxW() const { return 2 * Constants::PI; }
 
-			VectorN<Real, 3> operator()(Real u, Real w) const { return MML::VectorN<Real, 3>{(_R + _r * cos(w)) * cos(u), (_R + _r * cos(w)) * sin(u), _r * sin(w)}; }
+			VectorN<Real, 3> operator()(Real u, Real w) const { return MML::VectorN<Real, 3>{static_cast<Real>((_R + _r * cos(w)) * cos(u)), static_cast<Real>((_R + _r * cos(w)) * sin(u)), static_cast<Real>(_r * sin(w))}; }
 		};
 
 		/// @brief Spherical surface r(u,w) = R·(sin(u)·cos(w), sin(u)·sin(w), cos(u)), radius R
@@ -429,7 +438,7 @@ namespace MML
 			Real getMinW() const { return 0; }
 			Real getMaxW() const { return 2 * Constants::PI; }
 
-			VectorN<Real, 3> operator()(Real u, Real w) const { return MML::VectorN<Real, 3>{_R * sin(u)* cos(w), _R * sin(u)* sin(w), _R * cos(u)}; }
+			VectorN<Real, 3> operator()(Real u, Real w) const { return MML::VectorN<Real, 3>{static_cast<Real>(_R * sin(u)* cos(w)), static_cast<Real>(_R * sin(u)* sin(w)), static_cast<Real>(_R * cos(u))}; }
 		};
 
 		/// @brief Monkey saddle z = u·(u²-3w²), classic example with 3 critical directions
@@ -461,9 +470,9 @@ namespace MML
 
 			VectorN<Real, 3> operator()(Real u, Real w) const { 
 				return VectorN<Real, 3>{
-					_scale * (1 + w * cos(u / 2)) * cos(u), 
-					_scale * (1 + w * cos(u / 2)) * sin(u), 
-					_scale * w * sin(u / 2)
+					static_cast<Real>(_scale * (1 + w * cos(u / 2)) * cos(u)), 
+					static_cast<Real>(_scale * (1 + w * cos(u / 2)) * sin(u)), 
+					static_cast<Real>(_scale * w * sin(u / 2))
 				}; 
 			}
 		};
@@ -482,7 +491,7 @@ namespace MML
 		Real getMinW() const { return 0; }
 		Real getMaxW() const { return 2 * Constants::PI; }
 
-		VectorN<Real, 3> operator()(Real u, Real w) const { return MML::VectorN<Real, 3>{_a * sin(u) * cos(w), _b * sin(u) * sin(w), _c * cos(u)}; }
+		VectorN<Real, 3> operator()(Real u, Real w) const { return MML::VectorN<Real, 3>{static_cast<Real>(_a * sin(u) * cos(w)), static_cast<Real>(_b * sin(u) * sin(w)), static_cast<Real>(_c * cos(u))}; }
 		};
 
 		/// @brief One-sheet hyperboloid r(u,w) = (a·cosh(u)·cos(w), b·cosh(u)·sin(w), c·sinh(u))
@@ -499,7 +508,7 @@ namespace MML
 			Real getMinW() const { return 0; }
 			Real getMaxW() const { return 2 * Constants::PI; }
 
-			VectorN<Real, 3> operator()(Real u, Real w) const { return MML::VectorN<Real, 3>{_a * cosh(u) * cos(w), _b * cosh(u) * sin(w), _c * sinh(u)}; }
+			VectorN<Real, 3> operator()(Real u, Real w) const { return MML::VectorN<Real, 3>{static_cast<Real>(_a * cosh(u) * cos(w)), static_cast<Real>(_b * cosh(u) * sin(w)), static_cast<Real>(_c * sinh(u))}; }
 		};
 
 		/// @brief Paraboloid of revolution z = u, r(u,w) = (a·√(u/h)·cos(w), a·√(u/h)·sin(w), u)
@@ -511,12 +520,12 @@ namespace MML
 			Paraboloid() : _a(1), _h(1) {}
 			Paraboloid(Real a, Real h) : _a(a), _h(h) {}
 
-			Real getMinU() const { return -10; }
+			Real getMinU() const { return 0; }
 			Real getMaxU() const { return 10; }
-			Real getMinW() const { return -10; }
-			Real getMaxW() const { return 10; }
+			Real getMinW() const { return 0; }
+			Real getMaxW() const { return 2 * Constants::PI; }
 
-			VectorN<Real, 3> operator()(Real u, Real w) const { return MML::VectorN<Real, 3>{_a * sqrt(u/_h) * cos(w), _a * sqrt(u/_h) * sin(w), u}; }
+			VectorN<Real, 3> operator()(Real u, Real w) const { return MML::VectorN<Real, 3>{static_cast<Real>(_a * sqrt(u/_h) * cos(w)), static_cast<Real>(_a * sqrt(u/_h) * sin(w)), u}; }
 		};
 
 		/// @brief Helicoid - minimal ruled surface like a spiral staircase
@@ -534,7 +543,7 @@ namespace MML
 			Real getMaxW() const { return 4 * Constants::PI; }
 
 			VectorN<Real, 3> operator()(Real u, Real w) const { 
-				return VectorN<Real, 3>{u * cos(w), u * sin(w), _pitch * w}; 
+				return VectorN<Real, 3>{static_cast<Real>(u * cos(w)), static_cast<Real>(u * sin(w)), _pitch * w}; 
 			}
 		};
 
@@ -554,9 +563,74 @@ namespace MML
 
 			VectorN<Real, 3> operator()(Real u, Real v) const { 
 				return VectorN<Real, 3>{
-					_scale * (u - u*u*u/3.0 + u*v*v),
-					_scale * (v - v*v*v/3.0 + v*u*u),
-					_scale * (u*u - v*v)
+					static_cast<Real>(_scale * (u - u*u*u/3.0 + u*v*v)),
+					static_cast<Real>(_scale * (v - v*v*v/3.0 + v*u*u)),
+					static_cast<Real>(_scale * (u*u - v*v))
+				}; 
+			}
+		};
+
+		/// @brief Klein Bottle - non-orientable closed surface (Pinched Torus immersion)
+		/// @note Famous topological surface with no distinct "inside" or "outside"
+		/// @note u∈[0,2π], v∈[0,2π]. This immersion creates the classic bottle shape
+		class KleinBottle : public ISurfaceCartesian
+		{
+			Real _scale;
+		public:
+			KleinBottle() : _scale(1.0) {}
+			KleinBottle(Real scale) : _scale(scale) {}
+
+			Real getMinU() const { return 0; }
+			Real getMaxU() const { return 2 * Constants::PI; }
+			Real getMinW() const { return 0; }
+			Real getMaxW() const { return 2 * Constants::PI; }
+
+			VectorN<Real, 3> operator()(Real u, Real v) const { 
+				// Classic "bottle" immersion parametrization
+				// u goes around the main loop, v goes around the tube
+				Real cosu = cos(u), sinu = sin(u);
+				Real cosv = cos(v), sinv = sin(v);
+				Real cos_half_u = cos(u / 2), sin_half_u = sin(u / 2);
+				
+				// Radius varies to create the bottle shape
+				Real r = 2 - cosv;
+				
+				Real x, y, z;
+				if (u < Constants::PI) {
+					// First half: normal torus-like shape
+					x = 6 * cosu * (1 + sinu) + r * cos_half_u * cosv;
+					y = 16 * sinu + r * sin_half_u * cosv;
+				} else {
+					// Second half: tube goes through itself
+					x = 6 * cosu * (1 + sinu) - r * cos_half_u * cosv;
+					y = 16 * sinu;
+				}
+				z = r * sinv;
+				
+				return VectorN<Real, 3>{ _scale * x, _scale * y, _scale * z };
+			}
+		};
+
+		/// @brief Dini's Surface - twisted pseudosphere with constant negative curvature
+		/// @note Elegant spiral shape, u is length along surface, v is angle
+		class DiniSurface : public ISurfaceCartesian
+		{
+			Real _a;  // Scaling factor
+			Real _b;  // Controls twist rate
+		public:
+			DiniSurface() : _a(1.0), _b(0.15) {}
+			DiniSurface(Real a, Real b) : _a(a), _b(b) {}
+
+			Real getMinU() const { return 0.01; }  // Avoid singularity at 0
+			Real getMaxU() const { return 4 * Constants::PI; }
+			Real getMinW() const { return 0.01; }  // Avoid singularity at 0
+			Real getMaxW() const { return 2; }
+
+			VectorN<Real, 3> operator()(Real u, Real v) const { 
+				return VectorN<Real, 3>{
+					static_cast<Real>(_a * cos(u) * sin(v)),
+					static_cast<Real>(_a * sin(u) * sin(v)),
+					static_cast<Real>(_a * (cos(v) + log(tan(v / 2))) + _b * u)
 				}; 
 			}
 		};

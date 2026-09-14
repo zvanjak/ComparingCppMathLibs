@@ -6,20 +6,18 @@
 ///               Euler angles, quaternion rotations, rigid body transformations      ///
 ///                                                                                   ///
 ///  Copyright:   (c) 2024-2026 Zvonimir Vanjak                                       ///
-///  License:     Licensed under MML dual-license (see LICENSE.md)                    ///
-///               - Free for non-commercial use                                       ///
-///               - Commercial license available                                      ///
+///  License:     MIT License (see LICENSE.md)                                         ///
+///                                                                                   ///
 ///////////////////////////////////////////////////////////////////////////////////////////
 #if !defined MML_COORD_TRANSF_3D_H
 #define MML_COORD_TRANSF_3D_H
 
-#include "MMLBase.h"
+#include <mml/MMLBase.h>
 
-#include "base/Quaternions.h"
-#include "core/CoordTransf.h"
-#include "core/LinAlgEqSolvers.h"
-
-using namespace MML::Utils;
+#include <mml/base/Vector/VectorTypes3D.h>
+#include <mml/base/Quaternions.h>
+#include <mml/core/CoordTransf/CoordTransfBase.h>
+#include <mml/core/LinAlgEqSolvers.h>
 
 namespace MML
 {
@@ -68,12 +66,12 @@ namespace MML
 		/// @return x coordinate (unchanged)
 		Real func1(const VectorN<Real, 3>& q) const { return q[0]; }
 		
-		/// @brief Rotated Y component: y' = y·cos(?) - z·sin(?)
+		/// @brief Rotated Y component: y' = yï¿½cos(?) - zï¿½sin(?)
 		/// @param q Input Cartesian coordinates
 		/// @return y component after X-axis rotation
 		Real func2(const VectorN<Real, 3>& q) const { return q[1] * cos(_angle) - q[2] * sin(_angle); }
 		
-		/// @brief Rotated Z component: z' = y·sin(?) + z·cos(?)
+		/// @brief Rotated Z component: z' = yï¿½sin(?) + zï¿½cos(?)
 		/// @param q Input Cartesian coordinates
 		/// @return z component after X-axis rotation
 		Real func3(const VectorN<Real, 3>& q) const { return q[1] * sin(_angle) + q[2] * cos(_angle); }
@@ -224,7 +222,7 @@ namespace MML
 	/// @brief General 3D rotation using Euler angles (ZXZ convention)
 	/// 
 	/// Implements 3D rotation using Euler angles with ZXZ convention (physics standard).
-	/// Three successive rotations: a around Z, ß around X', ? around Z''.
+	/// Three successive rotations: a around Z, ï¿½ around X', ? around Z''.
 	/// This convention avoids gimbal lock in many physical applications.
 	class CoordTransfCart3DRotationEuler : public CoordTransfWithInverse<Vec3Cart, Vec3Cart, 3>
 	{
@@ -239,12 +237,12 @@ namespace MML
 		const ScalarFunctionFromStdFunc<3> _f1, _f2, _f3;
 		const ScalarFunctionFromStdFunc<3> _fInverse1, _fInverse2, _fInverse3;
 
-		/// @brief Build ZXZ Euler angle rotation matrix
+		/// @brief Build ZYZ Euler angle rotation matrix
 		/// @param alpha First angle (Z-axis rotation)
-		/// @param beta Second angle (X'-axis rotation)
+		/// @param beta Second angle (Y'-axis rotation)
 		/// @param gamma Third angle (Z''-axis rotation)
 		/// @return 3x3 rotation matrix
-		static MatrixNM<Real, 3, 3> buildEulerZXZMatrix(Real alpha, Real beta, Real gamma)
+		static MatrixNM<Real, 3, 3> buildEulerZYZMatrix(Real alpha, Real beta, Real gamma)
 		{
 			Real ca = std::cos(alpha), sa = std::sin(alpha);
 			Real cb = std::cos(beta), sb = std::sin(beta);
@@ -264,14 +262,14 @@ namespace MML
 		}
 
 	public:
-		/// @brief Constructor using ZXZ Euler angles (physics convention)
+		/// @brief Constructor using ZYZ Euler angles
 		/// @param alpha First rotation around Z-axis (radians)
-		/// @param beta Second rotation around X'-axis (radians)
+		/// @param beta Second rotation around Y'-axis (radians)
 		/// @param gamma Third rotation around Z''-axis (radians)
 		CoordTransfCart3DRotationEuler(Real alpha, Real beta, Real gamma)
 			: _alpha(alpha), _beta(beta), _gamma(gamma),
-				_transf(buildEulerZXZMatrix(alpha, beta, gamma)),
-				_inverse(buildEulerZXZMatrix(-gamma, -beta, -alpha)), // Inverse: reverse order and sign
+				_transf(buildEulerZYZMatrix(alpha, beta, gamma)),
+				_inverse(buildEulerZYZMatrix(-gamma, -beta, -alpha)), // Inverse: reverse order and sign
 				_f1([this](const VectorN<Real, 3>& q) { return func1(q); }),
 				_f2([this](const VectorN<Real, 3>& q) { return func2(q); }),
 				_f3([this](const VectorN<Real, 3>& q) { return func3(q); }),
@@ -409,7 +407,9 @@ namespace MML
 	/// 
 	/// General 3D Cartesian coordinate transformation specified by an arbitrary 3x3 matrix.
 	/// Handles any linear transformation including rotation, scaling, shearing, and combinations.
-	/// Inverse computed from matrix transpose (assumes orthogonal-like structure).
+	/// The inverse transformation uses the matrix inverse (computed via LU decomposition).
+	/// @note For orthogonal matrices (rotations), the inverse equals the transpose, but this
+	///       class handles the general non-orthogonal case correctly.
 	class CoordTransf3DCartGeneral : public CoordTransfWithInverse<Vec3Cart, Vec3Cart, 3>
 	{
 	private:
@@ -431,7 +431,8 @@ namespace MML
 
 	public:
 		/// @brief Constructor from transformation matrix
-		/// @param transfMat 3x3 transformation matrix (should be non-singular)
+		/// @param transfMat 3x3 transformation matrix (must be non-singular)
+		/// @throws SingularMatrixError if matrix is singular (determinant â‰ˆ 0)
 		CoordTransf3DCartGeneral(const MatrixNM<Real, 3, 3>& transfMat) :
 			_f1([this](const VectorN<Real, 3>& q) { return func1(q); }),
 			_f2([this](const VectorN<Real, 3>& q) { return func2(q); }),
@@ -440,18 +441,18 @@ namespace MML
 			_fInverse2([this](const VectorN<Real, 3>& q) { return funcInverse2(q); }),
 			_fInverse3([this](const VectorN<Real, 3>& q) { return funcInverse3(q); })
 		{
-			// check that input matrix is not singular!
-
-
 			_transf = transfMat;
 
+			// Store basis vectors (rows of transformation matrix)
 			for (int i = 0; i < 3; i++) {
 				for (int j = 0; j < 3; j++)
 				{
 					_base[i][j] = _transf(i, j);
-					_transfInverse(i, j) = _transf[j][i];
 				}
 			}
+
+			// Compute proper matrix inverse (throws SingularMatrixError if singular)
+			_transfInverse = _transf.GetInverse();
 		}
 
 		MatrixNM<Real, 3, 3> getTransfMatrix() { return _transf; }
@@ -486,7 +487,7 @@ namespace MML
 	/// @brief Cartesian to oblique 3D coordinate transformation
 	/// 
 	/// Transforms from Cartesian to oblique (non-orthogonal) coordinate system.
-	/// Uses dual basis for transformation: q? = dual_i · r
+	/// Uses dual basis for transformation: q? = dual_i ï¿½ r
 	/// Handles arbitrary non-orthogonal basis with automatic dual basis computation.
 	class CoordTransfCartesianToOblique3D : public CoordTransfWithInverse<Vec3Cart, Vec3Cart, 3>
 	{
@@ -552,9 +553,9 @@ namespace MML
 
 		/// @brief Transform Cartesian to oblique coordinates
 		/// @param cartesian Cartesian position vector
-		/// @return Oblique coordinates q? = dual_i · cartesian
+		/// @return Oblique coordinates q? = dual_i ï¿½ cartesian
 		Vec3Cart transf(const Vec3Cart& cartesian) const {
-			// q^i = dual_i · cartesian
+			// q^i = dual_i ï¿½ cartesian
 			return Vec3Cart{
 					ScalarProduct(cartesian, _dual[0]),
 					ScalarProduct(cartesian, _dual[1]),
@@ -565,7 +566,7 @@ namespace MML
 
 		/// @brief Transform oblique to Cartesian coordinates
 		/// @param oblique Oblique coordinates q?
-		/// @return Cartesian position r = q? · base_i
+		/// @return Cartesian position r = q? ï¿½ base_i
 		Vec3Cart transfInverse(const Vec3Cart& oblique) const {
 			// r = q^i * base_i
 			return _baseMat * oblique;
@@ -643,7 +644,7 @@ namespace MML
 		void initializeMatrices()
 		{
 			// Ensure quaternion is normalized for proper rotation
-			if (!_quat.IsUnit(PrecisionValues<Real>::DefaultTolerance))
+			if (!_quat.isUnit(PrecisionValues<Real>::DefaultTolerance))
 				_quat.Normalize();
 
 			// Convert quaternion to rotation matrix

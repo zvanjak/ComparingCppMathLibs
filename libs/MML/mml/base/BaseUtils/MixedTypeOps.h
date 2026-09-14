@@ -5,19 +5,18 @@
 ///  Description: Mixed Complex/Real vector and matrix operations                     ///
 ///                                                                                   ///
 ///  Copyright:   (c) 2024-2026 Zvonimir Vanjak                                       ///
-///  License:     Licensed under MML dual-license (see LICENSE.md)                    ///
-///               - Free for non-commercial use                                       ///
-///               - Commercial license available                                      ///
+///  License:     MIT License (see LICENSE.md)                                         ///
+///                                                                                   ///
 ///////////////////////////////////////////////////////////////////////////////////////////
 #ifndef MML_MIXED_TYPE_OPS_H
 #define MML_MIXED_TYPE_OPS_H
 
 #include <complex>
 
-#include "mml/MMLBase.h"
-#include "mml/MMLExceptions.h"
-#include "mml/base/Vector.h"
-#include "mml/base/Matrix.h"
+#include <mml/MMLBase.h>
+#include <mml/MMLExceptions.h>
+#include <mml/base/Vector/Vector.h>
+#include <mml/base/Matrix/Matrix.h>
 
 namespace MML
 {
@@ -126,12 +125,12 @@ namespace MML
 		/// @throws MatrixDimensionError if matrices have different dimensions
 		static Matrix<Complex> AddMat(const Matrix<Complex>& a, const Matrix<Real>& b)
 		{
-			if (a.RowNum() != b.RowNum() || a.ColNum() != b.ColNum())
-				throw MatrixDimensionError("AddMat(Complex, Real) - must be same dim", a.RowNum(), a.ColNum(), b.RowNum(), b.ColNum());
+			if (a.rows() != b.rows() || a.cols() != b.cols())
+				throw MatrixDimensionError("AddMat(Complex, Real) - must be same dim", a.rows(), a.cols(), b.rows(), b.cols());
 
 			Matrix<Complex> ret(a);
-			for (int i = 0; i < b.RowNum(); i++)
-				for (int j = 0; j < b.ColNum(); j++)
+			for (int i = 0; i < b.rows(); i++)
+				for (int j = 0; j < b.cols(); j++)
 					ret[i][j] += b[i][j];
 			return ret;
 		}
@@ -143,12 +142,12 @@ namespace MML
 		/// @throws MatrixDimensionError if matrices have different dimensions
 		static Matrix<Complex> AddMat(const Matrix<Real>& a, const Matrix<Complex>& b)
 		{
-			if (a.RowNum() != b.RowNum() || a.ColNum() != b.ColNum())
-				throw MatrixDimensionError("AddMat(Real, Complex) - must be same dim", a.RowNum(), a.ColNum(), b.RowNum(), b.ColNum());
+			if (a.rows() != b.rows() || a.cols() != b.cols())
+				throw MatrixDimensionError("AddMat(Real, Complex) - must be same dim", a.rows(), a.cols(), b.rows(), b.cols());
 
 			Matrix<Complex> ret(b);
-			for (int i = 0; i < a.RowNum(); i++)
-				for (int j = 0; j < a.ColNum(); j++)
+			for (int i = 0; i < a.rows(); i++)
+				for (int j = 0; j < a.cols(); j++)
 					ret[i][j] += a[i][j];
 			return ret;
 		}
@@ -160,12 +159,12 @@ namespace MML
 		/// @throws MatrixDimensionError if matrices have different dimensions
 		static Matrix<Complex> SubMat(const Matrix<Complex>& a, const Matrix<Real>& b)
 		{
-			if (a.RowNum() != b.RowNum() || a.ColNum() != b.ColNum())
-				throw MatrixDimensionError("SubMat(Complex, Real) - must be same dim", a.RowNum(), a.ColNum(), b.RowNum(), b.ColNum());
+			if (a.rows() != b.rows() || a.cols() != b.cols())
+				throw MatrixDimensionError("SubMat(Complex, Real) - must be same dim", a.rows(), a.cols(), b.rows(), b.cols());
 
 			Matrix<Complex> ret(a);
-			for (int i = 0; i < b.RowNum(); i++)
-				for (int j = 0; j < b.ColNum(); j++)
+			for (int i = 0; i < b.rows(); i++)
+				for (int j = 0; j < b.cols(); j++)
 					ret[i][j] -= b[i][j];
 			return ret;
 		}
@@ -177,12 +176,12 @@ namespace MML
 		/// @throws MatrixDimensionError if matrices have different dimensions
 		static Matrix<Complex> SubMat(const Matrix<Real>& a, const Matrix<Complex>& b)
 		{
-			if (a.RowNum() != b.RowNum() || a.ColNum() != b.ColNum())
-				throw MatrixDimensionError("SubMat(Real, Complex) - must be same dim", a.RowNum(), a.ColNum(), b.RowNum(), b.ColNum());
+			if (a.rows() != b.rows() || a.cols() != b.cols())
+				throw MatrixDimensionError("SubMat(Real, Complex) - must be same dim", a.rows(), a.cols(), b.rows(), b.cols());
 
 			Matrix<Complex> ret(b);
-			for (int i = 0; i < a.RowNum(); i++)
-				for (int j = 0; j < a.ColNum(); j++)
+			for (int i = 0; i < a.rows(); i++)
+				for (int j = 0; j < a.cols(); j++)
 					ret[i][j] = a[i][j] - b[i][j];
 			return ret;
 		}
@@ -193,10 +192,10 @@ namespace MML
 		/// @return Complex matrix with a * b[i][j]
 		static Matrix<Complex> MulMat(const Complex& a, const Matrix<Real>& b)
 		{
-			Matrix<Complex> ret(b.RowNum(), b.ColNum());
+			Matrix<Complex> ret(b.rows(), b.cols());
 
-			for (int i = 0; i < ret.RowNum(); i++)
-				for (int j = 0; j < ret.ColNum(); j++) {
+			for (int i = 0; i < ret.rows(); i++)
+				for (int j = 0; j < ret.cols(); j++) {
 					ret[i][j] = a * b[i][j];
 				}
 
@@ -209,10 +208,10 @@ namespace MML
 		/// @return Complex matrix with b * a[i][j]
 		static Matrix<Complex> MulMat(const Matrix<Real>& a, const Complex& b)
 		{
-			Matrix<Complex> ret(a.RowNum(), a.ColNum());
+			Matrix<Complex> ret(a.rows(), a.cols());
 
-			for (int i = 0; i < ret.RowNum(); i++)
-				for (int j = 0; j < ret.ColNum(); j++) {
+			for (int i = 0; i < ret.rows(); i++)
+				for (int j = 0; j < ret.cols(); j++) {
 					ret[i][j] = b * a[i][j];
 				}
 
@@ -226,14 +225,14 @@ namespace MML
 		/// @throws MatrixDimensionError if inner dimensions don't match
 		static Matrix<Complex> MulMat(const Matrix<Complex>& a, const Matrix<Real>& b)
 		{
-			if (a.ColNum() != b.RowNum())
-				throw MatrixDimensionError("MulMat(Complex, Real) - a.colNum must be equal to b.rowNum", a.RowNum(), a.ColNum(), b.RowNum(), b.ColNum());
+			if (a.cols() != b.rows())
+				throw MatrixDimensionError("MulMat(Complex, Real) - a.colNum must be equal to b.rowNum", a.rows(), a.cols(), b.rows(), b.cols());
 
-			Matrix<Complex> ret(a.RowNum(), b.ColNum());
-			for (int i = 0; i < ret.RowNum(); i++)
-				for (int j = 0; j < ret.ColNum(); j++) {
+			Matrix<Complex> ret(a.rows(), b.cols());
+			for (int i = 0; i < ret.rows(); i++)
+				for (int j = 0; j < ret.cols(); j++) {
 					ret[i][j] = 0.0;
-					for (int k = 0; k < a.ColNum(); k++)
+					for (int k = 0; k < a.cols(); k++)
 						ret[i][j] += a[i][k] * b[k][j];
 				}
 
@@ -247,14 +246,14 @@ namespace MML
 		/// @throws MatrixDimensionError if inner dimensions don't match
 		static Matrix<Complex> MulMat(const Matrix<Real>& a, const Matrix<Complex>& b)
 		{
-			if (a.ColNum() != b.RowNum())
-				throw MatrixDimensionError("MulMat(Real, Complex) - a.colNum must be equal to b.rowNum", a.RowNum(), a.ColNum(), b.RowNum(), b.ColNum());
+			if (a.cols() != b.rows())
+				throw MatrixDimensionError("MulMat(Real, Complex) - a.colNum must be equal to b.rowNum", a.rows(), a.cols(), b.rows(), b.cols());
 
-			Matrix<Complex> ret(a.RowNum(), b.ColNum());
-			for (int i = 0; i < ret.RowNum(); i++)
-				for (int j = 0; j < ret.ColNum(); j++) {
+			Matrix<Complex> ret(a.rows(), b.cols());
+			for (int i = 0; i < ret.rows(); i++)
+				for (int j = 0; j < ret.cols(); j++) {
 					ret[i][j] = 0.0;
-					for (int k = 0; k < a.ColNum(); k++)
+					for (int k = 0; k < a.cols(); k++)
 						ret[i][j] += a[i][k] * b[k][j];
 				}
 
@@ -272,14 +271,14 @@ namespace MML
 		/// @throws MatrixDimensionError if matrix columns don't match vector size
 		static Vector<Complex> MulMatVec(const Matrix<Real>& a, const Vector<Complex>& b)
 		{
-			if (a.ColNum() != b.size())
-				throw MatrixDimensionError("MulMatVec(Real, Complex) - a.colNum must be equal to vector size", a.RowNum(), a.ColNum(), (int)b.size(), -1);
+			if (a.cols() != b.size())
+				throw MatrixDimensionError("MulMatVec(Real, Complex) - a.colNum must be equal to vector size", a.rows(), a.cols(), (int)b.size(), -1);
 
-			Vector<Complex> ret(a.RowNum());
-			for (int i = 0; i < a.RowNum(); i++)
+			Vector<Complex> ret(a.rows());
+			for (int i = 0; i < a.rows(); i++)
 			{
 				ret[i] = 0;
-				for (int j = 0; j < a.ColNum(); j++)
+				for (int j = 0; j < a.cols(); j++)
 					ret[i] += a[i][j] * b[j];
 			}
 			return ret;
@@ -292,14 +291,14 @@ namespace MML
 		/// @throws MatrixDimensionError if matrix columns don't match vector size
 		static Vector<Complex> MulMatVec(const Matrix<Complex>& a, const Vector<Real>& b)
 		{
-			if (a.ColNum() != b.size())
-				throw MatrixDimensionError("MulMatVec(Complex, Real) - a.colNum must be equal to vector size", a.RowNum(), a.ColNum(), (int)b.size(), -1);
+			if (a.cols() != b.size())
+				throw MatrixDimensionError("MulMatVec(Complex, Real) - a.colNum must be equal to vector size", a.rows(), a.cols(), (int)b.size(), -1);
 
-			Vector<Complex> ret(a.RowNum());
-			for (int i = 0; i < a.RowNum(); i++)
+			Vector<Complex> ret(a.rows());
+			for (int i = 0; i < a.rows(); i++)
 			{
 				ret[i] = 0;
-				for (int j = 0; j < a.ColNum(); j++)
+				for (int j = 0; j < a.cols(); j++)
 					ret[i] += a[i][j] * b[j];
 			}
 			return ret;
@@ -312,14 +311,14 @@ namespace MML
 		/// @throws MatrixDimensionError if vector size doesn't match matrix rows
 		static Vector<Complex> MulVecMat(const Vector<Complex>& a, const Matrix<Real>& b)
 		{
-			if (a.size() != b.RowNum())
-				throw MatrixDimensionError("MulVecMat(Complex, Real) - vector size must be equal to b.rowNum", (int)a.size(), -1, b.RowNum(), b.ColNum());
+			if (a.size() != b.rows())
+				throw MatrixDimensionError("MulVecMat(Complex, Real) - vector size must be equal to b.rowNum", (int)a.size(), -1, b.rows(), b.cols());
 
-			Vector<Complex> ret(b.ColNum());
-			for (int i = 0; i < b.ColNum(); i++)
+			Vector<Complex> ret(b.cols());
+			for (int i = 0; i < b.cols(); i++)
 			{
 				ret[i] = 0;
-				for (int j = 0; j < b.RowNum(); j++)
+				for (int j = 0; j < b.rows(); j++)
 					ret[i] += a[j] * b[j][i];
 			}
 			return ret;
@@ -332,14 +331,14 @@ namespace MML
 		/// @throws MatrixDimensionError if vector size doesn't match matrix rows
 		static Vector<Complex> MulVecMat(const Vector<Real>& a, const Matrix<Complex>& b)
 		{
-			if (a.size() != b.RowNum())
-				throw MatrixDimensionError("MulVecMat(Real, Complex) - vector size must be equal to b.rowNum", (int)a.size(), -1, b.RowNum(), b.ColNum());
+			if (a.size() != b.rows())
+				throw MatrixDimensionError("MulVecMat(Real, Complex) - vector size must be equal to b.rowNum", (int)a.size(), -1, b.rows(), b.cols());
 
-			Vector<Complex> ret(b.ColNum());
-			for (int i = 0; i < b.ColNum(); i++)
+			Vector<Complex> ret(b.cols());
+			for (int i = 0; i < b.cols(); i++)
 			{
 				ret[i] = 0;
-				for (int j = 0; j < b.RowNum(); j++)
+				for (int j = 0; j < b.rows(); j++)
 					ret[i] += a[j] * b[j][i];
 			}
 			return ret;

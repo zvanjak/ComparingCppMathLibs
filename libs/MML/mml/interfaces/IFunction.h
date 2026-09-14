@@ -6,9 +6,8 @@
 ///               Abstract base classes for all function types in MML                 ///
 ///                                                                                   ///
 ///  Copyright:   (c) 2024-2026 Zvonimir Vanjak                                       ///
-///  License:     Licensed under MML dual-license (see LICENSE.md)                    ///
-///               - Free for non-commercial use                                       ///
-///               - Commercial license available                                      ///
+///  License:     MIT License (see LICENSE.md)                                         ///
+///                                                                                   ///
 ///////////////////////////////////////////////////////////////////////////////////////////
 
 /**
@@ -44,10 +43,11 @@
 #if !defined  MML_IFUNCTION_H
 #define MML_IFUNCTION_H
 
-#include "MMLBase.h"
+#include <mml/MMLBase.h>
 
-#include "base/Vector.h"
-#include "base/VectorN.h"
+#include <mml/base/Vector/Vector.h>
+#include <mml/base/Vector/VectorN.h>
+#include <mml/interfaces/IParametrized.h>
 
 #include <vector>
 
@@ -110,6 +110,9 @@ namespace MML
 		 */
 		void GetValues(Real x1, Real x2, int numPnt, Vector<Real>& outX, Vector<Real>& outY) const
 		{
+			if (numPnt < 2)
+				throw ArgumentError("GetValues: numPnt must be >= 2");
+
 			outX.Resize(numPnt);
 			outY.Resize(numPnt);
 
@@ -131,23 +134,10 @@ namespace MML
 	 * 
 	 * Example: f(x; a, b) = a*sin(b*x) where a, b are parameters.
 	 */
-	class IRealFunctionParametrized : public IRealFunction
+	class IRealFunctionParametrized : public IRealFunction, public IParametrized
 	{
 	public:
-		/** @brief Get the number of parameters. */
-		virtual int		getNumParam() const = 0;
-		
-		/** @brief Get the i-th parameter value. */
-		virtual Real	getParam(int i) const = 0;
-		
-		/** @brief Set the i-th parameter to val. */
-		virtual void	setParam(int i, Real val) = 0;
-
-		/** @brief Get all parameters as a vector. */
-		virtual Vector<Real>	getParams() const = 0;
-		
-		/** @brief Set all parameters from a vector. */
-		virtual void					setParams(const Vector<Real>&) = 0;
+		virtual ~IRealFunctionParametrized() = default;
 	};
 
 	//////////////////////////////////////////////////////////////////////
@@ -179,15 +169,10 @@ namespace MML
 	 * @tparam N Dimension of the input space
 	 */
 	template<int N>
-	class IScalarFunctionParametrized : public IScalarFunction<N>
+	class IScalarFunctionParametrized : public IScalarFunction<N>, public IParametrized
 	{
 	public:
-		virtual int		getNumParam() const = 0;
-		virtual Real	getParam(int i) const = 0;
-		virtual void	setParam(int i, Real val) = 0;
-
-		virtual Vector<Real>	getParams() const = 0;
-		virtual void					setParams(const Vector<Real>&) = 0;
+		virtual ~IScalarFunctionParametrized() = default;
 	};
 
 	//////////////////////////////////////////////////////////////////////
@@ -234,7 +219,43 @@ namespace MML
 		 */
 		virtual VectorN<Real, N> operator()(const VectorN<Real, N>& x) const = 0;
 
+		/**
+		 * @brief Evaluate a single component of the output.
+		 * @param x N-dimensional input vector
+		 * @param component Index of the output component (0 to N-1)
+		 * @return The specified component of f(x)
+		 * 
+		 * @note This method delegates to evaluateComponent() which can be
+		 *       overridden for efficient per-component evaluation. The default
+		 *       implementation computes the full vector, which may be O(N).
+		 */
+		Real operator()(const VectorN<Real, N>& x, int component) const
+		{
+			return evaluateComponent(x, component);
+		}
+
 		virtual ~IVectorFunction() {}
+
+	protected:
+		/**
+		 * @brief Override point for efficient single-component evaluation.
+		 * 
+		 * Derived classes can override this method to provide O(1) per-component
+		 * evaluation instead of the default O(N) full-vector computation.
+		 * This is particularly beneficial when:
+		 * - Computing Jacobians (avoids O(N²) becoming O(N))
+		 * - Optimization algorithms need individual gradient components
+		 * - Large dimensions (N >> 1)
+		 * 
+		 * @param x N-dimensional input vector
+		 * @param component Index of the output component (0 to N-1)
+		 * @return The specified component of f(x)
+		 */
+		virtual Real evaluateComponent(const VectorN<Real, N>& x, int component) const
+		{
+			VectorN<Real, N> val = (*this)(x);
+			return val[component];
+		}
 	};
 
 	/**
@@ -243,15 +264,10 @@ namespace MML
 	 * @tparam N Dimension of input and output spaces
 	 */
 	template<int N>
-	class IVectorFunctionParametrized : public IVectorFunction<N>
+	class IVectorFunctionParametrized : public IVectorFunction<N>, public IParametrized
 	{
 	public:
-		virtual int		getNumParam() const = 0;
-		virtual Real	getParam(int i) const = 0;
-		virtual void	setParam(int i, Real val) = 0;
-
-		virtual Vector<Real>	getParams() const = 0;
-		virtual void					setParams(const Vector<Real>&) = 0;
+		virtual ~IVectorFunctionParametrized() = default;
 	};
 
 	//////////////////////////////////////////////////////////////////////
@@ -280,14 +296,38 @@ namespace MML
 		 * @param x N-dimensional input vector
 		 * @param component Index of the output component (0 to M-1)
 		 * @return The specified component of f(x)
+		 * 
+		 * @note This method delegates to evaluateComponent() which can be
+		 *       overridden for efficient per-component evaluation. The default
+		 *       implementation computes the full vector, which may be O(M).
 		 */
-		virtual Real operator()(const VectorN<Real, N>& x, int component) const
+		Real operator()(const VectorN<Real, N>& x, int component) const
+		{
+			return evaluateComponent(x, component);
+		}
+		
+		virtual ~IVectorFunctionNM() {}
+
+	protected:
+		/**
+		 * @brief Override point for efficient single-component evaluation.
+		 * 
+		 * Derived classes can override this method to provide O(1) per-component
+		 * evaluation instead of the default O(M) full-vector computation.
+		 * This is particularly beneficial when:
+		 * - Computing Jacobians (avoids O(M²) becoming O(M))
+		 * - Optimization algorithms need individual gradient components
+		 * - Large output dimensions (M >> 1)
+		 * 
+		 * @param x N-dimensional input vector
+		 * @param component Index of the output component (0 to M-1)
+		 * @return The specified component of f(x)
+		 */
+		virtual Real evaluateComponent(const VectorN<Real, N>& x, int component) const
 		{
 			VectorN<Real, M> val = (*this)(x);
 			return val[component];
 		}
-		
-		virtual ~IVectorFunctionNM() {}
 	};
 
 	//////////////////////////////////////////////////////////////////////
@@ -317,7 +357,7 @@ namespace MML
 		 * @param numPoints Number of sample points
 		 * @return Vector of points on the curve
 		 */
-		std::vector<VectorN<Real, N>> GetTrace(double t1, double t2, int numPoints) const
+		std::vector<VectorN<Real, N>> GetTrace(Real t1, Real t2, int numPoints) const
 		{
 			std::vector<VectorN<Real, N>> ret;
 			if (numPoints <= 0)
@@ -350,13 +390,9 @@ namespace MML
 	 * @tparam N Dimension of the ambient space
 	 */
 	template<int N>
-	class IParametricCurveParametrized : public IParametricCurve<N>
+	class IParametricCurveParametrized : public IParametricCurve<N>, public IParametrized
 	{
 	public:
-			virtual int		getNumParam() const = 0;
-			virtual Real	getParam(int i) const = 0;
-			virtual void	setParam(int i, Real val) = 0;
-
 			/**
 			 * @brief Evaluate the curve with explicit parameters.
 			 * @param t Curve parameter

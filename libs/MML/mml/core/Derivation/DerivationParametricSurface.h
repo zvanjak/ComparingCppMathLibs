@@ -6,19 +6,19 @@
 ///               Tangent planes, normal vectors, curvature                           ///
 ///                                                                                   ///
 ///  Copyright:   (c) 2024-2026 Zvonimir Vanjak                                       ///
-///  License:     Licensed under MML dual-license (see LICENSE.md)                    ///
-///               - Free for non-commercial use                                       ///
-///               - Commercial license available                                      ///
+///  License:     MIT License (see LICENSE.md)                                         ///
+///                                                                                   ///
 ///////////////////////////////////////////////////////////////////////////////////////////
 #if !defined MML_DERIVATION_PARAMETRIC_SURFACE_H
 #define MML_DERIVATION_PARAMETRIC_SURFACE_H
 
-#include "MMLBase.h"
+#include <mml/MMLBase.h>
 
 #include "DerivationBase.h"
+#include "FirstDerivativeStencil.h"
 
-#include "base/VectorN.h"
-#include "base/MatrixNM.h"
+#include <mml/base/Vector/VectorN.h>
+#include <mml/base/Matrix/MatrixNM.h>
 
 namespace MML
 {
@@ -32,48 +32,28 @@ namespace MML
 		template <int N>
 		static VectorN<Real, N> NDer1_u(const IParametricSurfaceRect<N>& f, Real u, Real w, Real h, Real* error = nullptr)
 		{
-			VectorN<Real, N> yh = f(u + h, w);
-			VectorN<Real, N> y0 = f(u, w);
-			VectorN<Real, N> diff = yh - y0;
-
-			if (error)
-			{
-				VectorN<Real, N> ym = f(u - h, w);
-				VectorN<Real, N> ypph_vec = yh - 2 * y0 + ym;
-
-				Real ypph = ypph_vec.NormL2() / h;
-
-				*error = ypph / 2 + (yh.NormL2() + y0.NormL2()) * Constants::Eps / h;
-			}
-			return diff / h;
+			auto result = Detail::EvaluateFirstDerivativeStencil<Detail::FirstDerivativeOrder::One>(
+				[&](int offset) { return f(u + offset * h, w); }, [](const auto& value) { return value.NormL2(); }, h, error != nullptr);
+			if (error) *error = result.error;
+			return result.value;
 		}
 		template <int N>
 		static VectorN<Real, N> NDer1_u(const IParametricSurfaceRect<N>& f, Real u, Real w, Real* error = nullptr)
 		{
-			return NDer1_u(f, u, w, NDer1_h, error);
+			return NDer1_u(f, u, w, ScaleStep(NDer1_h, u), error);
 		}
 		template <int N>
 		static VectorN<Real, N> NDer1_w(const IParametricSurfaceRect<N>& f, Real u, Real w, Real h, Real* error = nullptr)
 		{
-			VectorN<Real, N> yh = f(u, w + h);
-			VectorN<Real, N> y0 = f(u, w);
-			VectorN<Real, N> diff = yh - y0;
-
-			if (error)
-			{
-				VectorN<Real, N> ym = f(u, w - h);
-				VectorN<Real, N> ypph_vec = yh - 2 * y0 + ym;
-
-				Real ypph = ypph_vec.NormL2() / h;
-
-				*error = ypph / 2 + (yh.NormL2() + y0.NormL2()) * Constants::Eps / h;
-			}
-			return diff / h;
+			auto result = Detail::EvaluateFirstDerivativeStencil<Detail::FirstDerivativeOrder::One>(
+				[&](int offset) { return f(u, w + offset * h); }, [](const auto& value) { return value.NormL2(); }, h, error != nullptr);
+			if (error) *error = result.error;
+			return result.value;
 		}
 		template <int N>
 		static VectorN<Real, N> NDer1_w(const IParametricSurfaceRect<N>& f, Real u, Real w, Real* error = nullptr)
 		{
-			return NDer1_w(f, u, w, NDer1_h, error);
+			return NDer1_w(f, u, w, ScaleStep(NDer1_h, w), error);
 		}
 	
 		/********************************************************************************************************************/
@@ -82,42 +62,42 @@ namespace MML
 		template <int N>
 		static VectorN<Real, N> NDer2_u(const IParametricSurfaceRect<N>& f, Real u, Real w, Real h, Real* error = nullptr)
 		{
-			VectorN<Real, N> yh = f(u + h, w);
-			VectorN<Real, N> ymh = f(u - h, w);
-			VectorN<Real, N> diff = yh - ymh;
-
-			if (error)
-			{
-				VectorN<Real, N> yth = f(u + 2 * h, w);
-				VectorN<Real, N> ymth = f(u - 2 * h, w);
-
-				*error = Constants::Eps * ((yh + ymh) / (2 * h)).NormL2() + std::abs(((yth - ymth) / 2 - diff).NormL2()) / (6 * h);
-			}
-			return diff / (2 * h);
+			using Stencil = Detail::FirstDerivativeStencil<Detail::FirstDerivativeOrder::Two>;
+			auto result = Detail::EvaluateFirstDerivativeStencilWithOffsets<Detail::FirstDerivativeOrder::Two>(
+				[&](int offset) { return f(u + offset * h, w); }, [](const auto& value) { return value.NormL2(); }, h, error != nullptr,
+				Stencil::value_offsets, Stencil::error_offsets,
+				[](const auto& at, const auto& norm, Real step) {
+					auto diff = at(1) - at(-1);
+					return Constants::Eps * norm((at(1) + at(-1)) / (REAL(2.0) * step))
+					     + norm((at(2) - at(-2)) / REAL(2.0) - diff) / (REAL(6.0) * step);
+				});
+			if (error) *error = result.error;
+			return result.value;
 		}
 		template <int N>
 		static VectorN<Real, N> NDer2_u(const IParametricSurfaceRect<N>& f, Real u, Real w, Real* error = nullptr)
 		{
-			return NDer2_u(f, u, w, NDer2_h, error);
+			return NDer2_u(f, u, w, ScaleStep(NDer2_h, u), error);
 		}
 		template <int N>
 		static VectorN<Real, N> NDer2_w(const IParametricSurfaceRect<N>& f, Real u, Real w, Real h, Real* error = nullptr)
 		{
-			VectorN<Real, N> yh = f(u, w + h);
-			VectorN<Real, N> ymh = f(u, w - h);
-			VectorN<Real, N> diff = yh - ymh;
-			if (error)
-			{
-				VectorN<Real, N> yth = f(u, w + 2 * h);
-				VectorN<Real, N> ymth = f(u, w - 2 * h);
-				*error = Constants::Eps * ((yh + ymh) / (2 * h)).NormL2() + std::abs(((yth - ymth) / 2 - diff).NormL2()) / (6 * h);
-			}
-			return diff / (2 * h);
+			using Stencil = Detail::FirstDerivativeStencil<Detail::FirstDerivativeOrder::Two>;
+			auto result = Detail::EvaluateFirstDerivativeStencilWithOffsets<Detail::FirstDerivativeOrder::Two>(
+				[&](int offset) { return f(u, w + offset * h); }, [](const auto& value) { return value.NormL2(); }, h, error != nullptr,
+				Stencil::value_offsets, Stencil::error_offsets,
+				[](const auto& at, const auto& norm, Real step) {
+					auto diff = at(1) - at(-1);
+					return Constants::Eps * norm((at(1) + at(-1)) / (REAL(2.0) * step))
+					     + norm((at(2) - at(-2)) / REAL(2.0) - diff) / (REAL(6.0) * step);
+				});
+			if (error) *error = result.error;
+			return result.value;
 		}
 		template <int N>
 		static VectorN<Real, N> NDer2_w(const IParametricSurfaceRect<N>& f, Real u, Real w, Real* error = nullptr)
 		{
-			return NDer2_w(f, u, w, NDer2_h, error);
+			return NDer2_w(f, u, w, ScaleStep(NDer2_h, w), error);
 		}
 
 		/********************************************************************************************************************/
@@ -140,33 +120,39 @@ namespace MML
 		template <int N>
 		static VectorN<Real, N> NDer2_uu(const IParametricSurfaceRect<N>& f, Real u, Real w, Real* error = nullptr)
 		{
-			return NDer2_uu(f, u, w, NDer2_h, error);
+			return NDer2_uu(f, u, w, ScaleStep(NDer2_h, u), error);
 		}
 
 		template <int N>
-		static VectorN<Real, N> NDer2_uw(const IParametricSurfaceRect<N>& f, Real u, Real w, Real h, Real* error = nullptr)
+		static VectorN<Real, N> NDer2_uw(const IParametricSurfaceRect<N>& f, Real u, Real w, Real h_u, Real h_w, Real* error = nullptr)
 		{
-			// Correct formula for mixed partial derivative: ∂²f/∂u∂w
-			// Use central difference: [f(u+h,w+h) - f(u+h,w-h) - f(u-h,w+h) + f(u-h,w-h)] / (4h²)
-			VectorN<Real, N> fpp = f(u + h, w + h);  // f(u+h, w+h)
-			VectorN<Real, N> fpm = f(u + h, w - h);  // f(u+h, w-h)
-			VectorN<Real, N> fmp = f(u - h, w + h);  // f(u-h, w+h)
-			VectorN<Real, N> fmm = f(u - h, w - h);  // f(u-h, w-h)
+			// Mixed partial derivative: ∂²f/∂u∂w
+			// Central difference: [f(u+hu,w+hw) - f(u+hu,w-hw) - f(u-hu,w+hw) + f(u-hu,w-hw)] / (4*hu*hw)
+			VectorN<Real, N> fpp = f(u + h_u, w + h_w);
+			VectorN<Real, N> fpm = f(u + h_u, w - h_w);
+			VectorN<Real, N> fmp = f(u - h_u, w + h_w);
+			VectorN<Real, N> fmm = f(u - h_u, w - h_w);
 			
 			VectorN<Real, N> diff = fpp - fpm - fmp + fmm;
 			
 			if (error)
 			{
-				// Error estimate for mixed partial
 				Real norm_sum = fpp.NormL2() + fpm.NormL2() + fmp.NormL2() + fmm.NormL2();
-				*error = norm_sum * Constants::Eps / (4 * h * h);
+				*error = norm_sum * Constants::Eps / (4 * h_u * h_w);
 			}
-			return diff / (4 * h * h);
+			return diff / (4 * h_u * h_w);
+		}
+		template <int N>
+		static VectorN<Real, N> NDer2_uw(const IParametricSurfaceRect<N>& f, Real u, Real w, Real h, Real* error = nullptr)
+		{
+			return NDer2_uw<N>(f, u, w, h, h, error);
 		}
 		template <int N>
 		static VectorN<Real, N> NDer2_uw(const IParametricSurfaceRect<N>& f, Real u, Real w, Real* error = nullptr)
 		{
-			return NDer2_uw(f, u, w, NDer2_h, error);
+			// Scale step by max parameter magnitude for stability at large u, w
+			Real scale = std::max(std::abs(u), std::abs(w));
+			return NDer2_uw(f, u, w, ScaleStep(NDer2_h, scale), error);
 		}
 
 		template <int N>
@@ -186,7 +172,7 @@ namespace MML
 		template <int N>
 		static VectorN<Real, N> NDer2_ww(const IParametricSurfaceRect<N>& f, Real u, Real w, Real* error = nullptr)
 		{
-			return NDer2_ww(f, u, w, NDer2_h, error);
+			return NDer2_ww(f, u, w, ScaleStep(NDer2_h, w), error);
 		}
 	}
 }

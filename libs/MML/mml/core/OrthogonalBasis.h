@@ -6,18 +6,17 @@
 ///               Gram-Schmidt orthogonalization and inner products                   ///
 ///                                                                                   ///
 ///  Copyright:   (c) 2024-2026 Zvonimir Vanjak                                       ///
-///  License:     Licensed under MML dual-license (see LICENSE.md)                    ///
-///               - Free for non-commercial use                                       ///
-///               - Commercial license available                                      ///
+///  License:     MIT License (see LICENSE.md)                                         ///
+///                                                                                   ///
 ///////////////////////////////////////////////////////////////////////////////////////////
 #if !defined MML_ORTHOGONAL_BASIS_H
 #define MML_ORTHOGONAL_BASIS_H
 
-#include "MMLBase.h"
+#include <mml/MMLBase.h>
 
-#include "interfaces/IFunction.h"
+#include <mml/interfaces/IFunction.h>
 
-#include "core/Integration/Integration1D.h"
+#include <mml/core/Integration/Integration1D.h>
 
 #include <cmath>
 #include <stdexcept>
@@ -58,7 +57,7 @@ namespace MML
         virtual Real DomainMax() const = 0;
 
         // Compute expansion coefficient for function f: cₙ = ⟨f, φₙ⟩ / ||φₙ||²
-        virtual Real ComputeCoefficient(const IRealFunction& f, int n, Real eps = 1e-10) const
+        virtual Real ComputeCoefficient(const IRealFunction& f, int n, Real eps = Precision::DefaultToleranceStrict) const
         {
             // Helper class for integrand f(x) * φₙ(x) * w(x)
             class Integrand : public IRealFunction {

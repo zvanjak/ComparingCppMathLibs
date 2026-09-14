@@ -6,18 +6,17 @@
 ///               For large sparse systems where direct methods are impractical       ///
 ///                                                                                   ///
 ///  Copyright:   (c) 2024-2026 Zvonimir Vanjak                                       ///
-///  License:     Licensed under MML dual-license (see LICENSE.md)                    ///
-///               - Free for non-commercial use                                       ///
-///               - Commercial license available                                      ///
+///  License:     MIT License (see LICENSE.md)                                         ///
+///                                                                                   ///
 ///////////////////////////////////////////////////////////////////////////////////////////
 #if !defined MML_LINEAR_ALG_EQ_SOLVERS_ITERATIVE_H
 #define MML_LINEAR_ALG_EQ_SOLVERS_ITERATIVE_H
 
-#include "MMLBase.h"
+#include <mml/MMLBase.h>
 
-#include "core/AlgorithmTypes.h"
-#include "base/Vector.h"
-#include "base/Matrix.h"
+#include <mml/base/AlgorithmTypes.h>
+#include <mml/base/Vector/Vector.h>
+#include <mml/base/Matrix/Matrix.h>
 
 namespace MML
 {
@@ -31,7 +30,7 @@ namespace MML
 	 */
 	struct IterativeSolverConfig
 	{
-		Real tolerance = 1e-10;       ///< Convergence tolerance
+		Real tolerance = PrecisionValues<Real>::IterativeSolverTolerance;       ///< Convergence tolerance
 		int max_iterations = 1000;    ///< Maximum iterations
 		Real omega = 1.0;             ///< Relaxation parameter (for SOR, 0 < omega < 2)
 		bool verbose = false;         ///< Enable verbose output
@@ -47,7 +46,7 @@ namespace MML
 		/// Factory: High precision configuration
 		static IterativeSolverConfig HighPrecision() {
 			IterativeSolverConfig cfg;
-			cfg.tolerance = 1e-14;
+			cfg.tolerance = PrecisionValues<Real>::IterativeSolverTolerance / Real(10000);
 			cfg.max_iterations = 10000;
 			return cfg;
 		}
@@ -136,22 +135,26 @@ namespace MML
 		static IterativeSolverResult Solve(const Matrix<Real>& A, 
 		                                    const Vector<Real>& b,
 		                                    const Vector<Real>& x0 = Vector<Real>(),
-		                                    Real tol = 1e-10,
+		                                    Real tol = PrecisionValues<Real>::IterativeSolverTolerance,
 		                                    int maxIter = 1000)
 		{
-			int n = A.RowNum();
+			int n = A.rows();
 			
 			// Dimension checks
-			if (A.ColNum() != n)
-				throw MatrixDimensionError("JacobiSolver::Solve - matrix must be square", n, A.ColNum(), -1, -1);
+			if (A.cols() != n)
+				throw MatrixDimensionError("JacobiSolver::Solve - matrix must be square", n, A.cols(), -1, -1);
 			if (b.size() != n)
 				throw MatrixDimensionError("JacobiSolver::Solve - vector b dimension mismatch", n, n, b.size(), -1);
 			
-			// Check for zero diagonal elements
+			// Check for near-zero diagonal elements (tolerance-based)
+			Real maxDiag = Real{0};
+			for (int i = 0; i < n; i++) { Real mag = std::abs(A(i, i)); if (mag > maxDiag) maxDiag = mag; }
+			Real diagTol = maxDiag * std::numeric_limits<Real>::epsilon();
+			if (diagTol < std::numeric_limits<Real>::epsilon()) diagTol = std::numeric_limits<Real>::epsilon();
 			for (int i = 0; i < n; i++)
 			{
-				if (A(i, i) == 0.0)
-					throw SingularMatrixError("JacobiSolver::Solve - zero diagonal element at row " + std::to_string(i));
+				if (std::abs(A(i, i)) < diagTol)
+					throw SingularMatrixError("JacobiSolver::Solve - near-zero diagonal element at row " + std::to_string(i));
 			}
 			
 			// Initialize solution vector
@@ -208,7 +211,7 @@ namespace MML
 		 */
 		static Vector<Real> SolveSimple(const Matrix<Real>& A, 
 		                                 const Vector<Real>& b,
-		                                 Real tol = 1e-10,
+		                                 Real tol = PrecisionValues<Real>::IterativeSolverTolerance,
 		                                 int maxIter = 1000)
 		{
 			auto result = Solve(A, b, Vector<Real>(), tol, maxIter);
@@ -286,22 +289,26 @@ namespace MML
 		static IterativeSolverResult Solve(const Matrix<Real>& A, 
 		                                    const Vector<Real>& b,
 		                                    const Vector<Real>& x0 = Vector<Real>(),
-		                                    Real tol = 1e-10,
+		                                    Real tol = PrecisionValues<Real>::IterativeSolverTolerance,
 		                                    int maxIter = 1000)
 		{
-			int n = A.RowNum();
+			int n = A.rows();
 			
 			// Dimension checks
-			if (A.ColNum() != n)
-				throw MatrixDimensionError("GaussSeidelSolver::Solve - matrix must be square", n, A.ColNum(), -1, -1);
+			if (A.cols() != n)
+				throw MatrixDimensionError("GaussSeidelSolver::Solve - matrix must be square", n, A.cols(), -1, -1);
 			if (b.size() != n)
 				throw MatrixDimensionError("GaussSeidelSolver::Solve - vector b dimension mismatch", n, n, b.size(), -1);
 			
-			// Check for zero diagonal elements
+			// Check for near-zero diagonal elements (tolerance-based)
+			Real maxDiag = Real{0};
+			for (int i = 0; i < n; i++) { Real mag = std::abs(A(i, i)); if (mag > maxDiag) maxDiag = mag; }
+			Real diagTol = maxDiag * std::numeric_limits<Real>::epsilon();
+			if (diagTol < std::numeric_limits<Real>::epsilon()) diagTol = std::numeric_limits<Real>::epsilon();
 			for (int i = 0; i < n; i++)
 			{
-				if (A(i, i) == 0.0)
-					throw SingularMatrixError("GaussSeidelSolver::Solve - zero diagonal element at row " + std::to_string(i));
+				if (std::abs(A(i, i)) < diagTol)
+					throw SingularMatrixError("GaussSeidelSolver::Solve - near-zero diagonal element at row " + std::to_string(i));
 			}
 			
 			// Initialize solution vector
@@ -355,7 +362,7 @@ namespace MML
 		 */
 		static Vector<Real> SolveSimple(const Matrix<Real>& A, 
 		                                 const Vector<Real>& b,
-		                                 Real tol = 1e-10,
+		                                 Real tol = PrecisionValues<Real>::IterativeSolverTolerance,
 		                                 int maxIter = 1000)
 		{
 			auto result = Solve(A, b, Vector<Real>(), tol, maxIter);
@@ -446,26 +453,30 @@ namespace MML
 		                                    const Vector<Real>& b,
 		                                    Real omega,
 		                                    const Vector<Real>& x0 = Vector<Real>(),
-		                                    Real tol = 1e-10,
+		                                    Real tol = PrecisionValues<Real>::IterativeSolverTolerance,
 		                                    int maxIter = 1000)
 		{
 			// Validate omega
 			if (omega <= 0.0 || omega >= 2.0)
 				throw NumericalMethodError("SORSolver::Solve - omega must be in (0, 2), got " + std::to_string(omega));
 			
-			int n = A.RowNum();
+			int n = A.rows();
 			
 			// Dimension checks
-			if (A.ColNum() != n)
-				throw MatrixDimensionError("SORSolver::Solve - matrix must be square", n, A.ColNum(), -1, -1);
+			if (A.cols() != n)
+				throw MatrixDimensionError("SORSolver::Solve - matrix must be square", n, A.cols(), -1, -1);
 			if (b.size() != n)
 				throw MatrixDimensionError("SORSolver::Solve - vector b dimension mismatch", n, n, b.size(), -1);
 			
-			// Check for zero diagonal elements
+			// Check for near-zero diagonal elements (tolerance-based)
+			Real maxDiag = Real{0};
+			for (int i = 0; i < n; i++) { Real mag = std::abs(A(i, i)); if (mag > maxDiag) maxDiag = mag; }
+			Real diagTol = maxDiag * std::numeric_limits<Real>::epsilon();
+			if (diagTol < std::numeric_limits<Real>::epsilon()) diagTol = std::numeric_limits<Real>::epsilon();
 			for (int i = 0; i < n; i++)
 			{
-				if (A(i, i) == 0.0)
-					throw SingularMatrixError("SORSolver::Solve - zero diagonal element at row " + std::to_string(i));
+				if (std::abs(A(i, i)) < diagTol)
+					throw SingularMatrixError("SORSolver::Solve - near-zero diagonal element at row " + std::to_string(i));
 			}
 			
 			// Initialize solution vector
@@ -527,10 +538,10 @@ namespace MML
 		static IterativeSolverResult SolveOptimal(const Matrix<Real>& A, 
 		                                           const Vector<Real>& b,
 		                                           const Vector<Real>& x0 = Vector<Real>(),
-		                                           Real tol = 1e-10,
+		                                           Real tol = PrecisionValues<Real>::IterativeSolverTolerance,
 		                                           int maxIter = 1000)
 		{
-			int n = A.RowNum();
+			int n = A.rows();
 			Real omega = 2.0 / (1.0 + std::sin(Constants::PI / n));
 			return Solve(A, b, omega, x0, tol, maxIter);
 		}
@@ -542,7 +553,7 @@ namespace MML
 		static Vector<Real> SolveSimple(const Matrix<Real>& A, 
 		                                 const Vector<Real>& b,
 		                                 Real omega,
-		                                 Real tol = 1e-10,
+		                                 Real tol = PrecisionValues<Real>::IterativeSolverTolerance,
 		                                 int maxIter = 1000)
 		{
 			auto result = Solve(A, b, omega, Vector<Real>(), tol, maxIter);

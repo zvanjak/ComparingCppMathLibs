@@ -6,22 +6,93 @@
 ///               LU and band diagonal decompositions for equation solving            ///
 ///                                                                                   ///
 ///  Copyright:   (c) 2024-2026 Zvonimir Vanjak                                       ///
-///  License:     Licensed under MML dual-license (see LICENSE.md)                    ///
-///               - Free for non-commercial use                                       ///
-///               - Commercial license available                                      ///
+///  License:     MIT License (see LICENSE.md)                                         ///
+///                                                                                   ///
 ///////////////////////////////////////////////////////////////////////////////////////////
 #if !defined  MML_LINEAR_ALG_DIRECT_H
 #define MML_LINEAR_ALG_DIRECT_H
 
-#include "MMLBase.h"
+#include <mml/MMLBase.h>
 
-#include "base/Vector.h"
-#include "base/Matrix.h"
-#include "base/MatrixBandDiag.h"
-#include "base/BaseUtils.h"
+#include <mml/base/Vector/Vector.h>
+#include <mml/base/Matrix/Matrix.h>
+#include <mml/base/Matrix/MatrixBandDiag.h>
+#include <mml/base/BaseUtils.h>
+#include <mml/base/AlgorithmTypes.h>
 
 namespace MML
 {
+	///////////////////////////////////////////////////////////////////////////////////////////
+	// LinearSolverConfig - Configuration for direct linear solver detailed APIs
+	///////////////////////////////////////////////////////////////////////////////////////////
+	struct LinearSolverConfig : public EvaluationConfigBase {
+		// Inherits: estimate_error, check_finite, exception_policy
+		// When estimate_error is true, computes residual norm ||Ax - b||
+	};
+
+	///////////////////////////////////////////////////////////////////////////////////////////
+	// LinearSolverResult - Result type for direct linear solver detailed APIs
+	///////////////////////////////////////////////////////////////////////////////////////////
+	template<typename Type>
+	struct LinearSolverResult : public EvaluationResultBase {
+		/// The computed solution vector x
+		Vector<Type> solution{};
+
+		/// Residual norm ||Ax - b|| (populated when config.estimate_error is true)
+		Real residual_norm = 0.0;
+	};
+
+	///////////////////////////////////////////////////////////////////////////////////////////
+	// LinearSolverDetail - Internal helpers for Detailed API execution
+	///////////////////////////////////////////////////////////////////////////////////////////
+	namespace LinearSolverDetail
+	{
+		/// Execute a linear solver Detailed operation with timing and exception handling.
+		template<typename ResultType, typename ComputeFn>
+		ResultType ExecuteLinearSolverDetailed(const char* algorithm_name,
+		                                      const LinearSolverConfig& config,
+		                                      ComputeFn&& compute)
+		{
+			auto execute = [&]() {
+				AlgorithmTimer timer;
+
+				ResultType result = MakeEvaluationSuccessResult<ResultType>(algorithm_name);
+
+				compute(result);
+
+				result.elapsed_time_ms = timer.elapsed_ms();
+				return result;
+			};
+
+			if (config.exception_policy == EvaluationExceptionPolicy::Propagate)
+				return execute();
+
+			try {
+				return execute();
+			}
+			catch (const SingularMatrixError& ex) {
+				return MakeEvaluationFailureResult<ResultType>(
+					AlgorithmStatus::SingularMatrix, ex.what(), algorithm_name);
+			}
+			catch (const MatrixNumericalError& ex) {
+				return MakeEvaluationFailureResult<ResultType>(
+					AlgorithmStatus::NumericalInstability, ex.what(), algorithm_name);
+			}
+			catch (const MatrixDimensionError& ex) {
+				return MakeEvaluationFailureResult<ResultType>(
+					AlgorithmStatus::InvalidInput, ex.what(), algorithm_name);
+			}
+			catch (const VectorDimensionError& ex) {
+				return MakeEvaluationFailureResult<ResultType>(
+					AlgorithmStatus::InvalidInput, ex.what(), algorithm_name);
+			}
+			catch (const std::exception& ex) {
+				return MakeEvaluationFailureResult<ResultType>(
+					AlgorithmStatus::AlgorithmSpecificFailure, ex.what(), algorithm_name);
+			}
+		}
+	} // namespace LinearSolverDetail
+
 	/// @brief Gauss-Jordan elimination solver for linear systems Ax=b
 	/// @tparam Type Numeric type (Real, Complex, etc.)
 	/// @note Uses full pivoting for numerical stability, O(n³) complexity
@@ -33,6 +104,7 @@ namespace MML
 		/// @brief Solve Ax=B with multiple right-hand sides (in-place)
 		/// @param a Coefficient matrix (modified in-place)
 		/// @param b Right-hand side matrix (solution on return)
+		/// @throws MatrixDimensionError if dimensions incompatible
 		/// @throws SingularMatrixError if matrix is singular
 		/// @throws MatrixNumericalError if pivot inverse is non-finite
 		static void SolveInPlace(Matrix<Type>& a, Matrix<Type>& b)
@@ -41,9 +113,28 @@ namespace MML
 			Real big;
 			Type dum, pivinv;
 
-			int n = a.RowNum();
-			int m = b.ColNum();
+			int n = a.rows();
+			int m = b.cols();
+			
+			// Dimension validation
+			if (a.rows() != a.cols())
+				throw MatrixDimensionError("GaussJordanSolver::SolveInPlace - matrix A must be square", a.rows(), a.cols(), -1, -1);
+			if (a.rows() == 0 || a.cols() == 0)
+				throw MatrixDimensionError("GaussJordanSolver::SolveInPlace - matrix A must be non-empty", a.rows(), a.cols(), -1, -1);
+			if (b.rows() == 0 || b.cols() == 0)
+				throw MatrixDimensionError("GaussJordanSolver::SolveInPlace - matrix B must be non-empty", a.rows(), a.cols(), b.rows(), b.cols());
+			if (a.rows() != b.rows())
+				throw MatrixDimensionError("GaussJordanSolver::SolveInPlace - A rows must match B rows", a.rows(), a.cols(), b.rows(), b.cols());
 			std::vector<int> indxc(n), indxr(n), ipiv(n);
+
+			// Compute infinity norm for norm-scaled singularity threshold
+			Real norm_a = 0.0;
+			for (int ii = 0; ii < n; ii++)
+				for (int jj = 0; jj < n; jj++)
+					if (Abs(a[ii][jj]) > norm_a)
+						norm_a = Abs(a[ii][jj]);
+			Real singularity_threshold = std::numeric_limits<Real>::epsilon() * norm_a * n;
+
 			for (j = 0; j < n; j++) ipiv[j] = 0;
 			for (i = 0; i < n; i++) {
 				big = 0.0;
@@ -66,15 +157,19 @@ namespace MML
 				indxr[i] = irow;
 				indxc[i] = icol;
 
-				if (a[icol][icol] == Real{ 0.0 })
-					throw SingularMatrixError("GaussJordanSolver::SolveInPlace - Singular Matrix");
+				if (Abs(a[icol][icol]) < singularity_threshold)
+					throw SingularMatrixError("GaussJordanSolver::SolveInPlace - Singular Matrix", Abs(a[icol][icol]));
 
 				pivinv = Real{ 1.0 } / a[icol][icol];
 				
-				// Check for non-finite pivot inverse (overflow from small pivot, Real types only)
+				// Check for non-finite pivot inverse (overflow from small pivot)
 				if constexpr (std::is_same_v<Type, Real>) {
 					if (std::isnan(pivinv) || std::isinf(pivinv))
 						throw MatrixNumericalError("Non-finite pivot inverse in Gauss-Jordan elimination");
+				} else {
+					Real mag = std::abs(pivinv);
+					if (std::isnan(mag) || std::isinf(mag))
+						throw MatrixNumericalError("Non-finite pivot inverse in Gauss-Jordan elimination (Complex)");
 				}
 				
 				a[icol][icol] = 1.0;
@@ -98,9 +193,18 @@ namespace MML
 		/// @brief Solve Ax=b for single right-hand side vector (in-place)
 		/// @param a Coefficient matrix (modified in-place)
 		/// @param b Right-hand side vector (solution on return)
+		/// @throws MatrixDimensionError if dimensions incompatible
 		/// @throws SingularMatrixError or MatrixNumericalError on failure
 		static void SolveInPlace(Matrix<Type>& a, Vector<Type>& b)
 		{
+			// Dimension validation
+			if (a.rows() != a.cols())
+				throw MatrixDimensionError("GaussJordanSolver::SolveInPlace - matrix must be square", a.rows(), a.cols(), -1, -1);
+			if (a.rows() != b.size())
+				throw MatrixDimensionError("GaussJordanSolver::SolveInPlace - matrix rows must match vector size", a.rows(), a.cols(), b.size(), -1);
+			if (b.size() == 0)
+				throw MatrixDimensionError("GaussJordanSolver::SolveInPlace - vector must be non-empty", a.rows(), a.cols(), b.size(), -1);
+			
 			auto bmat = Utils::ColumnMatrixFromVector(b);
 			SolveInPlace(a, bmat);
 			b = bmat.VectorFromColumn(0);
@@ -110,9 +214,18 @@ namespace MML
 		/// @param a Coefficient matrix (modified in-place)
 		/// @param b Right-hand side vector (not modified)
 		/// @return Solution vector x
+		/// @throws MatrixDimensionError if dimensions incompatible
 		/// @throws SingularMatrixError or MatrixNumericalError on failure
 		static Vector<Type> Solve(Matrix<Type>& a, const Vector<Type>& b)
 		{
+			// Dimension validation
+			if (a.rows() != a.cols())
+				throw MatrixDimensionError("GaussJordanSolver::Solve - matrix must be square", a.rows(), a.cols(), -1, -1);
+			if (a.rows() != b.size())
+				throw MatrixDimensionError("GaussJordanSolver::Solve - matrix rows must match vector size", a.rows(), a.cols(), b.size(), -1);
+			if (b.size() == 0)
+				throw MatrixDimensionError("GaussJordanSolver::Solve - vector must be non-empty", a.rows(), a.cols(), b.size(), -1);
+			
 			Matrix<Type> bmat = Utils::ColumnMatrixFromVector(b);
 			SolveInPlace(a, bmat);
 			return bmat.VectorFromColumn(0);
@@ -126,14 +239,14 @@ namespace MML
 		/// @throws SingularMatrixError if matrix is singular
 		static Vector<Type> SolveConst(const Matrix<Type>& a, const Vector<Type>& b)
 		{
-			if (a.RowNum() != a.ColNum())
-				throw MatrixDimensionError("GaussJordanSolver::SolveConst - matrix must be square", a.RowNum(), a.ColNum(), -1, -1);
-			if (a.RowNum() != b.size())
-				throw MatrixDimensionError("GaussJordanSolver::SolveConst - matrix and vector must have same size", a.RowNum(), a.ColNum(), b.size(), -1);
+			if (a.rows() != a.cols())
+				throw MatrixDimensionError("GaussJordanSolver::SolveConst - matrix must be square", a.rows(), a.cols(), -1, -1);
+			if (a.rows() != b.size())
+				throw MatrixDimensionError("GaussJordanSolver::SolveConst - matrix and vector must have same size", a.rows(), a.cols(), b.size(), -1);
 			if (b.size() == 0)
-				throw MatrixDimensionError("GaussJordanSolver::SolveConst - vector must be non-empty", a.RowNum(), a.ColNum(), b.size(), -1);
-			if (a.RowNum() == 0 || a.ColNum() == 0 )
-				throw MatrixDimensionError("GaussJordanSolver::SolveConst - matrix must be non-empty", a.RowNum(), a.ColNum(), -1, -1);
+				throw MatrixDimensionError("GaussJordanSolver::SolveConst - vector must be non-empty", a.rows(), a.cols(), b.size(), -1);
+			if (a.rows() == 0 || a.cols() == 0 )
+				throw MatrixDimensionError("GaussJordanSolver::SolveConst - matrix must be non-empty", a.rows(), a.cols(), -1, -1);
 
 			Matrix<Type> mat(a);
 			Matrix<Type> bmat = Utils::ColumnMatrixFromVector(b);
@@ -152,8 +265,6 @@ namespace MML
 	{
 	private:
 		int _n;
-		// Note: _refOrig removed - was unused and created dangling reference risk
-		// The LU decomposition is stored in _lu (copy of input matrix)
 
 		Matrix<Type> _lu;
 		std::vector<int> _indx;
@@ -162,19 +273,26 @@ namespace MML
 	public:
 		/// @brief Constructor - performs LU decomposition with partial pivoting
 		/// @param inMatRef Coefficient matrix (copied internally, temporaries safe)
+		/// @throws MatrixDimensionError if matrix is not square or is empty
 		/// @throws SingularMatrixError if matrix is singular
 		/// @throws MatrixNumericalError if non-finite values detected
 		/// @note Uses partial pivoting with row interchanges for stability
 		LUSolver(const Matrix<Type>& inMatRef) 
-			: _n(inMatRef.RowNum()), _lu(inMatRef), _indx(_n)
+			: _n(inMatRef.rows()), _lu(inMatRef), _indx(_n)
 		{
+			// Dimension validation
+			if (inMatRef.rows() != inMatRef.cols())
+				throw MatrixDimensionError("LUSolver::ctor - matrix must be square", inMatRef.rows(), inMatRef.cols(), -1, -1);
+			if (inMatRef.rows() == 0)
+				throw MatrixDimensionError("LUSolver::ctor - matrix must be non-empty", 0, 0, -1, -1);
 			int i, imax, j, k;
 			Real big, temp;
 			Type temp2;
 			Vector<Type> vv(_n);
+			std::vector<Real> rowScales(_n);
 			
 			_d = 1.0;
-			// finding biggest element in each row, and saving its invers in vv[]
+			// finding biggest element in each row, and saving its inverse in vv[]
 			for (i = 0; i < _n; i++) 
 			{
 				big = 0.0;
@@ -189,8 +307,9 @@ namespace MML
 				}
 				
 				if (big == 0.0)
-					throw SingularMatrixError("LUSolver::ctor - Singular Matrix");
+					throw SingularMatrixError("LUSolver::ctor - Singular Matrix (zero row)");
 
+				rowScales[i] = big;
 				vv[i] = 1.0 / big;
 			}
 
@@ -217,21 +336,27 @@ namespace MML
 						_lu[k][j] = temp2;
 					}
 					_d = -_d;
-					vv[imax] = vv[k];
+					std::swap(vv[imax], vv[k]);
+					std::swap(rowScales[imax], rowScales[k]);
 				}
 
 				_indx[k] = imax;
-				if (_lu[k][k] == Real{ 0.0 }) 
-					throw SingularMatrixError("LUSolver::ctor - Singular Matrix");
+				const Real singularityThreshold = std::numeric_limits<Real>::epsilon() * rowScales[k] * _n;
+				if (Abs(_lu[k][k]) <= singularityThreshold)
+					throw SingularMatrixError("LUSolver::ctor - Singular Matrix", Abs(_lu[k][k]));
 				
 				for (i = k + 1; i < _n; i++) 
 				{
 					temp2 = _lu[i][k] /= _lu[k][k];
 					
-					// Check for non-finite multiplier (can happen from overflow/underflow, Real types only)
+					// Check for non-finite multiplier (can happen from overflow/underflow)
 					if constexpr (std::is_same_v<Type, Real>) {
 						if (std::isnan(temp2) || std::isinf(temp2))
 							throw MatrixNumericalError("Non-finite multiplier in LU decomposition");
+					} else {
+						Real mag = std::abs(temp2);
+						if (std::isnan(mag) || std::isinf(mag))
+							throw MatrixNumericalError("Non-finite multiplier in LU decomposition (Complex)");
 					}
 					
 					for (j = k + 1; j < _n; j++)
@@ -248,13 +373,13 @@ namespace MML
 		{
 			int i, j;
 
-			int n = matRHS.RowNum();
-			int m = matRHS.ColNum();
+			int n = matRHS.rows();
+			int m = matRHS.cols();
 
-			if (matRHS.RowNum() != _n)
-				throw MatrixDimensionError("LUSolver::Solve - RHS row dimension mismatch", _n, m, matRHS.RowNum(), m);
-			if (outSol.RowNum() != _n || outSol.ColNum() != m)
-				throw MatrixDimensionError("LUSolver::Solve - output dimension mismatch", _n, m, outSol.RowNum(), outSol.ColNum());
+			if (matRHS.rows() != _n)
+				throw MatrixDimensionError("LUSolver::Solve - RHS row dimension mismatch", _n, m, matRHS.rows(), m);
+			if (outSol.rows() != _n || outSol.cols() != m)
+				throw MatrixDimensionError("LUSolver::Solve - output dimension mismatch", _n, m, outSol.rows(), outSol.cols());
 
 			Vector<Type> xx(n);
 
@@ -272,7 +397,8 @@ namespace MML
 
 		// solving for a given RHS vector
 		// while using the LU decomposition already performed in the constructor
-		bool Solve(const Vector<Type>& b, Vector<Type>& x)
+		/// @throws VectorDimensionError if b or x size differs from the system size
+		void Solve(const Vector<Type>& b, Vector<Type>& x)
 		{
 			// _lu, _n, and _indx are not modified by this routine
 			// and can be left in place for successive calls with different right-hand sides b. This routine takes
@@ -282,7 +408,7 @@ namespace MML
 			Type sum;
 
 			if (b.size() != _n || x.size() != _n)
-				return false;
+				throw VectorDimensionError("LUSolver::Solve - b and x must match system size", b.size(), _n);
 
 			for (i = 0; i < _n; i++)
 				x[i] = b[i];
@@ -305,16 +431,13 @@ namespace MML
 					sum -= _lu[i][j] * x[j];
 				x[i] = sum / _lu[i][i];
 			}
-			return true;
 		}
 
 		Vector<Type> Solve(const Vector<Type>& b)
 		{
 			Vector<Type> x(b.size());
-			if (Solve(b, x) == true)
-				return x;
-			else
-				throw VectorDimensionError("LUDecompositionSolver::Solve - bad sizes", b.size(), _n);
+			Solve(b, x);
+			return x;
 		}
 
 		/// @brief Compute matrix inverse using stored LU decomposition
@@ -337,6 +460,12 @@ namespace MML
 				dd = dd * _lu[i][i];
 			return dd;
 		}
+
+		/// @brief Access the combined LU storage: L (unit diagonal implicit) below, U on and above the diagonal
+		const Matrix<Type>& GetDecomposition() const { return _lu; }
+
+		/// @brief Access the pivot swap record: indx[k] = row swapped with row k during elimination step k
+		const std::vector<int>& GetPivotIndices() const { return _indx; }
 	};
 
 
@@ -356,26 +485,41 @@ namespace MML
 	public:
 		/// @brief Constructor - performs LU decomposition in-place on input matrix
 		/// @param inMatRef Coefficient matrix (modified in-place!)
+		/// @throws MatrixDimensionError if matrix is not square or is empty
 		/// @throws SingularMatrixError if matrix is singular
 		/// @warning Matrix is modified during decomposition - original data destroyed
 		LUSolverInPlace(Matrix<Type>& inMatRef)
-			: _n(inMatRef.RowNum()), _lu(inMatRef), _indx(_n)
+			: _n(inMatRef.rows()), _lu(inMatRef), _indx(_n)
 		{
-			const Real TINY = 1.0e-40;
+			// Dimension validation
+			if (inMatRef.rows() != inMatRef.cols())
+				throw MatrixDimensionError("LUSolverInPlace::ctor - matrix must be square", inMatRef.rows(), inMatRef.cols(), -1, -1);
+			if (inMatRef.rows() == 0)
+				throw MatrixDimensionError("LUSolverInPlace::ctor - matrix must be non-empty", 0, 0, -1, -1);
+			
+			// Input validation: check for NaN/Inf
+			for (int ii = 0; ii < _n; ii++)
+				for (int jj = 0; jj < _n; jj++)
+					if (!std::isfinite(static_cast<Real>(Abs(inMatRef(ii, jj)))))
+						throw ArgumentError("LUSolverInPlace::ctor - matrix contains NaN or Inf");
+
 			int i, imax, j, k;
 			Real big, temp;
 			Type temp2;
 			Vector<Type> vv(_n);
+			Real norm_a = 0.0;
 			_d = 1.0;
 			for (i = 0; i < _n; i++) {
 				big = 0.0;
 				for (j = 0; j < _n; j++)
 					if ((temp = Abs(_lu[i][j])) > big) big = temp;
 				if (big == 0.0)
-					throw SingularMatrixError("LUDecompositionSolver::ctor - Singular Matrix");
+					throw SingularMatrixError("LUSolverInPlace::ctor - Singular Matrix (zero row)");
 
+				if (big > norm_a) norm_a = big;
 				vv[i] = 1.0 / big;
 			}
+			Real singularity_threshold = std::numeric_limits<Real>::epsilon() * norm_a * _n;
 			for (k = 0; k < _n; k++) {
 				big = 0.0;
 				imax = k;
@@ -396,8 +540,8 @@ namespace MML
 					vv[imax] = vv[k];
 				}
 				_indx[k] = imax;
-				if (_lu[k][k] == Real{ 0.0 })
-					_lu[k][k] = TINY;
+				if (Abs(_lu[k][k]) < singularity_threshold)
+					throw SingularMatrixError("LUSolverInPlace::ctor - Singular Matrix", Abs(_lu[k][k]));
 
 				for (i = k + 1; i < _n; i++) {
 					temp2 = _lu[i][k] /= _lu[k][k];
@@ -416,11 +560,11 @@ namespace MML
 		{
 			int i, j;
 
-			int n = matRHS.RowNum();
-			int m = matRHS.ColNum();
+			int n = matRHS.rows();
+			int m = matRHS.cols();
 
-			if (matRHS.RowNum() != _n)
-				throw MatrixDimensionError("LUSolver::Solve - RHS row dimension mismatch", _n, m, matRHS.RowNum(), m);
+			if (matRHS.rows() != _n)
+				throw MatrixDimensionError("LUSolver::Solve - RHS row dimension mismatch", _n, m, matRHS.rows(), m);
 
 			Matrix<Type> outSol(n, m);
 			Vector<Type> xx(n);
@@ -442,10 +586,10 @@ namespace MML
 		/// @brief Solve Ax=b using in-place LU decomposition
 		/// @param b Right-hand side vector
 		/// @param x Solution vector (output)
-		/// @return true if successful, false if dimensions incompatible
+		/// @throws VectorDimensionError if dimensions incompatible
 		// solving for a given RHS vector
 		// while using the LU decomposition already performed in the constructor
-		bool Solve(const Vector<Type>& b, Vector<Type>& x)
+		void Solve(const Vector<Type>& b, Vector<Type>& x)
 		{
 			// _lu, _n, and _indx are not modified by this routine
 			// and can be left in place for successive calls with different right-hand sides b. This routine takes
@@ -455,7 +599,7 @@ namespace MML
 			Type sum;
 
 			if (b.size() != _n || x.size() != _n)
-				return false;
+				throw VectorDimensionError("LUSolverInPlace::Solve - b and x must match system size", b.size(), _n);
 
 			for (i = 0; i < _n; i++)
 				x[i] = b[i];
@@ -478,7 +622,6 @@ namespace MML
 					sum -= _lu[i][j] * x[j];
 				x[i] = sum / _lu[i][i];
 			}
-			return true;
 		}
 
 		/// @brief Solve Ax=b and return solution vector using in-place LU
@@ -488,10 +631,8 @@ namespace MML
 		Vector<Type> Solve(const Vector<Type>& b)
 		{
 			Vector<Type> x(b.size());
-			if (Solve(b, x) == true)
-				return x;
-			else
-				throw VectorDimensionError("LUDecompositionSolver::Solve - bad sizes", b.size(), _n);
+			Solve(b, x);
+			return x;
 		}
 	};
 
@@ -542,22 +683,26 @@ namespace MML
 			  _al(_n, _m1),
 			  _indx(_n)
 		{
-			const Real TINY = 1.0e-40;
 			int mm = _m1 + _m2 + 1;
 			
-			// Copy band diagonal matrix to working storage
+			// Copy band diagonal matrix to working storage and compute matrix norm
 			// _au stores the upper triangle with potential fill-in from pivoting
+			Real norm_a = 0.0;
 			for (int i = 0; i < _n; i++)
 			{
+				Real row_sum = 0.0;
 				for (int j = 0; j < mm; j++)
 				{
 					int col = j - _m1 + i;
-					if (col >= 0 && col < _n)
+					if (col >= 0 && col < _n) {
 						_au[i][j] = a(i, col);
-					else
+						row_sum += Abs(_au[i][j]);
+					} else
 						_au[i][j] = 0.0;
 				}
+				if (row_sum > norm_a) norm_a = row_sum;
 			}
+			Real singularity_threshold = std::numeric_limits<Real>::epsilon() * norm_a * _n;
 			
 			_d = 1.0;
 			int l = _m1;
@@ -593,8 +738,8 @@ namespace MML
 				
 				_indx[k] = i + 1;  // Store 1-based index for compatibility
 				
-				if (dum == 0.0)
-					_au[k][0] = TINY;  // Matrix is singular but proceed with tiny pivot
+				if (Abs(dum) < singularity_threshold)
+					throw SingularMatrixError("BandDiagonalSolver::ctor - Singular Matrix", Abs(dum));
 				
 				// Interchange rows if necessary
 				if (i != k)
@@ -620,12 +765,12 @@ namespace MML
 		 * @brief Solve the system Ax = b using the stored LU decomposition
 		 * @param b Right-hand side vector
 		 * @param x Solution vector (output)
-		 * @return true if solve succeeded, false if dimension mismatch
+		 * @throws VectorDimensionError if dimension mismatch
 		 */
-		bool Solve(const Vector<Real>& b, Vector<Real>& x) const
+		void Solve(const Vector<Real>& b, Vector<Real>& x) const
 		{
 			if (b.size() != static_cast<size_t>(_n) || x.size() != static_cast<size_t>(_n))
-				return false;
+				throw VectorDimensionError("BandDiagonalSolver::Solve - b and x must match system size", b.size(), _n);
 
 			int mm = _m1 + _m2 + 1;
 			int l = _m1;
@@ -657,8 +802,6 @@ namespace MML
 				x[i] = dum / _au[i][0];
 				if (l < mm) l++;
 			}
-			
-			return true;
 		}
 
 		/**
@@ -670,10 +813,8 @@ namespace MML
 		Vector<Real> Solve(const Vector<Real>& b) const
 		{
 			Vector<Real> x(_n);
-			if (Solve(b, x))
-				return x;
-			else
-				throw VectorDimensionError("BandDiagonalSolver::Solve - dimension mismatch", b.size(), _n);
+			Solve(b, x);
+			return x;
 		}
 
 		/**
@@ -683,14 +824,14 @@ namespace MML
 		 */
 		Matrix<Real> Solve(const Matrix<Real>& B) const
 		{
-			if (B.RowNum() != _n)
+			if (B.rows() != _n)
 				throw MatrixDimensionError("BandDiagonalSolver::Solve - row count mismatch", 
-				                          B.RowNum(), B.ColNum(), _n, -1);
+				                          B.rows(), B.cols(), _n, -1);
 			
-			Matrix<Real> X(_n, B.ColNum());
+			Matrix<Real> X(_n, B.cols());
 			Vector<Real> b(_n), x(_n);
 			
-			for (int j = 0; j < B.ColNum(); j++)
+			for (int j = 0; j < B.cols(); j++)
 			{
 				for (int i = 0; i < _n; i++)
 					b[i] = B[i][j];
@@ -733,56 +874,98 @@ namespace MML
 	};
 
 
-	/// @brief Cholesky decomposition solver for symmetric positive-definite matrices
+	/// @brief Cholesky decomposition solver for self-adjoint positive-definite matrices
 	/// @tparam Type Numeric type (Real, Complex, etc.)
-	/// @note Decomposes A=LLᵀ where L is lower triangular (Cholesky factor)
+	/// @note Decomposes A=LL* where L is lower triangular (Cholesky factor)
 	/// @note Complexity: O(n³/3) decomposition (half of LU), O(n²) per solve
-	/// @warning Only works for symmetric positive-definite matrices
-	template<class Type>
+	/// @warning Only works for symmetric/Hermitian positive-definite matrices
+	template<MMLScalar Type>
 	class CholeskySolver
 	{
-	public:
+	private:
+		using Magnitude = decltype(std::abs(Type{}));
+
 		int n;
 		Matrix<Type> el;
 
+		static Type Conjugate(const Type& value)
+		{
+			if constexpr (MMLComplex<Type>)
+				return std::conj(value);
+			else
+				return value;
+		}
+
+		static Magnitude RealPart(const Type& value)
+		{
+			if constexpr (MMLComplex<Type>)
+				return value.real();
+			else
+				return value;
+		}
+
+		static Magnitude ImaginaryMagnitude(const Type& value)
+		{
+			if constexpr (MMLComplex<Type>)
+				return std::abs(value.imag());
+			else
+				return Magnitude{};
+		}
+
 	public:
-		/// @brief Constructor - performs Cholesky decomposition A=LLᵀ
-		/// @param a Positive-definite symmetric matrix (only upper triangle needed)
+		/// @brief Access the lower-triangular Cholesky factor L.
+		const Matrix<Type>& L() const { return el; }
+		/// @brief Constructor - performs Cholesky decomposition A=LL*
+		/// @param a Positive-definite symmetric or Hermitian matrix
+		/// @throws MatrixDimensionError if matrix is not square or is empty
 		/// @throws SingularMatrixError if matrix is not positive definite
 		/// @note Cholesky factor L stored in lower triangle of el
-		CholeskySolver(const Matrix<Type>& a) : n(a.RowNum()), el(a)
+		CholeskySolver(const Matrix<Type>& a,
+			Magnitude tolerance = PrecisionValues<Magnitude>::IsMatrixSymmetricTolerance)
+			: n(a.rows()), el(a)
 		{
-			// Perform Cholesky decomposition
-			for (int i = 0; i < n; i++)
-			{
-				for (int j = i; j < n; j++)
-				{
-					Type sum = el[i][j];
-					
-					// Subtract contributions from previous columns
-					for (int k = 0; k < i; k++)
-						sum -= el[i][k] * el[j][k];
-					
-					if (i == j)
-					{
-						// Diagonal element
-						if (sum <= 0.0)
+			if (a.rows() != a.cols())
+				throw MatrixDimensionError("CholeskySolver::ctor - matrix must be square", a.rows(), a.cols(), -1, -1);
+			if (a.rows() == 0)
+				throw MatrixDimensionError("CholeskySolver::ctor - matrix must be non-empty", 0, 0, -1, -1);
+			if (!std::isfinite(tolerance) || tolerance < Magnitude{})
+				throw DomainError("CholeskySolver::ctor - tolerance must be finite and nonnegative");
+
+			Magnitude scale{1};
+			for (int row = 0; row < n; ++row)
+				for (int col = 0; col < n; ++col)
+					scale = std::max(scale, static_cast<Magnitude>(std::abs(a[row][col])));
+			const Magnitude hermitianThreshold = tolerance * (Magnitude{1} + scale);
+			for (int row = 0; row < n; ++row) {
+				if (ImaginaryMagnitude(a[row][row]) > hermitianThreshold)
+					throw MatrixDimensionError("CholeskySolver::ctor - matrix must be Hermitian", n, n, -1, -1);
+				for (int col = row + 1; col < n; ++col)
+					if (std::abs(a[row][col] - Conjugate(a[col][row])) > hermitianThreshold)
+						throw MatrixDimensionError("CholeskySolver::ctor - matrix must be Hermitian", n, n, -1, -1);
+			}
+
+			const Magnitude pivotTolerance = std::numeric_limits<Magnitude>::epsilon() * scale * static_cast<Magnitude>(n * 8);
+			for (int row = 0; row < n; ++row) {
+				for (int col = 0; col <= row; ++col) {
+					Type sum = (a[row][col] + Conjugate(a[col][row])) / Type{2};
+					for (int index = 0; index < col; ++index)
+						sum -= el[row][index] * Conjugate(el[col][index]);
+
+					if (row == col) {
+						const Magnitude pivot = RealPart(sum);
+						if (ImaginaryMagnitude(sum) > pivotTolerance || pivot <= pivotTolerance)
 							throw SingularMatrixError("CholeskySolver: Matrix is not positive definite");
-						
-						el[i][i] = std::sqrt(sum);
+						el[row][col] = Type{std::sqrt(pivot)};
 					}
-					else
-					{
-						// Off-diagonal element
-						el[j][i] = sum / el[i][i];
+					else {
+						el[row][col] = sum / el[col][col];
 					}
 				}
 			}
-			
-			// Zero out upper triangle (keeping only lower triangular L)
+
 			for (int i = 0; i < n; i++)
 				for (int j = i + 1; j < n; j++)
-					el[i][j] = 0.0;
+					el[i][j] = Type{};
 		}
 		
 		/// @brief Solve Ax=b using Cholesky decomposition (forward/backward substitution)
@@ -812,13 +995,13 @@ namespace MML
 				x[i] = sum / el[i][i];
 			}
 			
-			// Backward substitution: solve L^T*x = y for x
+			// Backward substitution: solve L^*x = y for x
 			for (int i = n - 1; i >= 0; i--)
 			{
 				Type sum = x[i];
 				for (int k = i + 1; k < n; k++)
-					sum -= el[k][i] * x[k];
-				x[i] = sum / el[i][i];
+					sum -= Conjugate(el[k][i]) * x[k];
+				x[i] = sum / Conjugate(el[i][i]);
 			}
 		}
 		
@@ -871,6 +1054,99 @@ namespace MML
 			return 2.0 * sum;
 		}
 	};
+
+	///////////////////////////////////////////////////////////////////////////////////////////
+	// Free SolveDetailed functions - full workflow (decompose + solve) with structured results
+	///////////////////////////////////////////////////////////////////////////////////////////
+
+	/// @brief Gauss-Jordan solve with full diagnostics
+	/// @return LinearSolverResult with solution vector, status, timing, and optional residual
+	template<typename Type>
+	LinearSolverResult<Type> GaussJordanSolveDetailed(
+		const Matrix<Type>& A, const Vector<Type>& b,
+		const LinearSolverConfig& config = {})
+	{
+		using ResultType = LinearSolverResult<Type>;
+		return LinearSolverDetail::ExecuteLinearSolverDetailed<ResultType>(
+			"GaussJordanSolver", config,
+			[&](ResultType& result) {
+				result.solution = GaussJordanSolver<Type>::SolveConst(A, b);
+				result.function_evaluations = A.rows() * A.rows() * A.rows(); // O(n³)
+
+				if (config.estimate_error) {
+					// Compute residual norm ||Ax - b||
+					Vector<Type> residual = A * result.solution - b;
+					result.residual_norm = residual.NormL2();
+				}
+			});
+	}
+
+	/// @brief LU decomposition solve with full diagnostics
+	/// @return LinearSolverResult with solution vector, status, timing, and optional residual
+	template<typename Type>
+	LinearSolverResult<Type> LUSolveDetailed(
+		const Matrix<Type>& A, const Vector<Type>& b,
+		const LinearSolverConfig& config = {})
+	{
+		using ResultType = LinearSolverResult<Type>;
+		return LinearSolverDetail::ExecuteLinearSolverDetailed<ResultType>(
+			"LUSolver", config,
+			[&](ResultType& result) {
+				LUSolver<Type> solver(A);
+				result.solution = solver.Solve(b);
+				result.function_evaluations = A.rows() * A.rows() * A.rows(); // O(n³) decomp + O(n²) solve
+
+				if (config.estimate_error) {
+					Vector<Type> residual = A * result.solution - b;
+					result.residual_norm = residual.NormL2();
+				}
+			});
+	}
+
+	/// @brief Cholesky decomposition solve with full diagnostics (symmetric positive-definite)
+	/// @return LinearSolverResult with solution vector, status, timing, and optional residual
+	template<typename Type>
+	LinearSolverResult<Type> CholeskySolveDetailed(
+		const Matrix<Type>& A, const Vector<Type>& b,
+		const LinearSolverConfig& config = {})
+	{
+		using ResultType = LinearSolverResult<Type>;
+		return LinearSolverDetail::ExecuteLinearSolverDetailed<ResultType>(
+			"CholeskySolver", config,
+			[&](ResultType& result) {
+				CholeskySolver<Type> solver(A);
+				result.solution = solver.Solve(b);
+				result.function_evaluations = A.rows() * A.rows() * A.rows() / 3; // O(n³/3)
+
+				if (config.estimate_error) {
+					Vector<Type> residual = A * result.solution - b;
+					result.residual_norm = residual.NormL2();
+				}
+			});
+	}
+
+	/// @brief Band diagonal solve with full diagnostics
+	/// @return LinearSolverResult with solution vector, status, timing, and optional residual
+	inline LinearSolverResult<Real> BandDiagonalSolveDetailed(
+		const BandDiagonalMatrix& A, const Vector<Real>& b,
+		const LinearSolverConfig& config = {})
+	{
+		using ResultType = LinearSolverResult<Real>;
+		return LinearSolverDetail::ExecuteLinearSolverDetailed<ResultType>(
+			"BandDiagonalSolver", config,
+			[&](ResultType& result) {
+				BandDiagonalSolver solver(A);
+				result.solution = solver.Solve(b);
+				int n = A.GetDimension();
+				int m = A.GetLowerBandwidth() + A.GetUpperBandwidth() + 1;
+				result.function_evaluations = n * m * m; // O(n*m²)
+
+				if (config.estimate_error) {
+					Vector<Real> residual = A * result.solution - b;
+					result.residual_norm = residual.NormL2();
+				}
+			});
+	}
 
 } // namespace MML
 

@@ -7,11 +7,11 @@
 ///  @details   Part of the MML Computational Geometry module
 /////////////////////////////////////////////////////////////////////////////////////////
 
-#include "mml/MMLBase.h"
-#include "mml/base/Geometry/Geometry2D.h"
-#include "mml/base/VectorN.h"
-#include "mml/algorithms/CompGeometry/CompGeometryTypes.h"
-#include "mml/algorithms/CompGeometry/Triangulation.h"
+#include <mml/MMLBase.h>
+#include <mml/base/Geometry/Geometry2D.h>
+#include <mml/base/Vector/VectorN.h>
+#include <mml/algorithms/CompGeometry/CompGeometryBase.h>
+#include <mml/algorithms/CompGeometry/Triangulation.h>
 
 #include <algorithm>
 #include <cmath>
@@ -237,7 +237,8 @@ private:
 /// @details Constructs Voronoi diagram as the dual of Delaunay triangulation
 //////////////////////////////////////////////////////////////////////////////////////////
 class Voronoi {
-	static constexpr Real EPSILON = 1e-10;
+	// Use centralized geometry epsilon from Constants
+	static constexpr Real EPSILON = Constants::GEOMETRY_EPSILON;
 
 public:
 	/// @brief Compute Voronoi diagram from a set of points

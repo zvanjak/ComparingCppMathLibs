@@ -5,14 +5,14 @@
 ///  Description: Type inference and value parsing utilities for data loading        ///
 ///                                                                                   ///
 ///  Copyright:   (c) 2024-2026 Zvonimir Vanjak                                       ///
-///  License:     Licensed under MML dual-license (see LICENSE.md)                    ///
-///               - Free for non-commercial use                                       ///
-///               - Commercial license available                                      ///
+///  License:     MIT License (see LICENSE.md)                                         ///
+///                                                                                   ///
 ///////////////////////////////////////////////////////////////////////////////////////////
 #if !defined MML_DATA_LOADER_PARSING_H
 #define MML_DATA_LOADER_PARSING_H
 
-#include "tools/data_loader/DataLoaderTypes.h"
+#include <mml/tools/data_loader/DataLoaderTypes.h>
+#include <mml/tools/CsvUtils.h>
 
 #include <algorithm>
 #include <cctype>
@@ -33,9 +33,9 @@ namespace MML {
 			if (values.empty()) return ColumnType::STRING;
 
 			// Count type matches
-			int intCount = 0, realCount = 0, boolCount = 0;
-			int dateCount = 0, timeCount = 0, dateTimeCount = 0;
-			int missingCount = 0;
+			size_t intCount = 0, realCount = 0, boolCount = 0;
+			size_t dateCount = 0, timeCount = 0, dateTimeCount = 0;
+			size_t missingCount = 0;
 
 			// Patterns
 			std::regex intPattern(R"(^[-+]?\d+$)");
@@ -89,18 +89,18 @@ namespace MML {
 				}
 			}
 
-			int totalNonMissing = static_cast<int>(values.size()) - missingCount;
+			size_t totalNonMissing = values.size() - missingCount;
 			if (totalNonMissing == 0) return ColumnType::STRING;
 
 			// Determine type based on majority
 			double threshold = 0.9;  // 90% match required
 
-			if (dateTimeCount >= threshold * totalNonMissing) return ColumnType::DATETIME;
-			if (dateCount >= threshold * totalNonMissing) return ColumnType::DATE;
-			if (timeCount >= threshold * totalNonMissing) return ColumnType::TIME;
-			if (boolCount >= threshold * totalNonMissing) return ColumnType::BOOL;
-			if (intCount >= threshold * totalNonMissing) return ColumnType::INT;
-			if ((intCount + realCount) >= threshold * totalNonMissing) return ColumnType::REAL;
+			if (dateTimeCount >= threshold * static_cast<double>(totalNonMissing)) return ColumnType::DATETIME;
+			if (dateCount >= threshold * static_cast<double>(totalNonMissing)) return ColumnType::DATE;
+			if (timeCount >= threshold * static_cast<double>(totalNonMissing)) return ColumnType::TIME;
+			if (boolCount >= threshold * static_cast<double>(totalNonMissing)) return ColumnType::BOOL;
+			if (intCount >= threshold * static_cast<double>(totalNonMissing)) return ColumnType::INT;
+			if ((intCount + realCount) >= threshold * static_cast<double>(totalNonMissing)) return ColumnType::REAL;
 
 			return ColumnType::STRING;
 		}
@@ -108,6 +108,14 @@ namespace MML {
 		/////////////////////////////////////////////////////////////////////////////////////
 		///                              VALUE PARSING                                     ///
 		/////////////////////////////////////////////////////////////////////////////////////
+
+		/// @brief Result of parsing a string value to a typed value
+		enum class ParseResult {
+			Parsed,   ///< Successfully parsed to target type
+			Missing,  ///< Value was empty or a recognized missing-value sentinel
+			Invalid   ///< Value was present but could not be parsed as the target type
+		};
+
 		/// @brief Parse a string value to the target type
 		/// @param value String value to parse
 		/// @param targetType Target column type
@@ -115,8 +123,8 @@ namespace MML {
 		/// @param[out] intOut Integer output (if INT type)
 		/// @param[out] boolOut Boolean output (if BOOL type)
 		/// @param[out] stringOut String output (if STRING/DATE/TIME type)
-		/// @return true if parsing succeeded, false if value should be marked as missing
-		inline bool ParseValue(const std::string& value, ColumnType targetType,
+		/// @return ParseResult indicating success, missing value, or parse failure
+		inline ParseResult ParseValue(const std::string& value, ColumnType targetType,
 		                       Real& realOut, int& intOut, bool& boolOut, std::string& stringOut) {
 			std::string trimmed = value;
 			trimmed.erase(0, trimmed.find_first_not_of(" \t\r\n"));
@@ -124,43 +132,43 @@ namespace MML {
 				trimmed.erase(trimmed.find_last_not_of(" \t\r\n") + 1);
 
 			if (IsMissingValue(trimmed))
-				return false;
+				return ParseResult::Missing;
 
 			try {
 				switch (targetType) {
 					case ColumnType::REAL: {
 						realOut = std::stod(trimmed);
-						return true;
+						return ParseResult::Parsed;
 					}
 					case ColumnType::INT: {
 						intOut = std::stoi(trimmed);
-						return true;
+						return ParseResult::Parsed;
 					}
 					case ColumnType::BOOL: {
 						std::string lower = trimmed;
 						std::transform(lower.begin(), lower.end(), lower.begin(), ::tolower);
 						if (lower == "true" || lower == "yes" || lower == "t" || lower == "y" || lower == "1") {
 							boolOut = true;
-							return true;
+							return ParseResult::Parsed;
 						}
 						if (lower == "false" || lower == "no" || lower == "f" || lower == "n" || lower == "0") {
 							boolOut = false;
-							return true;
+							return ParseResult::Parsed;
 						}
-						return false;
+						return ParseResult::Invalid;
 					}
 					case ColumnType::STRING:
 					case ColumnType::DATE:
 					case ColumnType::TIME:
 					case ColumnType::DATETIME:
 						stringOut = trimmed;
-						return true;
+						return ParseResult::Parsed;
 					default:
-						return false;
+						return ParseResult::Invalid;
 				}
 			}
 			catch (...) {
-				return false;  // Parse error -> missing
+				return ParseResult::Invalid;  // Parse error
 			}
 		}
 
@@ -168,39 +176,9 @@ namespace MML {
 		///                              STRING UTILITIES                                  ///
 		/////////////////////////////////////////////////////////////////////////////////////
 		/// @brief Split a string by delimiter, respecting quoted fields
+		/// (delegates to the shared RFC 4180 module in tools/CsvUtils.h)
 		inline std::vector<std::string> SplitLine(const std::string& line, char delimiter) {
-			std::vector<std::string> result;
-			std::string field;
-			bool inQuotes = false;
-			bool prevWasQuote = false;
-
-			for (size_t i = 0; i < line.size(); ++i) {
-				char c = line[i];
-
-				if (c == '"') {
-					if (inQuotes && i + 1 < line.size() && line[i + 1] == '"') {
-						// Escaped quote
-						field += '"';
-						++i;
-					}
-					else {
-						inQuotes = !inQuotes;
-					}
-					prevWasQuote = true;
-				}
-				else if (c == delimiter && !inQuotes) {
-					result.push_back(field);
-					field.clear();
-					prevWasQuote = false;
-				}
-				else {
-					field += c;
-					prevWasQuote = false;
-				}
-			}
-			result.push_back(field);
-
-			return result;
+			return CsvUtils::SplitLine(line, delimiter);
 		}
 
 		/// @brief Trim whitespace from string

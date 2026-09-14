@@ -2,30 +2,42 @@
 ///                         MinimalMathLibrary (MML)                                  ///
 ///                                                                                   ///
 ///  File:        Integration1D.h                                                     ///
-///  Description: 1D numerical integration (Trapezoidal, Simpson, Romberg)            ///
-///               Adaptive quadrature with error control                              ///
+///  Description: 1D numerical integration (Trapezoidal, Simpson, Romberg, Gauss)     ///
+///               Adaptive quadrature with error control and convergence diagnostics  ///
+///                                                                                   ///
+///  Methods:     TRAP     - Extended trapezoidal rule (adaptive)                     ///
+///               SIMPSON  - Simpson's rule with Richardson extrapolation             ///
+///               ROMBERG  - Romberg integration (exponentially fast for smooth f)    ///
+///               GAUSS10  - 10-point Gauss-Legendre (exact for poly deg ≤ 19)        ///
+///                                                                                   ///
+///  Usage:       IntegrationResult r = IntegrateSimpson(f, a, b, eps);               ///
+///               if (r.converged) std::cout << r.value << " ± " << r.error_estimate; ///
 ///                                                                                   ///
 ///  Copyright:   (c) 2024-2026 Zvonimir Vanjak                                       ///
-///  License:     Licensed under MML dual-license (see LICENSE.md)                    ///
-///               - Free for non-commercial use                                       ///
-///               - Commercial license available                                      ///
+///  License:     MIT License (see LICENSE.md)                                         ///
+///                                                                                   ///
 ///////////////////////////////////////////////////////////////////////////////////////////
-#if !defined MML_INTEGRATION_1D_H
+#ifndef MML_INTEGRATION_1D_H
 #define MML_INTEGRATION_1D_H
 
+#include <functional>
+#include <type_traits>
+#include <utility>
 #include <vector>
 
-#include "MMLBase.h"
+#include <mml/MMLBase.h>
 #include "IntegrationBase.h"
+#include "GaussKronrod.h"
 
-#include "interfaces/IFunction.h"
+#include <mml/interfaces/IFunction.h>
 
 
 namespace MML
 {
+	/// Integration method selection for 1D/2D/3D integration
+	enum IntegrationMethod { TRAP, SIMPSON, ROMBERG, GAUSS10, GAUSS10KRONROD21 };
 
-	enum IntegrationMethod { TRAP, SIMPSON, ROMBERG, GAUSS10 };
-
+	/// @brief Abstract base for quadrature refinement
 	class IQuadrature {
 	protected:
 		int _currStep = 0;
@@ -35,100 +47,274 @@ namespace MML
 		virtual Real next() = 0;
 	};
 
-	class TrapIntegrator : IQuadrature
+	namespace IntegrationDetail
 	{
-	public:
-		Real _a, _b, _currSum;
-		const IRealFunction& _func;
-
-		TrapIntegrator(const IRealFunction& func, Real a, Real b) 
-			:	_func(func), _a(a), _b(b), _currSum(0.0)	{	}
-
-		Real next() {
-			Real x, sum, del;
-			int subDivNum, j;
-
-			_currStep++;
-			if (_currStep == 1) {
-				return (_currSum = 0.5 * (_b - _a) * (_func(_a) + _func(_b)));
-			}
-			else {
-				for (subDivNum = 1, j = 1; j < _currStep - 1; j++)
-					subDivNum *= 2;
-
-				del = (_b - _a) / subDivNum;
-				x = _a + 0.5 * del;
-
-				for (sum = 0.0, j = 0; j < subDivNum; j++, x += del)
-					sum += _func(x);
-
-				_currSum = 0.5 * (_currSum + (_b - _a) * sum / subDivNum);
-
-				return _currSum;
-			}
-		}
-	};
-
-	// Using extended trapezoidal rule, returns the integral of the function func from a to b.
-	// Returns IntegrationResult with convergence status and diagnostics.
-	// Parameter eps sets the desired fractional accuracy.
-	static IntegrationResult IntegrateTrap(const IRealFunction& func, Real a, Real b,
-																		 const Real eps = Defaults::TrapezoidIntegrationEPS)	{
-		int		j;
-		Real	currSum, oldSum = 0.0;
-
-		TrapIntegrator t(func, a, b);
-
-		for (j = 0; j < Defaults::TrapezoidIntegrationMaxSteps; j++)
+		template<RealFunctionCallable Function>
+		class TrapIntegratorCallable : IQuadrature
 		{
-			currSum = t.next();
+		public:
+			Real _a, _b, _currSum;
+			Function& _func;
 
-			if (j > 5) {
-				Real error = std::abs(currSum - oldSum);
-				if ( error < eps * std::abs(oldSum) || (currSum == 0.0 && oldSum == 0.0) )
-				{
-					return IntegrationResult(currSum, error, j, true);
+			TrapIntegratorCallable(Function& func, Real a, Real b)
+				: _func(func), _a(a), _b(b), _currSum(0.0) { }
+
+			Real next() {
+				Real x, sum, del;
+				int subDivNum, j;
+
+				_currStep++;
+				if (_currStep == 1) {
+					return (_currSum = 0.5 * (_b - _a) * (std::invoke(_func, _a) + std::invoke(_func, _b)));
+				}
+				else {
+					for (subDivNum = 1, j = 1; j < _currStep - 1; j++)
+						subDivNum *= 2;
+
+					del = (_b - _a) / subDivNum;
+					x = _a + 0.5 * del;
+
+					for (sum = 0.0, j = 0; j < subDivNum; j++, x += del)
+						sum += std::invoke(_func, x);
+
+					_currSum = 0.5 * (_currSum + (_b - _a) * sum / subDivNum);
+
+					return _currSum;
 				}
 			}
+		};
 
-			oldSum = currSum;
+		template<RealFunctionCallable Function>
+		IntegrationResult IntegrateTrapImpl(Function& func, Real a, Real b,
+			const Real eps = Defaults::TrapezoidIntegrationEPS)
+		{
+			int j;
+			Real currSum, oldSum = 0.0;
+			Real last_error = 0.0;
+
+			TrapIntegratorCallable<Function> t(func, a, b);
+
+			const Real abs_tol = eps * std::numeric_limits<Real>::epsilon();
+
+			for (j = 0; j < Defaults::TrapezoidIntegrationMaxSteps; j++)
+			{
+				currSum = t.next();
+
+				if (j > 5) {
+					Real error = std::abs(currSum - oldSum);
+					if (error < eps * std::abs(oldSum) + abs_tol)
+					{
+						return IntegrationResult(currSum, error, j, true);
+					}
+				}
+
+				last_error = std::abs(currSum - oldSum);
+				oldSum = currSum;
+			}
+			return IntegrationResult(currSum, last_error, j, false);
 		}
-		// Did not converge within max iterations
-		Real final_error = std::abs(currSum - oldSum);
-		return IntegrationResult(currSum, final_error, j, false);
+
+		template<RealFunctionCallable Function>
+		IntegrationResult IntegrateSimpsonImpl(Function& func, Real a, Real b,
+			const Real eps = Defaults::SimpsonIntegrationEPS)
+		{
+			int j;
+			Real currSum, st, ost = 0.0, oldSum = 0.0;
+			Real last_error = 0.0;
+
+			TrapIntegratorCallable<Function> t(func, a, b);
+
+			const Real abs_tol = eps * std::numeric_limits<Real>::epsilon();
+
+			for (j = 0; j < Defaults::SimpsonIntegrationMaxSteps; j++)
+			{
+				st = t.next();
+
+				currSum = (4.0 * st - ost) / 3.0;
+
+				if (j > 5) {
+					Real error = std::abs(currSum - oldSum);
+					if (error < eps * std::abs(oldSum) + abs_tol)
+					{
+						return IntegrationResult(currSum, error, j, true);
+					}
+				}
+
+				last_error = std::abs(currSum - oldSum);
+				oldSum = currSum;
+				ost = st;
+			}
+			return IntegrationResult(currSum, last_error, j, false);
+		}
+
+		template<RealFunctionCallable Function>
+		IntegrationResult IntegrateRombergImpl(Function& func, Real a, Real b,
+			const Real eps = Defaults::RombergIntegrationEPS)
+		{
+			const int JMAX = Defaults::RombergIntegrationMaxSteps;
+			const int K = Defaults::RombergIntegrationUsedPnts;
+
+			std::vector<Real> s(JMAX);
+			std::vector<Real> h(JMAX + 1);
+
+			h[0] = 1.0;
+			TrapIntegratorCallable<Function> trap(func, a, b);
+
+			Real ss = 0.0;
+			Real dss = 0.0;
+
+			for (int j = 0; j < JMAX; j++)
+			{
+				s[j] = trap.next();
+
+				if (j >= K - 1)
+				{
+					std::vector<Real> c(K), d(K);
+
+					int ns = 0;
+					Real dif = std::abs(h[j - K + 1]);
+
+					for (int i = 0; i < K; i++)
+					{
+						Real dift = std::abs(h[j - K + 1 + i]);
+						if (dift < dif)
+						{
+							ns = i;
+							dif = dift;
+						}
+						c[i] = s[j - K + 1 + i];
+						d[i] = s[j - K + 1 + i];
+					}
+
+					ss = s[j - K + 1 + ns];
+					ns--;
+
+					for (int m = 1; m < K; m++)
+					{
+						for (int i = 0; i < K - m; i++)
+						{
+							Real ho = h[j - K + 1 + i];
+							Real hp = h[j - K + 1 + i + m];
+							Real w = c[i + 1] - d[i];
+							Real den = ho - hp;
+
+							if (std::abs(den) < Precision::DivisionSafetyThreshold)
+							{
+								return IntegrationResult(ss, std::abs(dss), j + 1, false);
+							}
+
+							den = w / den;
+							d[i] = hp * den;
+							c[i] = ho * den;
+						}
+
+						if (2 * (ns + 1) < (K - m))
+							dss = c[ns + 1];
+						else
+							dss = d[ns--];
+
+						ss += dss;
+					}
+
+					const Real abs_tol = eps * std::numeric_limits<Real>::epsilon();
+					if (std::abs(dss) <= eps * std::abs(ss) + abs_tol)
+					{
+						return IntegrationResult(ss, std::abs(dss), j + 1, true);
+					}
+				}
+
+				h[j + 1] = 0.25 * h[j];
+			}
+
+			return IntegrationResult(ss, std::abs(dss), JMAX, false);
+		}
+
+		template<RealFunctionCallable Function>
+		IntegrationResult IntegrateGauss10Impl(Function& func, const Real a, const Real b)
+		{
+			static const Real x[] = { 0.1488743389816312, 0.4333953941292472,
+															0.6794095682990244, 0.8650633666889845, 0.9739065285171717 };
+			static const Real w[] = { 0.2955242247147529, 0.2692667193099963,
+															0.2190863625159821, 0.1494513491505806, 0.0666713443086881 };
+
+			Real xm = 0.5 * (b + a);
+			Real xr = 0.5 * (b - a);
+
+			Real s = 0;
+			for (int j = 0; j < 5; j++)
+			{
+				Real dx = xr * x[j];
+				s += w[j] * (std::invoke(func, xm + dx) + std::invoke(func, xm - dx));
+			}
+			Real result = s * xr;
+
+			return IntegrationResult(result, 0.0, 1, true);
+		}
+
+		template<RealFunctionCallable Function>
+		IntegrationResult IntegrateGK21Impl(Function& func, Real a, Real b)
+		{
+			auto gkResult = Integration::IntegrateGK21([&func](Real x) { return std::invoke(func, x); }, a, b);
+			return IntegrationResult(gkResult.value, gkResult.error_estimate, gkResult.function_evals, gkResult.converged);
+		}
 	}
 
-	// Using Simpson's rule, returns the integral of the function func from a to b.
-	// Returns IntegrationResult with convergence status and diagnostics.
-	// Parameter eps sets the desired fractional accuracy.
+	/// @brief Trapezoidal rule integrator with progressive refinement
+	/// @details Each call to next() doubles the number of evaluation points
+	class TrapIntegrator : public IntegrationDetail::TrapIntegratorCallable<const IRealFunction>
+	{
+	public:
+		TrapIntegrator(const IRealFunction& func, Real a, Real b)
+			: IntegrationDetail::TrapIntegratorCallable<const IRealFunction>(func, a, b) { }
+	};
+
+	/// @brief Extended trapezoidal rule with adaptive refinement
+	/// @param func Function to integrate
+	/// @param a,b Integration bounds
+	/// @param eps Desired relative accuracy (default: 1e-6)
+	/// @return IntegrationResult with value, error_estimate, iterations, converged flag
+	///
+	/// @par Convergence model
+	/// Uses a mixed absolute+relative test:
+	///   |S_n - S_{n-1}| < eps * |S_{n-1}| + eps * machine_epsilon
+	/// The first term (eps * |S|) provides relative accuracy for non-zero integrals.
+	/// The second term (eps * machine_epsilon) provides an absolute floor so that
+	/// near-zero integrals can still converge rather than demanding |error| < 0.
+	static IntegrationResult IntegrateTrap(const IRealFunction& func, Real a, Real b,
+																		 const Real eps = Defaults::TrapezoidIntegrationEPS)	{
+		return IntegrationDetail::IntegrateTrapImpl(func, a, b, eps);
+	}
+
+	template<RealFunctionCallable Function>
+		requires (!std::derived_from<std::remove_cvref_t<Function>, IRealFunction>)
+	static IntegrationResult IntegrateTrap(Function&& func, Real a, Real b,
+		const Real eps = Defaults::TrapezoidIntegrationEPS)
+	{
+		return IntegrationDetail::IntegrateTrapImpl(func, a, b, eps);
+	}
+
+	/// @brief Simpson's rule with adaptive refinement
+	/// @details Uses 4/3 Richardson extrapolation on trapezoidal estimates
+	/// @param func Function to integrate
+	/// @param a,b Integration bounds
+	/// @param eps Desired relative accuracy (default: 1e-8)
+	/// @return IntegrationResult with value, error_estimate, iterations, converged flag
+	///
+	/// @par Convergence model
+	/// Same mixed absolute+relative test as IntegrateTrap:
+	///   |S_n - S_{n-1}| < eps * |S_{n-1}| + eps * machine_epsilon
 	static IntegrationResult IntegrateSimpson(const IRealFunction& func, Real a, Real b,
 																			 const Real eps = Defaults::SimpsonIntegrationEPS)
 	{
-		int j;
-		Real currSum, st, ost = 0.0, oldSum = 0.0;
+		return IntegrationDetail::IntegrateSimpsonImpl(func, a, b, eps);
+	}
 
-		TrapIntegrator t(func, a, b);
-
-		for (j = 0; j < Defaults::SimpsonIntegrationMaxSteps; j++)
-		{
-			st = t.next();
-
-			currSum = (4.0 * st - ost) / 3.0;
-
-			if (j > 5) {
-				Real error = std::abs(currSum - oldSum);
-				if (error < eps * std::abs(oldSum) || (currSum == 0.0 && oldSum == 0.0))
-				{
-					return IntegrationResult(currSum, error, j, true);
-				}
-			}
-
-			oldSum = currSum;
-			ost = st;
-		}
-		// Did not converge within max iterations
-		Real final_error = std::abs(currSum - oldSum);
-		return IntegrationResult(currSum, final_error, j, false);
+	template<RealFunctionCallable Function>
+		requires (!std::derived_from<std::remove_cvref_t<Function>, IRealFunction>)
+	static IntegrationResult IntegrateSimpson(Function&& func, Real a, Real b,
+		const Real eps = Defaults::SimpsonIntegrationEPS)
+	{
+		return IntegrationDetail::IntegrateSimpsonImpl(func, a, b, eps);
 	}
 
 
@@ -173,96 +359,24 @@ namespace MML
 	 * @param eps Desired relative accuracy (default: Defaults::RombergIntegrationEPS)
 	 * @return IntegrationResult with value, error estimate, iterations, convergence status
 	 *
+	 * @par Convergence model
+	 * Same mixed absolute+relative test as Trap/Simpson:
+	 *   |dss| <= eps * |ss| + eps * machine_epsilon
+	 *
 	 * @note Reference: Numerical Recipes §4.3 "Romberg Integration"
 	 */
 	static IntegrationResult IntegrateRomberg(const IRealFunction& func, Real a, Real b,
 																						const Real eps = Defaults::RombergIntegrationEPS)
 	{
-		const int JMAX = Defaults::RombergIntegrationMaxSteps;
-		const int K = Defaults::RombergIntegrationUsedPnts;  // Number of points for polynomial extrapolation
-		
-		std::vector<Real> s(JMAX);      // Successive trapezoidal approximations
-		std::vector<Real> h(JMAX + 1);  // Step sizes squared: h[j] = (initial_h / 2^j)^2
-		
-		h[0] = 1.0;
-		TrapIntegrator trap(func, a, b);
-		
-		Real ss = 0.0;  // Extrapolated result
-		Real dss = 0.0; // Error estimate from extrapolation
-		
-		for (int j = 0; j < JMAX; j++)
-		{
-			s[j] = trap.next();
-			
-			if (j >= K - 1)
-			{
-				// Perform polynomial extrapolation using Neville's algorithm
-				// Extrapolate to h=0 using the last K points
-				std::vector<Real> c(K), d(K);
-				
-				int ns = 0;
-				Real dif = std::abs(h[j - K + 1]);
-				
-				// Initialize c and d arrays with the last K values of s
-				for (int i = 0; i < K; i++)
-				{
-					Real dift = std::abs(h[j - K + 1 + i]);
-					if (dift < dif)
-					{
-						ns = i;
-						dif = dift;
-					}
-					c[i] = s[j - K + 1 + i];
-					d[i] = s[j - K + 1 + i];
-				}
-				
-				// Initial best guess
-				ss = s[j - K + 1 + ns];
-				ns--;
-				
-				// Neville's algorithm: build up the extrapolation tableau
-				for (int m = 1; m < K; m++)
-				{
-					for (int i = 0; i < K - m; i++)
-					{
-						Real ho = h[j - K + 1 + i];
-						Real hp = h[j - K + 1 + i + m];
-						Real w = c[i + 1] - d[i];
-						Real den = ho - hp;
-						
-						if (den == 0.0)
-						{
-							// This should not happen with proper h values
-							return IntegrationResult(ss, std::abs(dss), j + 1, false);
-						}
-						
-						den = w / den;
-						d[i] = hp * den;
-						c[i] = ho * den;
-					}
-					
-					// Decide which correction to add (from c or d)
-					if (2 * (ns + 1) < (K - m))
-						dss = c[ns + 1];
-					else
-						dss = d[ns--];
-					
-					ss += dss;
-				}
-				
-				// Check for convergence
-				if (std::abs(dss) <= eps * std::abs(ss) || (ss == 0.0 && dss == 0.0))
-				{
-					return IntegrationResult(ss, std::abs(dss), j + 1, true);
-				}
-			}
-			
-			// Prepare for next iteration: h_new = h_old / 4 (because we're extrapolating in h²)
-			h[j + 1] = 0.25 * h[j];
-		}
-		
-		// Did not converge within max iterations
-		return IntegrationResult(ss, std::abs(dss), JMAX, false);
+		return IntegrationDetail::IntegrateRombergImpl(func, a, b, eps);
+	}
+
+	template<RealFunctionCallable Function>
+		requires (!std::derived_from<std::remove_cvref_t<Function>, IRealFunction>)
+	static IntegrationResult IntegrateRomberg(Function&& func, Real a, Real b,
+		const Real eps = Defaults::RombergIntegrationEPS)
+	{
+		return IntegrationDetail::IntegrateRombergImpl(func, a, b, eps);
 	}
 
 
@@ -314,29 +428,36 @@ namespace MML
 	 */
 	static IntegrationResult IntegrateGauss10(const IRealFunction& func, const Real a, const Real b)
 	{
-		// Pre-computed Gauss-Legendre nodes (positive only, symmetric about 0)
-		static const Real x[] = { 0.1488743389816312, 0.4333953941292472,
-		                          0.6794095682990244, 0.8650633666889845, 0.9739065285171717 };
-		// Pre-computed Gauss-Legendre weights (for the corresponding nodes)
-		static const Real w[] = { 0.2955242247147529, 0.2692667193099963,
-		                          0.2190863625159821, 0.1494513491505806, 0.0666713443086881 };
-		
-		// Transform from [-1,1] to [a,b]: x_mapped = xm + xr * x_i
-		Real xm = 0.5 * (b + a);  // Midpoint
-		Real xr = 0.5 * (b - a);  // Half-width (scale factor)
-		
-		Real s = 0;
-		for (int j = 0; j < 5; j++) 
-		{
-			Real dx = xr * x[j];
-			s += w[j] * (func(xm + dx) + func(xm - dx));
-		}
-		Real result = s * xr;
-		
-		// Return IntegrationResult for API consistency
-		// Note: Gauss quadrature has no built-in error estimate (non-adaptive)
-		// iterations=1 indicates single-pass evaluation (10 function calls)
-		return IntegrationResult(result, 0.0, 1, true);
+		return IntegrationDetail::IntegrateGauss10Impl(func, a, b);
+	}
+
+	template<RealFunctionCallable Function>
+		requires (!std::derived_from<std::remove_cvref_t<Function>, IRealFunction>)
+	static IntegrationResult IntegrateGauss10(Function&& func, const Real a, const Real b)
+	{
+		return IntegrationDetail::IntegrateGauss10Impl(func, a, b);
+	}
+
+	/**
+	 * @brief 21-point Gauss-Kronrod integration (G10K21 rule)
+	 * @details Uses 21-point Kronrod rule with embedded 10-point Gauss for error estimation.
+	 *          Provides built-in error estimate from difference between Gauss and Kronrod results.
+	 *          More accurate than GAUSS10 with only 21 function evaluations.
+	 * @param func Function to integrate
+	 * @param a Lower bound of integration
+	 * @param b Upper bound of integration
+	 * @return IntegrationResult with value, error_estimate, iterations=21, converged=true
+	 */
+	static IntegrationResult IntegrateGK21(const IRealFunction& func, Real a, Real b)
+	{
+		return IntegrationDetail::IntegrateGK21Impl(func, a, b);
+	}
+
+	template<RealFunctionCallable Function>
+		requires (!std::derived_from<std::remove_cvref_t<Function>, IRealFunction>)
+	static IntegrationResult IntegrateGK21(Function&& func, Real a, Real b)
+	{
+		return IntegrationDetail::IntegrateGK21Impl(func, a, b);
 	}
 
 	/**
@@ -372,8 +493,33 @@ namespace MML
 			return IntegrateRomberg(func, a, b, eps);
 		case GAUSS10:
 			return IntegrateGauss10(func, a, b);
+		case GAUSS10KRONROD21:
+			return IntegrateGK21(func, a, b);
 		default:
 			return IntegrateTrap(func, a, b, eps);
+		}
+	}
+
+	template<RealFunctionCallable Function>
+		requires (!std::derived_from<std::remove_cvref_t<Function>, IRealFunction>)
+	static IntegrationResult Integrate(Function&& func, Real a, Real b,
+		IntegrationMethod method = TRAP,
+		Real eps = Defaults::TrapezoidIntegrationEPS)
+	{
+		switch (method)
+		{
+		case TRAP:
+			return IntegrateTrap(std::forward<Function>(func), a, b, eps);
+		case SIMPSON:
+			return IntegrateSimpson(std::forward<Function>(func), a, b, eps);
+		case ROMBERG:
+			return IntegrateRomberg(std::forward<Function>(func), a, b, eps);
+		case GAUSS10:
+			return IntegrateGauss10(std::forward<Function>(func), a, b);
+		case GAUSS10KRONROD21:
+			return IntegrateGK21(std::forward<Function>(func), a, b);
+		default:
+			return IntegrateTrap(std::forward<Function>(func), a, b, eps);
 		}
 	}
 
@@ -407,8 +553,162 @@ namespace MML
 			return IntegrateRomberg(func, a, b, eps);
 		else if constexpr (Method == GAUSS10)
 			return IntegrateGauss10(func, a, b);
+		else if constexpr (Method == GAUSS10KRONROD21)
+			return IntegrateGK21(func, a, b);
 		else
 			return IntegrateTrap(func, a, b, eps);
+	}
+
+	template<IntegrationMethod Method = TRAP, class Function>
+		requires RealFunctionCallable<Function> && (!std::derived_from<std::remove_cvref_t<Function>, IRealFunction>)
+	static IntegrationResult Integrate(Function&& func, Real a, Real b,
+		Real eps = Defaults::TrapezoidIntegrationEPS)
+	{
+		if constexpr (Method == TRAP)
+			return IntegrateTrap(std::forward<Function>(func), a, b, eps);
+		else if constexpr (Method == SIMPSON)
+			return IntegrateSimpson(std::forward<Function>(func), a, b, eps);
+		else if constexpr (Method == ROMBERG)
+			return IntegrateRomberg(std::forward<Function>(func), a, b, eps);
+		else if constexpr (Method == GAUSS10)
+			return IntegrateGauss10(std::forward<Function>(func), a, b);
+		else if constexpr (Method == GAUSS10KRONROD21)
+			return IntegrateGK21(std::forward<Function>(func), a, b);
+		else
+			return IntegrateTrap(std::forward<Function>(func), a, b, eps);
+	}
+
+	/******************************************************************************/
+	/*****              Detailed API - 1D Integration                         *****/
+	/******************************************************************************/
+
+	/// Helper to populate IntegrationDetailedResult from IntegrationResult and set
+	/// failure status when the underlying method did not converge.
+	namespace IntegrationDetail
+	{
+		inline void PopulateFromSimple(IntegrationDetailedResult& out,
+		                               const IntegrationResult& r,
+		                               const char* algorithm_name)
+		{
+			out.value = r.value;
+			out.error_estimate = r.error_estimate;
+			out.iterations = r.iterations;
+			out.converged = r.converged;
+			if (!r.converged) {
+				out.status = AlgorithmStatus::MaxIterationsExceeded;
+				out.error_message = std::string(algorithm_name) +
+					" did not converge after " + std::to_string(r.iterations) + " iterations";
+			}
+		}
+	} // namespace IntegrationDetail
+
+	/// Trapezoidal integration with full diagnostics
+	static IntegrationDetailedResult IntegrateTrapDetailed(
+		const IRealFunction& func, Real a, Real b,
+		const IntegrationConfig& config = {},
+		const Real eps = Defaults::TrapezoidIntegrationEPS)
+	{
+		return IntegrationDetail::ExecuteIntegrationDetailed<IntegrationDetailedResult>(
+			"IntegrateTrap", config,
+			[&](IntegrationDetailedResult& result) {
+				auto r = IntegrateTrap(func, a, b, eps);
+				IntegrationDetail::PopulateFromSimple(result, r, "IntegrateTrap");
+			});
+	}
+
+	/// Simpson integration with full diagnostics
+	static IntegrationDetailedResult IntegrateSimpsonDetailed(
+		const IRealFunction& func, Real a, Real b,
+		const IntegrationConfig& config = {},
+		const Real eps = Defaults::SimpsonIntegrationEPS)
+	{
+		return IntegrationDetail::ExecuteIntegrationDetailed<IntegrationDetailedResult>(
+			"IntegrateSimpson", config,
+			[&](IntegrationDetailedResult& result) {
+				auto r = IntegrateSimpson(func, a, b, eps);
+				IntegrationDetail::PopulateFromSimple(result, r, "IntegrateSimpson");
+			});
+	}
+
+	/// Romberg integration with full diagnostics
+	static IntegrationDetailedResult IntegrateRombergDetailed(
+		const IRealFunction& func, Real a, Real b,
+		const IntegrationConfig& config = {},
+		const Real eps = Defaults::RombergIntegrationEPS)
+	{
+		return IntegrationDetail::ExecuteIntegrationDetailed<IntegrationDetailedResult>(
+			"IntegrateRomberg", config,
+			[&](IntegrationDetailedResult& result) {
+				auto r = IntegrateRomberg(func, a, b, eps);
+				IntegrationDetail::PopulateFromSimple(result, r, "IntegrateRomberg");
+			});
+	}
+
+	/// Gauss10 quadrature with full diagnostics
+	static IntegrationDetailedResult IntegrateGauss10Detailed(
+		const IRealFunction& func, Real a, Real b,
+		const IntegrationConfig& config = {})
+	{
+		return IntegrationDetail::ExecuteIntegrationDetailed<IntegrationDetailedResult>(
+			"IntegrateGauss10", config,
+			[&](IntegrationDetailedResult& result) {
+				auto r = IntegrateGauss10(func, a, b);
+				IntegrationDetail::PopulateFromSimple(result, r, "IntegrateGauss10");
+				result.function_evaluations = 10;
+			});
+	}
+
+	/// GK21 integration with full diagnostics
+	static IntegrationDetailedResult IntegrateGK21Detailed(
+		const IRealFunction& func, Real a, Real b,
+		const IntegrationConfig& config = {})
+	{
+		return IntegrationDetail::ExecuteIntegrationDetailed<IntegrationDetailedResult>(
+			"IntegrateGK21", config,
+			[&](IntegrationDetailedResult& result) {
+				auto r = IntegrateGK21(func, a, b);
+				IntegrationDetail::PopulateFromSimple(result, r, "IntegrateGK21");
+				result.function_evaluations = 21;
+			});
+	}
+
+	/// Unified integration with runtime method selection and full diagnostics
+	static IntegrationDetailedResult IntegrateDetailed(
+		const IRealFunction& func, Real a, Real b,
+		IntegrationMethod method = TRAP,
+		const IntegrationConfig& config = {},
+		Real eps = Defaults::TrapezoidIntegrationEPS)
+	{
+		switch (method)
+		{
+		case TRAP:    return IntegrateTrapDetailed(func, a, b, config, eps);
+		case SIMPSON: return IntegrateSimpsonDetailed(func, a, b, config, eps);
+		case ROMBERG: return IntegrateRombergDetailed(func, a, b, config, eps);
+		case GAUSS10: return IntegrateGauss10Detailed(func, a, b, config);
+		case GAUSS10KRONROD21: return IntegrateGK21Detailed(func, a, b, config);
+		default:      return IntegrateTrapDetailed(func, a, b, config, eps);
+		}
+	}
+
+	/// Template-based integration with compile-time method selection and full diagnostics
+	template<IntegrationMethod Method = TRAP>
+	static IntegrationDetailedResult IntegrateDetailed(
+		const IRealFunction& func, Real a, Real b,
+		const IntegrationConfig& config = {},
+		Real eps = Defaults::TrapezoidIntegrationEPS)
+	{
+		if constexpr (Method == TRAP)
+			return IntegrateTrapDetailed(func, a, b, config, eps);
+		else if constexpr (Method == SIMPSON)
+			return IntegrateSimpsonDetailed(func, a, b, config, eps);
+		else if constexpr (Method == ROMBERG)
+			return IntegrateRombergDetailed(func, a, b, config, eps);
+		else if constexpr (Method == GAUSS10)
+			return IntegrateGauss10Detailed(func, a, b, config);
+		else if constexpr (Method == GAUSS10KRONROD21)
+			return IntegrateGK21Detailed(func, a, b, config);
+		else
+			return IntegrateTrapDetailed(func, a, b, config, eps);
 	}
 }
 

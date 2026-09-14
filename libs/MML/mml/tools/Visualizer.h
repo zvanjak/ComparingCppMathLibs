@@ -6,24 +6,26 @@
 ///               Launches external visualizer apps for 2D/3D plotting                ///
 ///                                                                                   ///
 ///  Copyright:   (c) 2024-2026 Zvonimir Vanjak                                       ///
-///  License:     Licensed under MML dual-license (see LICENSE.md)                    ///
-///               - Free for non-commercial use                                       ///
-///               - Commercial license available                                      ///
+///  License:     MIT License (see LICENSE.md)                                         ///
+///                                                                                   ///
 ///////////////////////////////////////////////////////////////////////////////////////////
 #if !defined MML_VIZUALIZER_H
 #define MML_VIZUALIZER_H
 
-#include "MMLBase.h"
+#include <mml/MMLBase.h>
+#include <mml/MMLVisualizators.h>
 
-#include "interfaces/IFunction.h"
+#include <mml/interfaces/IFunction.h>
 
-#include "base/InterpolatedFunction.h"
-#include "base/ODESystemSolution.h"
+#include <mml/base/InterpolatedFunction.h>
+#include <mml/base/ODESystemSolution.h>
 
-#include "tools/Serializer.h"
+#include <mml/tools/Serializer.h>
 
 #include <filesystem>
 #include <algorithm>
+#include <string>
+#include <vector>
 
 #ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
@@ -51,6 +53,7 @@ namespace MML {
 		int exitCode;
 		std::string errorMessage;
 		std::string dataFilePath; // Path to the data file that was created
+		bool dataOnly = false;    // True when data was saved but no visualizer was launched
 
 		static VisualizerResult Success(const std::string& dataPath = "") { 
 			return VisualizerResult{true, false, 0, "", dataPath}; 
@@ -64,25 +67,60 @@ namespace MML {
 			return VisualizerResult{false, true, -1, message, dataPath};
 		}
 
-		// Allow implicit conversion to bool for backward compatibility
-		operator bool() const { return success; }
+		/// Data file was saved but no visualizer was launched (e.g., visualizer not yet available)
+		static VisualizerResult DataSaved(const std::string& dataPath) {
+			return VisualizerResult{true, false, 0, "Data saved (no visualizer launched)", dataPath, true};
+		}
+
+		/// Check if result is data-only (no visualizer was launched)
+		bool isDataOnly() const { return dataOnly; }
 	};
 
 	class Visualizer {
-		// Use getter functions for cross-platform path resolution
+		// Result files path is static (doesn't depend on backend)
 		static inline std::string _pathResultFiles{GetResultFilesPath()};
 
-		static inline std::string _pathRealFuncViz{GetRealFuncVisualizerPath()};
-		static inline std::string _pathSurfaceViz{GetSurfaceVisualizerPath()};
-		static inline std::string _pathParametricCurve3DViz{GetParametricCurve3DVisualizerPath()};
-		static inline std::string _pathParametricCurve2DViz{GetParametricCurve2DVisualizerPath()};
-		static inline std::string _pathVectorField2DViz{GetVectorField2DVisualizerPath()};
-		static inline std::string _pathVectorField3DViz{GetVectorField3DVisualizerPath()};
+		// Dynamic path accessors - call getter each time to respect runtime backend changes
+		static std::string pathRealFuncViz() { return GetRealFuncVisualizerPath(); }
+		static std::string pathSurfaceViz() { return GetSurfaceVisualizerPath(); }
+		static std::string pathParametricCurve3DViz() { return GetParametricCurve3DVisualizerPath(); }
+		static std::string pathParametricCurve2DViz() { return GetParametricCurve2DVisualizerPath(); }
+		static std::string pathVectorField2DViz() { return GetVectorField2DVisualizerPath(); }
+		static std::string pathVectorField3DViz() { return GetVectorField3DVisualizerPath(); }
+		static std::string pathParticle2DViz() { return GetParticle2DVisualizerPath(); }
+		static std::string pathParticle3DViz() { return GetParticle3DVisualizerPath(); }
+		static std::string pathParametricSurfaceViz() { return GetParametricSurfaceVisualizerPath(); }
+		static std::string pathScalarFunc3DViz() { return GetScalarFunction3DVisualizerPath(); }
+		static std::string pathRigidBodyViz() { return GetRigidBodyVisualizerPath(); }
+		static std::string pathWorldViz() { return GetWorldVisualizerPath(); }
 
-		static inline std::string _pathParticle2DViz{GetParticle2DVisualizerPath()};
-		static inline std::string _pathParticle3DViz{GetParticle3DVisualizerPath()};
-		static inline std::string _pathParametricSurfaceViz{GetParametricSurfaceVisualizerPath()};
-		static inline std::string _pathScalarFunc3DViz{GetScalarFunction3DVisualizerPath()};
+		// Helper: resolve a file path for "FromFile" methods.
+		// Tries the path as-is first (absolute or relative), then falls back to the results folder.
+		// Returns the resolved path, or empty string if the file is not found anywhere.
+		static std::string ResolveFilePath(const std::string& fileNameOrPath) {
+			// 1. Try as-is (absolute path or relative to cwd)
+			if (std::filesystem::exists(fileNameOrPath))
+				return std::filesystem::weakly_canonical(fileNameOrPath).string();
+
+			// 2. Try in results folder for convenient bare filenames.
+			std::string inResults = MakeSafeOutputPath(fileNameOrPath);
+			if (!inResults.empty() && std::filesystem::exists(inResults))
+				return inResults;
+
+			return {};  // not found
+		}
+
+		// Helper: resolve multiple file paths (for multi-file visualizers)
+		static std::pair<bool, std::vector<std::string>> ResolveFilePaths(const std::vector<std::string>& fileNames) {
+			std::vector<std::string> resolved;
+			for (const auto& f : fileNames) {
+				std::string path = ResolveFilePath(f);
+				if (path.empty())
+					return {false, {f}};  // store failed name in vector for error reporting
+				resolved.push_back(path);
+			}
+			return {true, resolved};
+		}
 
 		// Helper: validate filename contains only safe basename characters (no path separators)
 		static bool IsFilenameSafe(const std::string& filename) {
@@ -161,7 +199,7 @@ namespace MML {
 			return canonical.string();
 		}
 
-		// Overload for appending suffix (e.g., "_1.txt")
+		// Overload for appending suffix (e.g., "_1.mml")
 		static std::string MakeSafeOutputPath(const std::string& fileName, const std::string& suffix) {
 			std::string safeBasename = SanitizeFilename(fileName) + suffix;
 			std::filesystem::path resultsDir(_pathResultFiles);
@@ -287,6 +325,60 @@ namespace MML {
 		static VisualizerResult ExecuteVisualizerPosix(const std::string& executable, 
 																											   const std::vector<std::string>& args,
 																											   int timeout_ms = VISUALIZER_NO_TIMEOUT) {
+#ifdef __APPLE__
+			// On macOS, detect .app bundles and launch via 'open' command.
+			// Direct execv of a GUI binary doesn't register with the window server,
+			// causing the app window to bounce in the Dock without receiving focus.
+			std::string exePath = NormalizePath(executable);
+			auto appPos = exePath.find(".app/Contents/MacOS/");
+			if (appPos != std::string::npos) {
+				// Extract the .app bundle path
+				std::string appBundlePath = exePath.substr(0, appPos + 4); // includes ".app"
+				
+				// Build argv: open -W -a <bundle> --args <file1> <file2> ...
+				// -W = wait for the app to quit before returning
+				// -a = specify application by path
+				std::vector<std::string> openArgs;
+				openArgs.push_back("/usr/bin/open");
+				openArgs.push_back("-W");
+				openArgs.push_back("-a");
+				openArgs.push_back(appBundlePath);
+				if (!args.empty()) {
+					openArgs.push_back("--args");
+					for (const auto& arg : args) {
+						openArgs.push_back(NormalizePath(arg));
+					}
+				}
+				
+				pid_t pid = fork();
+				if (pid < 0) {
+					return VisualizerResult::Failure("Failed to fork process", args.empty() ? "" : args[0], -1);
+				}
+				
+				if (pid == 0) {
+					// Child process
+					std::vector<char*> argv;
+					for (auto& a : openArgs) {
+						argv.push_back(const_cast<char*>(a.c_str()));
+					}
+					argv.push_back(nullptr);
+					
+					execv("/usr/bin/open", argv.data());
+					_exit(127);
+				}
+				
+				// Parent: wait for 'open -W' to return (it waits for the app to quit)
+				int status = 0;
+				waitpid(pid, &status, 0);
+				if (WIFEXITED(status) && WEXITSTATUS(status) == 127) {
+					return VisualizerResult::Failure("Failed to launch app bundle via open", 
+																				  args.empty() ? "" : args[0], 127);
+				}
+				return VisualizerResult::Success(args.empty() ? "" : args[0]);
+			}
+			// Fall through for non-.app executables (e.g., FLTK plain binaries)
+#endif
+
 			pid_t pid = fork();
 
 			if (pid < 0) {
@@ -308,6 +400,25 @@ namespace MML {
 				}
 				argv.push_back(nullptr);
 
+#ifdef __linux__
+				// Set Qt environment variables for the child process (Linux only)
+				// Qt visualizers need LD_LIBRARY_PATH, QT_PLUGIN_PATH, and
+				// QT_QPA_PLATFORM_PLUGIN_PATH to find bundled Qt libs and plugins
+				std::string exeDir = exePath.substr(0, exePath.find_last_of('/'));
+				std::string libPath = exeDir + "/lib";
+				std::string pluginPath = exeDir + "/plugins";
+				std::string platformPath = exeDir + "/plugins/platforms";
+				
+				// Prepend to existing LD_LIBRARY_PATH if it exists
+				const char* existingLdPath = getenv("LD_LIBRARY_PATH");
+				std::string fullLdPath = existingLdPath 
+					? libPath + ":" + std::string(existingLdPath) 
+					: libPath;
+				setenv("LD_LIBRARY_PATH", fullLdPath.c_str(), 1);
+				setenv("QT_PLUGIN_PATH", pluginPath.c_str(), 1);
+				setenv("QT_QPA_PLATFORM_PLUGIN_PATH", platformPath.c_str(), 1);
+#endif
+
 				execv(exePath.c_str(), argv.data());
 
 				// If execv returns, it failed
@@ -316,7 +427,21 @@ namespace MML {
 
 			// Parent process
 			if (timeout_ms < 0) {
-				// Fire-and-forget mode - don't wait for GUI visualizers
+				// Infinite wait mode (matches Windows INFINITE behavior)
+				// Wait for the visualizer to close before returning
+				int status = 0;
+				pid_t result = waitpid(pid, &status, 0);  // Blocking wait
+				if (result < 0) {
+					return VisualizerResult::Failure("waitpid failed",
+																					  args.empty() ? "" : args[0], -1);
+				}
+				if (result == pid && WIFEXITED(status)) {
+					int exitCode = WEXITSTATUS(status);
+					if (exitCode == 127) {
+						return VisualizerResult::Failure("Failed to execute visualizer", 
+																					  args.empty() ? "" : args[0], 127);
+					}
+				}
 				return VisualizerResult::Success(args.empty() ? "" : args[0]);
 			}
 			
@@ -368,7 +493,7 @@ namespace MML {
 		/// @param executable Path to the visualizer executable
 		/// @param args Command line arguments (file paths)
 		/// @param timeout_ms Timeout in milliseconds. Default is VISUALIZER_NO_TIMEOUT (-1) for 
-		///                   backward compatibility (Windows: infinite wait, POSIX: fire-and-forget).
+		///                   platform behavior (Windows: infinite wait, POSIX: fire-and-forget).
 		///                   Use VISUALIZER_DEFAULT_TIMEOUT_MS for 30-second timeout.
 		/// @return VisualizerResult with success/failure/timeout status
 		static VisualizerResult ExecuteVisualizer(const std::string& executable, 
@@ -379,10 +504,16 @@ namespace MML {
 				return VisualizerResult::Failure("Visualizer executable path is empty");
 			}
 
-			// Validate all arguments (filenames)
+			// Validate all arguments (file paths) - check for shell injection characters
+			// Allow path separators (/, \), drive letters (:), and safe filename chars
 			for (const auto& arg : args) {
-				if (!IsFilenameSafe(arg)) {
-					return VisualizerResult::Failure("Invalid characters in filename: " + arg, arg);
+				for (char c : arg) {
+					// Reject shell metacharacters that could enable command injection
+					if (c == '|' || c == '&' || c == ';' || c == '`' || 
+					    c == '$' || c == '(' || c == ')' || c == '<' || c == '>' ||
+					    c == '\'' || c == '"' || c == '\n' || c == '\r') {
+						return VisualizerResult::Failure("Invalid characters in file path: " + arg, arg);
+					}
 				}
 			}
 
@@ -405,7 +536,7 @@ namespace MML {
 			if (!saveResult.success) {
 				return VisualizerResult::Failure("Failed to save data: " + saveResult.message, name);
 			}
-			return ExecuteVisualizer(_pathRealFuncViz, {name});
+			return ExecuteVisualizer(pathRealFuncViz(), {name});
 		}
 		/// @brief Visualize a real function at specified points
 		static VisualizerResult VisualizeRealFunction(const IRealFunction& f, std::string title, Vector<Real> points, std::string fileName) {
@@ -417,7 +548,7 @@ namespace MML {
 			if (!saveResult.success) {
 				return VisualizerResult::Failure("Failed to save data: " + saveResult.message, name);
 			}
-			return ExecuteVisualizer(_pathRealFuncViz, {name});
+			return ExecuteVisualizer(pathRealFuncViz(), {name});
 		}
 		/// @brief Visualize multiple real functions on the same plot
 		static VisualizerResult VisualizeMultiRealFunction(std::vector<IRealFunction*> funcs, std::string title,
@@ -431,7 +562,7 @@ namespace MML {
 			if (!saveResult.success) {
 				return VisualizerResult::Failure("Failed to save data: " + saveResult.message, name);
 			}
-			return ExecuteVisualizer(_pathRealFuncViz, {name});
+			return ExecuteVisualizer(pathRealFuncViz(), {name});
 		}
 		/// @brief Visualize multiple linear interpolation functions on the same plot
 		static VisualizerResult VisualizeMultiRealFunction(std::vector<LinearInterpRealFunc> funcs, std::string title,
@@ -445,7 +576,7 @@ namespace MML {
 			if (!saveResult.success) {
 				return VisualizerResult::Failure("Failed to save data: " + saveResult.message, name);
 			}
-			return ExecuteVisualizer(_pathRealFuncViz, {name});
+			return ExecuteVisualizer(pathRealFuncViz(), {name});
 		}
 		/// @brief Visualize multiple functions as separate plots
 		static VisualizerResult VisualizeMultiRealFunctionSeparately(std::vector<LinearInterpRealFunc> funcs, std::string title,
@@ -455,7 +586,7 @@ namespace MML {
 			std::vector<std::string> fileNames;
 			int i = 0;
 			for (auto& func : funcs) {
-				std::string suffix = "_" + std::to_string(i + 1) + ".txt";
+				std::string suffix = "_" + std::to_string(i + 1) + ".mml";
 				std::string name = MakeSafeOutputPath(fileName, suffix);
 				if (name.empty()) {
 					return VisualizerResult::Failure("Invalid filename: path escapes results folder", fileName);
@@ -471,7 +602,7 @@ namespace MML {
 				fileNames.push_back(name);
 				i++;
 			}
-			return ExecuteVisualizer(_pathRealFuncViz, fileNames);
+			return ExecuteVisualizer(pathRealFuncViz(), fileNames);
 		}
 		/// @brief Visualize multiple polynomial interpolation functions on the same plot
 		static VisualizerResult VisualizeMultiRealFunction(std::vector<PolynomInterpRealFunc> funcs, std::string title,
@@ -485,7 +616,7 @@ namespace MML {
 			if (!saveResult.success) {
 				return VisualizerResult::Failure("Failed to save data: " + saveResult.message, name);
 			}
-			return ExecuteVisualizer(_pathRealFuncViz, {name});
+			return ExecuteVisualizer(pathRealFuncViz(), {name});
 		}
 		/// @brief Visualize multiple spline interpolation functions on the same plot
 		static VisualizerResult VisualizeMultiRealFunction(std::vector<SplineInterpRealFunc> funcs, std::string title,
@@ -499,8 +630,18 @@ namespace MML {
 			if (!saveResult.success) {
 				return VisualizerResult::Failure("Failed to save data: " + saveResult.message, name);
 			}
-			return ExecuteVisualizer(_pathRealFuncViz, {name});
+			return ExecuteVisualizer(pathRealFuncViz(), {name});
 		}
+		/// @brief Visualize a pre-saved real function data file
+		/// @param fileNameOrPath Full path or filename (looked up in results folder as fallback)
+		/// @return VisualizerResult indicating success or failure
+		static VisualizerResult VisualizeRealFunctionFromFile(std::string fileNameOrPath) {
+			std::string resolved = ResolveFilePath(fileNameOrPath);
+			if (resolved.empty())
+				return VisualizerResult::Failure("Data file not found: " + fileNameOrPath, fileNameOrPath);
+			return ExecuteVisualizer(pathRealFuncViz(), {resolved});
+		}
+
 		/// @brief Visualize a 2D scalar function as a surface plot
 		static VisualizerResult VisualizeScalarFunc2DCartesian(const IScalarFunction<2>& func, std::string title, Real x1, Real x2,
 																													 int numPointsX, Real y1, Real y2, int numPointsY, std::string fileName) {
@@ -512,7 +653,7 @@ namespace MML {
 			if (!saveResult.success) {
 				return VisualizerResult::Failure("Failed to save data: " + saveResult.message, name);
 			}
-			return ExecuteVisualizer(_pathSurfaceViz, {name});
+			return ExecuteVisualizer(pathSurfaceViz(), {name});
 		}
 
 		// Visualization of 2D grid functions (e.g., PDE solutions) - direct serialization without IScalarFunction wrapper
@@ -530,7 +671,7 @@ namespace MML {
 		///
 		/// @example
 		/// auto solution = poissonSolver.solve();
-		/// Visualizer::VisualizeGridFunction2D(solution, "Temperature Distribution", "temp.txt", 100.0, 100.0);
+		/// Visualizer::VisualizeGridFunction2D(solution, "Temperature Distribution", "temp.mml", 100.0, 100.0);
 		template<typename GridFunc>
 		static VisualizerResult VisualizeGridFunction2D(const GridFunc& gridFunc, std::string title, std::string fileName, Real scaleXY = 1.0,
 																										Real scaleValue = 1.0) {
@@ -542,7 +683,17 @@ namespace MML {
 			if (!saveResult.success) {
 				return VisualizerResult::Failure("Failed to save grid data: " + saveResult.message, name);
 			}
-			return ExecuteVisualizer(_pathSurfaceViz, {name});
+			return ExecuteVisualizer(pathSurfaceViz(), {name});
+		}
+
+		/// @brief Visualize a pre-saved 2D scalar function data file
+		/// @param fileNameOrPath Full path or filename (looked up in results folder as fallback)
+		/// @return VisualizerResult indicating success or failure
+		static VisualizerResult VisualizeScalarFunc2DFromFile(std::string fileNameOrPath) {
+			std::string resolved = ResolveFilePath(fileNameOrPath);
+			if (resolved.empty())
+				return VisualizerResult::Failure("Data file not found: " + fileNameOrPath, fileNameOrPath);
+			return ExecuteVisualizer(pathSurfaceViz(), {resolved});
 		}
 
 		// visualizations of Vector fields
@@ -556,7 +707,7 @@ namespace MML {
 			if (!saveResult.success) {
 				return VisualizerResult::Failure("Failed to save data: " + saveResult.message, name);
 			}
-			return ExecuteVisualizer(_pathVectorField2DViz, {name});
+			return ExecuteVisualizer(pathVectorField2DViz(), {name});
 		}
 
 		static VisualizerResult VisualizeVectorField3DCartesian(const IVectorFunction<3>& func, std::string title, Real x1, Real x2,
@@ -571,7 +722,37 @@ namespace MML {
 			if (!saveResult.success) {
 				return VisualizerResult::Failure("Failed to save data: " + saveResult.message, name);
 			}
-			return ExecuteVisualizer(_pathVectorField3DViz, {name});
+			return ExecuteVisualizer(pathVectorField3DViz(), {name});
+		}
+
+		/// @brief Visualize a pre-saved 2D vector field data file
+		/// @param fileNameOrPath Full path or filename (looked up in results folder as fallback)
+		/// @return VisualizerResult indicating success or failure
+		static VisualizerResult VisualizeVectorField2DFromFile(std::string fileNameOrPath) {
+			std::string resolved = ResolveFilePath(fileNameOrPath);
+			if (resolved.empty())
+				return VisualizerResult::Failure("Data file not found: " + fileNameOrPath, fileNameOrPath);
+			return ExecuteVisualizer(pathVectorField2DViz(), {resolved});
+		}
+
+		/// @brief Visualize a pre-saved 3D vector field data file
+		/// @param fileNameOrPath Full path or filename (looked up in results folder as fallback)
+		/// @return VisualizerResult indicating success or failure
+		static VisualizerResult VisualizeVectorField3DFromFile(std::string fileNameOrPath) {
+			std::string resolved = ResolveFilePath(fileNameOrPath);
+			if (resolved.empty())
+				return VisualizerResult::Failure("Data file not found: " + fileNameOrPath, fileNameOrPath);
+			return ExecuteVisualizer(pathVectorField3DViz(), {resolved});
+		}
+
+		/// @brief Visualize a pre-saved MML world scene file
+		/// @param fileNameOrPath Full path or filename (looked up in results folder as fallback)
+		/// @return VisualizerResult indicating success or failure
+		static VisualizerResult VisualizeWorldSceneFromFile(std::string fileNameOrPath) {
+			std::string resolved = ResolveFilePath(fileNameOrPath);
+			if (resolved.empty())
+				return VisualizerResult::Failure("World scene file not found: " + fileNameOrPath, fileNameOrPath);
+			return ExecuteVisualizer(pathWorldViz(), {resolved});
 		}
 
 		// visualizations of Parametric curves
@@ -581,11 +762,11 @@ namespace MML {
 			if (name.empty()) {
 				return VisualizerResult::Failure("Invalid filename: path escapes results folder", fileName);
 			}
-			bool saved = Serializer::SaveParamCurveCartesian2D(f, title, t1, t2, numPoints, name);
+			bool saved = Serializer::SaveParamCurveCartesian2DResult(f, title, t1, t2, numPoints, name).success;
 			if (!saved) {
 				return VisualizerResult::Failure("Failed to save parametric curve data", name);
 			}
-			return ExecuteVisualizer(_pathParametricCurve2DViz, {name});
+			return ExecuteVisualizer(pathParametricCurve2DViz(), {name});
 		}
 
 		static VisualizerResult VisualizeMultiParamCurve2D(std::vector<IRealToVectorFunction<2>*> curves, std::string title, Real t1, Real t2,
@@ -594,19 +775,19 @@ namespace MML {
 			std::vector<std::string> fileNames;
 			int i = 0;
 			for (auto& curve : curves) {
-				std::string suffix = "_" + std::to_string(i + 1) + ".txt";
+				std::string suffix = "_" + std::to_string(i + 1) + ".mml";
 				std::string name = MakeSafeOutputPath(fileName, suffix);
 				if (name.empty()) {
 					return VisualizerResult::Failure("Invalid filename: path escapes results folder", fileName);
 				}
-				bool saved = Serializer::SaveParamCurveCartesian2D(*curve, title, t1, t2, numPoints, name);
+				bool saved = Serializer::SaveParamCurveCartesian2DResult(*curve, title, t1, t2, numPoints, name).success;
 				if (!saved) {
 					return VisualizerResult::Failure("Failed to save curve " + std::to_string(i), name);
 				}
 				fileNames.push_back(name);
 				i++;
 			}
-			return ExecuteVisualizer(_pathParametricCurve2DViz, fileNames);
+			return ExecuteVisualizer(pathParametricCurve2DViz(), fileNames);
 		}
 
 		static VisualizerResult VisualizeMultiParamCurve2D(std::vector<IRealToVectorFunction<2>*> curves, std::vector<std::string> legend,
@@ -615,34 +796,26 @@ namespace MML {
 			std::vector<std::string> fileNames;
 			int i = 0;
 			for (auto& curve : curves) {
-				std::string suffix = "_" + std::to_string(i + 1) + ".txt";
+				std::string suffix = "_" + std::to_string(i + 1) + ".mml";
 				std::string name = MakeSafeOutputPath(fileName, suffix);
 				if (name.empty()) {
 					return VisualizerResult::Failure("Invalid filename: path escapes results folder", fileName);
 				}
-				bool saved = Serializer::SaveParamCurveCartesian2D(*curve, legend[i], t1, t2, numPoints, name);
+				bool saved = Serializer::SaveParamCurveCartesian2DResult(*curve, legend[i], t1, t2, numPoints, name).success;
 				if (!saved) {
 					return VisualizerResult::Failure("Failed to save curve " + std::to_string(i), name);
 				}
 				fileNames.push_back(name);
 				i++;
 			}
-			return ExecuteVisualizer(_pathParametricCurve2DViz, fileNames);
+			return ExecuteVisualizer(pathParametricCurve2DViz(), fileNames);
 		}
 
 		static VisualizerResult VisualizeMultiParamCurve2D(std::vector<std::string> fileNames) {
-			std::vector<std::string> fullPaths;
-			for (auto& name : fileNames) {
-				std::string fullPath = MakeSafeOutputPath(name);
-				if (fullPath.empty()) {
-					return VisualizerResult::Failure("Invalid filename: path escapes results folder", name);
-				}
-				if (!std::filesystem::exists(fullPath)) {
-					return VisualizerResult::Failure("Data file not found: " + fullPath, fullPath);
-				}
-				fullPaths.push_back(fullPath);
-			}
-			return ExecuteVisualizer(_pathParametricCurve2DViz, fullPaths);
+			auto [ok, resolved] = ResolveFilePaths(fileNames);
+			if (!ok)
+				return VisualizerResult::Failure("Data file not found: " + resolved[0], resolved[0]);
+			return ExecuteVisualizer(pathParametricCurve2DViz(), resolved);
 		}
 
 		static VisualizerResult VisualizeParamCurve3D(const IRealToVectorFunction<3>& f, std::string title, Real t1, Real t2, int numPoints,
@@ -651,11 +824,11 @@ namespace MML {
 			if (name.empty()) {
 				return VisualizerResult::Failure("Invalid filename: path escapes results folder", fileName);
 			}
-			bool saved = Serializer::SaveParamCurveCartesian3D(f, title, t1, t2, numPoints, name);
+			bool saved = Serializer::SaveParamCurveCartesian3DResult(f, title, t1, t2, numPoints, name).success;
 			if (!saved) {
 				return VisualizerResult::Failure("Failed to save parametric curve data", name);
 			}
-			return ExecuteVisualizer(_pathParametricCurve3DViz, {name});
+			return ExecuteVisualizer(pathParametricCurve3DViz(), {name});
 		}
 
 		static VisualizerResult VisualizeMultiParamCurve3D(std::vector<IRealToVectorFunction<3>*> curves, std::string title, Real t1, Real t2,
@@ -664,34 +837,26 @@ namespace MML {
 			std::vector<std::string> fileNames;
 			int i = 0;
 			for (auto& curve : curves) {
-				std::string suffix = "_" + std::to_string(i + 1) + ".txt";
+				std::string suffix = "_" + std::to_string(i + 1) + ".mml";
 				std::string name = MakeSafeOutputPath(fileName, suffix);
 				if (name.empty()) {
 					return VisualizerResult::Failure("Invalid filename: path escapes results folder", fileName);
 				}
-				bool saved = Serializer::SaveParamCurveCartesian3D(*curve, title, t1, t2, numPoints, name);
+				bool saved = Serializer::SaveParamCurveCartesian3DResult(*curve, title, t1, t2, numPoints, name).success;
 				if (!saved) {
 					return VisualizerResult::Failure("Failed to save curve " + std::to_string(i), name);
 				}
 				fileNames.push_back(name);
 				i++;
 			}
-			return ExecuteVisualizer(_pathParametricCurve3DViz, fileNames);
+			return ExecuteVisualizer(pathParametricCurve3DViz(), fileNames);
 		}
 
 		static VisualizerResult VisualizeMultiParamCurve3D(std::vector<std::string> fileNames) {
-			std::vector<std::string> fullPaths;
-			for (auto& name : fileNames) {
-				std::string fullPath = MakeSafeOutputPath(name);
-				if (fullPath.empty()) {
-					return VisualizerResult::Failure("Invalid filename: path escapes results folder", name);
-				}
-				if (!std::filesystem::exists(fullPath)) {
-					return VisualizerResult::Failure("Data file not found: " + fullPath, fullPath);
-				}
-				fullPaths.push_back(fullPath);
-			}
-			return ExecuteVisualizer(_pathParametricCurve3DViz, fullPaths);
+			auto [ok, resolved] = ResolveFilePaths(fileNames);
+			if (!ok)
+				return VisualizerResult::Failure("Data file not found: " + resolved[0], resolved[0]);
+			return ExecuteVisualizer(pathParametricCurve3DViz(), resolved);
 		}
 
 		// ODE Solution visualizations
@@ -706,7 +871,7 @@ namespace MML {
 			if (!saveResult.success) {
 				return VisualizerResult::Failure("Failed to save data: " + saveResult.message, name);
 			}
-			return ExecuteVisualizer(_pathRealFuncViz, {name});
+			return ExecuteVisualizer(pathRealFuncViz(), {name});
 		}
 
 		// Visualizing ODE system solution as a multi-function (all variables)
@@ -720,7 +885,7 @@ namespace MML {
 			if (!saveResult.success) {
 				return VisualizerResult::Failure("Failed to save data: " + saveResult.message, name);
 			}
-			return ExecuteVisualizer(_pathRealFuncViz, {name});
+			return ExecuteVisualizer(pathRealFuncViz(), {name});
 		}
 
 		// Visualizing two variables of ODE system solution as a parametric curve in 2D
@@ -734,7 +899,7 @@ namespace MML {
 			if (!saveResult.success) {
 				return VisualizerResult::Failure("Failed to save data: " + saveResult.message, name);
 			}
-			return ExecuteVisualizer(_pathParametricCurve2DViz, {name});
+			return ExecuteVisualizer(pathParametricCurve2DViz(), {name});
 		}
 
 		// Visualizing three variables of ODE system solution as a parametric curve in 3D
@@ -748,30 +913,22 @@ namespace MML {
 			if (!saveResult.success) {
 				return VisualizerResult::Failure("Failed to save data: " + saveResult.message, name);
 			}
-			return ExecuteVisualizer(_pathParametricCurve3DViz, {name});
+			return ExecuteVisualizer(pathParametricCurve3DViz(), {name});
 		}
 
 		// Particle simulation visualizations
-		static VisualizerResult VisualizeParticleSimulation2D(std::string fileName) {
-			std::string name = MakeSafeOutputPath(fileName);
-			if (name.empty()) {
-				return VisualizerResult::Failure("Invalid filename: path escapes results folder", fileName);
-			}
-			if (!std::filesystem::exists(name)) {
-				return VisualizerResult::Failure("Data file not found: " + name, name);
-			}
-			return ExecuteVisualizer(_pathParticle2DViz, {name});
+		static VisualizerResult VisualizeParticleSimulation2D(std::string fileNameOrPath) {
+			std::string resolved = ResolveFilePath(fileNameOrPath);
+			if (resolved.empty())
+				return VisualizerResult::Failure("Data file not found: " + fileNameOrPath, fileNameOrPath);
+			return ExecuteVisualizer(pathParticle2DViz(), {resolved});
 		}
 
-		static VisualizerResult VisualizeParticleSimulation3D(std::string fileName) {
-			std::string name = MakeSafeOutputPath(fileName);
-			if (name.empty()) {
-				return VisualizerResult::Failure("Invalid filename: path escapes results folder", fileName);
-			}
-			if (!std::filesystem::exists(name)) {
-				return VisualizerResult::Failure("Data file not found: " + name, name);
-			}
-			return ExecuteVisualizer(_pathParticle3DViz, {name});
+		static VisualizerResult VisualizeParticleSimulation3D(std::string fileNameOrPath) {
+			std::string resolved = ResolveFilePath(fileNameOrPath);
+			if (resolved.empty())
+				return VisualizerResult::Failure("Data file not found: " + fileNameOrPath, fileNameOrPath);
+			return ExecuteVisualizer(pathParticle3DViz(), {resolved});
 		}
 
 		// Parametric surface visualizations
@@ -798,7 +955,7 @@ namespace MML {
 			if (!saveResult.success) {
 				return VisualizerResult::Failure("Failed to save parametric surface data: " + saveResult.message, name);
 			}
-			return ExecuteVisualizer(_pathParametricSurfaceViz, {name});
+			return ExecuteVisualizer(pathParametricSurfaceViz(), {name});
 		}
 
 		/// @brief Visualize a 3D parametric surface using its intrinsic bounds
@@ -820,7 +977,7 @@ namespace MML {
 			if (!saveResult.success) {
 				return VisualizerResult::Failure("Failed to save parametric surface data: " + saveResult.message, name);
 			}
-			return ExecuteVisualizer(_pathParametricSurfaceViz, {name});
+			return ExecuteVisualizer(pathParametricSurfaceViz(), {name});
 		}
 
 		/// @brief Visualize a general R² → R³ vector function as a parametric surface
@@ -844,21 +1001,17 @@ namespace MML {
 			if (!saveResult.success) {
 				return VisualizerResult::Failure("Failed to save parametric surface data: " + saveResult.message, name);
 			}
-			return ExecuteVisualizer(_pathParametricSurfaceViz, {name});
+			return ExecuteVisualizer(pathParametricSurfaceViz(), {name});
 		}
 
 		/// @brief Visualize a pre-saved parametric surface data file
 		/// @param fileName Name of the data file (in results folder)
 		/// @return VisualizerResult indicating success or failure
-		static VisualizerResult VisualizeParametricSurfaceFromFile(std::string fileName) {
-			std::string name = MakeSafeOutputPath(fileName);
-			if (name.empty()) {
-				return VisualizerResult::Failure("Invalid filename: path escapes results folder", fileName);
-			}
-			if (!std::filesystem::exists(name)) {
-				return VisualizerResult::Failure("Data file not found: " + name, name);
-			}
-			return ExecuteVisualizer(_pathParametricSurfaceViz, {name});
+		static VisualizerResult VisualizeParametricSurfaceFromFile(std::string fileNameOrPath) {
+			std::string resolved = ResolveFilePath(fileNameOrPath);
+			if (resolved.empty())
+				return VisualizerResult::Failure("Data file not found: " + fileNameOrPath, fileNameOrPath);
+			return ExecuteVisualizer(pathParametricSurfaceViz(), {resolved});
 		}
 
 		// 3D Scalar function visualizations (volumetric data)
@@ -891,13 +1044,32 @@ namespace MML {
 			if (!saveResult.success) {
 				return VisualizerResult::Failure("Failed to save 3D scalar function data: " + saveResult.message, name);
 			}
-			return ExecuteVisualizer(_pathScalarFunc3DViz, {name});
+			return ExecuteVisualizer(pathScalarFunc3DViz(), {name});
 		}
 
 		/// @brief Visualize a pre-saved 3D scalar function data file
 		/// @param fileName Name of the data file (in results folder)
 		/// @return VisualizerResult indicating success or failure
-		static VisualizerResult VisualizeScalarFunc3DFromFile(std::string fileName) {
+		static VisualizerResult VisualizeScalarFunc3DFromFile(std::string fileNameOrPath) {
+			std::string resolved = ResolveFilePath(fileNameOrPath);
+			if (resolved.empty())
+				return VisualizerResult::Failure("Data file not found: " + fileNameOrPath, fileNameOrPath);
+			return ExecuteVisualizer(pathScalarFunc3DViz(), {resolved});
+		}
+
+		// Rigid body trajectory visualizations
+		/// @brief Visualize a single rigid body trajectory file
+		/// @details Launches the rigid body visualizer with the specified data file.
+		/// The file should be in RIGID_BODY_TRAJECTORY_3D format (single body trajectory).
+		/// Use this with files like rigid_body_box1.mml, rigid_body_box2.mml.
+		/// @param fileName Name or path of the data file (.mml format)
+		/// @return VisualizerResult indicating success or failure
+		static VisualizerResult VisualizeRigidBodyTrajectory(std::string fileName) {
+			// First try as-is (for full paths)
+			if (std::filesystem::exists(fileName)) {
+				return ExecuteVisualizer(pathRigidBodyViz(), {fileName});
+			}
+			// Try in results folder
 			std::string name = MakeSafeOutputPath(fileName);
 			if (name.empty()) {
 				return VisualizerResult::Failure("Invalid filename: path escapes results folder", fileName);
@@ -905,8 +1077,35 @@ namespace MML {
 			if (!std::filesystem::exists(name)) {
 				return VisualizerResult::Failure("Data file not found: " + name, name);
 			}
-			return ExecuteVisualizer(_pathScalarFunc3DViz, {name});
+			return ExecuteVisualizer(pathRigidBodyViz(), {name});
 		}
+
+		/// @brief Visualize multiple rigid body trajectory files together
+		/// @details Useful for comparing trajectories side by side.
+		/// Each file should be in RIGID_BODY_TRAJECTORY_3D format.
+		/// @param fileNames Vector of file paths to visualize together
+		/// @return VisualizerResult indicating success or failure
+		static VisualizerResult VisualizeRigidBodyTrajectory(std::vector<std::string> fileNames) {
+			std::vector<std::string> validPaths;
+			for (const auto& fileName : fileNames) {
+				// First try as-is (for full paths)
+				if (std::filesystem::exists(fileName)) {
+					validPaths.push_back(fileName);
+					continue;
+				}
+				// Try in results folder
+				std::string name = MakeSafeOutputPath(fileName);
+				if (name.empty()) {
+					return VisualizerResult::Failure("Invalid filename: path escapes results folder", fileName);
+				}
+				if (!std::filesystem::exists(name)) {
+					return VisualizerResult::Failure("Data file not found: " + name, name);
+				}
+				validPaths.push_back(name);
+			}
+			return ExecuteVisualizer(pathRigidBodyViz(), validPaths);
+		}
+
 	};
 } // namespace MML
 #endif

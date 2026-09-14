@@ -6,9 +6,8 @@
 ///               Supports CSV, TSV, JSON with automatic type inference              ///
 ///                                                                                   ///
 ///  Copyright:   (c) 2024-2026 Zvonimir Vanjak                                       ///
-///  License:     Licensed under MML dual-license (see LICENSE.md)                    ///
-///               - Free for non-commercial use                                       ///
-///               - Commercial license available                                      ///
+///  License:     MIT License (see LICENSE.md)                                         ///
+///                                                                                   ///
 ///////////////////////////////////////////////////////////////////////////////////////////
 ///
 /// This is an umbrella header that includes all data loading functionality.
@@ -24,16 +23,16 @@
 #define MML_DATA_LOADER_H
 
 // Core types: DataFormat, ColumnType, DataColumn, Dataset, LoadResult
-#include "tools/data_loader/DataLoaderTypes.h"
+#include <mml/tools/data_loader/DataLoaderTypes.h>
 
 // Parsing utilities: type inference, value parsing, string utilities
-#include "tools/data_loader/DataLoaderParsing.h"
+#include <mml/tools/data_loader/DataLoaderParsing.h>
 
 // CSV/TSV loading
-#include "tools/data_loader/DataLoaderCSV.h"
+#include <mml/tools/data_loader/DataLoaderCSV.h>
 
 // JSON loading
-#include "tools/data_loader/DataLoaderJSON.h"
+#include <mml/tools/data_loader/DataLoaderJSON.h>
 
 #include <algorithm>
 

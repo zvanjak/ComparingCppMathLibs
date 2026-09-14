@@ -6,24 +6,25 @@
 ///               Arc length, curvature, torsion, Frenet frame calculations           ///
 ///                                                                                   ///
 ///  Copyright:   (c) 2024-2026 Zvonimir Vanjak                                       ///
-///  License:     Licensed under MML dual-license (see LICENSE.md)                    ///
-///               - Free for non-commercial use                                       ///
-///               - Commercial license available                                      ///
+///  License:     MIT License (see LICENSE.md)                                         ///
+///                                                                                   ///
 ///////////////////////////////////////////////////////////////////////////////////////////
 #if !defined  MML_CURVES_H
 #define MML_CURVES_H
 
-#include "MMLBase.h"
+#include <mml/MMLBase.h>
 
-#include "base/BaseUtils.h"
-#include "base/VectorN.h"
-#include "base/Vector.h"
+#include <mml/base/BaseUtils.h>
+#include <mml/base/Vector/VectorN.h>
+#include <mml/base/Vector/Vector.h>
+#include <mml/base/Vector/VectorTypes2D.h>
+#include <mml/base/Vector/VectorTypes3D.h>
 
-#include "base/Function.h"
-#include "mml/base/Geometry/Geometry3D.h"
+#include <mml/base/Function.h>
+#include <mml/base/Geometry/Geometry3D.h>
 
-#include "core/Derivation.h"
-#include "core/Integration/PathIntegration.h"
+#include <mml/core/Derivation.h>
+#include <mml/core/Integration/PathIntegration.h>
 
 
 namespace MML
@@ -33,6 +34,110 @@ namespace MML
 		/////////////////////////////              CARTESIAN PLANAR CURVES                  ///////////////////////////////
 		/// @brief Abstract base class for Cartesian planar curves (2D)
 		/// @details Provides tangent and normal vector calculations using numerical derivatives
+		/// @brief Calculate curvature for any 2D parametric curve with Cartesian output
+		/// @details Uses formula κ = |x'y'' - y'x''| / (x'² + y'²)^(3/2)
+		/// @note This function assumes the curve returns Cartesian coordinates (x, y).
+		///       For curves returning polar coordinates (r, θ), this formula is incorrect;
+		///       use the polar curvature formula: κ = (r² + 2r'² - r·r'') / (r² + r'²)^(3/2)
+		/// @param curve The 2D parametric curve (must return Cartesian x,y values)
+		/// @param t Parameter value
+		/// @return Scalar curvature at parameter t
+		inline Real getCurvature2D(const IParametricCurve<2>& curve, Real t)
+		{
+			Vec2Cart r_prime = Derivation::DeriveCurve<2>(curve, t, nullptr);
+			Vec2Cart r_double_prime = Derivation::DeriveCurveSec<2>(curve, t, nullptr);
+
+			Real x_prime = r_prime[0];
+			Real y_prime = r_prime[1];
+			Real x_double_prime = r_double_prime[0];
+			Real y_double_prime = r_double_prime[1];
+
+			// κ = |x'y'' - y'x''| / (x'² + y'²)^(3/2)
+			Real numerator = std::abs(x_prime * y_double_prime - y_prime * x_double_prime);
+			Real speed_squared = x_prime * x_prime + y_prime * y_prime;
+			Real denominator = std::pow(speed_squared, 1.5);
+
+			if (denominator < Precision::NumericalZeroThreshold)
+				return 0.0;  // Avoid division by zero at singular points
+
+			return numerator / denominator;
+		}
+
+		/// @brief Calculate signed curvature for any 2D parametric curve with Cartesian output
+		/// @details Uses formula κ = (x'y'' - y'x'') / (x'² + y'²)^(3/2)
+		///          Positive = counter-clockwise, Negative = clockwise
+		/// @note This function assumes the curve returns Cartesian coordinates (x, y).
+		///       Not valid for polar-valued curves.
+		/// @param curve The 2D parametric curve (must return Cartesian x,y values)
+		/// @param t Parameter value
+		/// @return Signed curvature at parameter t
+		inline Real getSignedCurvature2D(const IParametricCurve<2>& curve, Real t)
+		{
+			Vec2Cart r_prime = Derivation::DeriveCurve<2>(curve, t, nullptr);
+			Vec2Cart r_double_prime = Derivation::DeriveCurveSec<2>(curve, t, nullptr);
+
+			Real x_prime = r_prime[0];
+			Real y_prime = r_prime[1];
+			Real x_double_prime = r_double_prime[0];
+			Real y_double_prime = r_double_prime[1];
+
+			// κ = (x'y'' - y'x'') / (x'² + y'²)^(3/2)  (signed version)
+			Real numerator = x_prime * y_double_prime - y_prime * x_double_prime;
+			Real speed_squared = x_prime * x_prime + y_prime * y_prime;
+			Real denominator = std::pow(speed_squared, 1.5);
+
+			if (denominator < Precision::NumericalZeroThreshold)
+				return 0.0;  // Avoid division by zero at singular points
+
+			return numerator / denominator;
+		}
+
+		/// @brief Calculate curvature for a polar curve r = r(θ) where θ is the parameter
+		/// @details Uses formula κ = |r² + 2r'² - r·r''| / (r² + r'²)^(3/2)
+		///          where r' = dr/dθ and r'' = d²r/dθ²
+		/// @note For curves returning (r, θ) where θ = t (parameter equals angle)
+		/// @param curve The polar curve returning (r, θ)
+		/// @param t Parameter value (angle θ)
+		/// @return Scalar curvature at parameter t
+		inline Real getCurvaturePolar2D(const IParametricCurve<2>& curve, Real t)
+		{
+			// For polar curve, output is (r, θ)
+			Vec2Cart vals = curve(t);
+			Vec2Cart derivs = Derivation::DeriveCurve<2>(curve, t, nullptr);
+			Vec2Cart derivs2 = Derivation::DeriveCurveSec<2>(curve, t, nullptr);
+
+			Real r = vals[0];
+			Real theta = vals[1];
+			Real r_dt = derivs[0];        // dr/dt
+			Real theta_dt = derivs[1];    // dθ/dt
+			Real r_dt2 = derivs2[0];      // d²r/dt²
+			Real theta_dt2 = derivs2[1];  // d²θ/dt²
+
+			// Convert polar derivatives to Cartesian using x = r·cos(θ), y = r·sin(θ)
+			Real ct = std::cos(theta);
+			Real st = std::sin(theta);
+
+			Real x_dt = r_dt * ct - r * st * theta_dt;
+			Real y_dt = r_dt * st + r * ct * theta_dt;
+
+			Real x_dt2 = r_dt2 * ct - 2 * r_dt * st * theta_dt
+				- r * ct * theta_dt * theta_dt - r * st * theta_dt2;
+			Real y_dt2 = r_dt2 * st + 2 * r_dt * ct * theta_dt
+				- r * st * theta_dt * theta_dt + r * ct * theta_dt2;
+
+			// κ = |x'y'' - y'x''| / (x'² + y'²)^(3/2)
+			Real numerator = std::abs(x_dt * y_dt2 - y_dt * x_dt2);
+			Real speed_sq = x_dt * x_dt + y_dt * y_dt;
+			Real denominator = std::pow(speed_sq, 1.5);
+
+			if (denominator < Precision::NumericalZeroThreshold)
+				return 0.0;
+
+			return numerator / denominator;
+		}
+
+		/// @brief Abstract base class for Cartesian planar curves (2D)
+		/// @details Provides tangent, normal, and curvature calculations using numerical derivatives
 		class ICurveCartesian2D : public IParametricCurve<2>
 		{
 		public:
@@ -52,6 +157,27 @@ namespace MML
 			{
 				return getNormal(t).GetAsUnitVector();
 			}
+
+			/// @brief Get scalar curvature κ(t) = |x'y'' - y'x''| / (x'² + y'²)^(3/2)
+			virtual Real getCurvature(Real t)
+			{
+				return getCurvature2D(*this, t);
+			}
+
+			/// @brief Get signed curvature (positive = CCW, negative = CW)
+			virtual Real getSignedCurvature(Real t)
+			{
+				return getSignedCurvature2D(*this, t);
+			}
+
+			/// @brief Get radius of curvature R(t) = 1/κ(t)
+			virtual Real getRadiusOfCurvature(Real t)
+			{
+				Real kappa = getCurvature(t);
+				if (kappa < Precision::NumericalZeroThreshold)
+					return Constants::PosInf;  // Straight line has infinite radius
+				return 1.0 / kappa;
+			}
 		};
 
 		/// @brief Circle curve in 2D Cartesian coordinates
@@ -69,7 +195,7 @@ namespace MML
 			Real getMaxT() const { return 2 * Constants::PI; }
 
 			VectorN<Real, 2> operator()(Real t) const { 
-				return MML::VectorN<Real, 2>{_center.X()+_radius* cos(t), _center.Y()+_radius* sin(t)}; 
+				return MML::VectorN<Real, 2>{static_cast<Real>(_center.X()+_radius* cos(t)), static_cast<Real>(_center.Y()+_radius* sin(t))}; 
 			}
 		};
 
@@ -81,17 +207,17 @@ namespace MML
 		public:
 			LogSpiralCurve() : _lambda(-1), _c(1) {}
 			LogSpiralCurve(Real lambda) : _lambda(lambda), _c(1) {
-				if (lambda >= 0) throw std::invalid_argument("LogSpiralCurve: lambda must be negative.");
+				if (lambda >= 0) throw ArgumentError("LogSpiralCurve: lambda must be negative.");
 			}
 			LogSpiralCurve(Real lambda, Real c) : _lambda(lambda), _c(c) {
-				if (lambda >= 0) throw std::invalid_argument("LogSpiralCurve: lambda must be negative.");
-				if (c == 0) throw std::invalid_argument("LogSpiralCurve: c must not be zero.");
+				if (lambda >= 0) throw ArgumentError("LogSpiralCurve: lambda must be negative.");
+				if (c == 0) throw ArgumentError("LogSpiralCurve: c must not be zero.");
 			}
 
 			Real getMinT() const { return Constants::NegInf; }
 			Real getMaxT() const { return Constants::PosInf; }
 
-			VectorN<Real, 2> operator()(Real t) const { return MML::VectorN<Real, 2>{exp(_lambda * t)* cos(t), exp(_lambda * t)* sin(t)}; }
+			VectorN<Real, 2> operator()(Real t) const { return MML::VectorN<Real, 2>{static_cast<Real>(exp(_lambda * t)* cos(t)), static_cast<Real>(exp(_lambda * t)* sin(t))}; }
 		};
 
 		/// @brief Lemniscate of Gerono curve (figure-eight curve)
@@ -102,7 +228,7 @@ namespace MML
 			Real getMinT() const { return Constants::NegInf; }
 			Real getMaxT() const { return Constants::PosInf; }
 
-			VectorN<Real, 2> operator()(Real t) const { return MML::VectorN<Real, 2>{cos(t) / (1 + sin(t) * sin(t)), sin(t)* cos(t) / (1 + sin(t) * sin(t))}; }
+			VectorN<Real, 2> operator()(Real t) const { return MML::VectorN<Real, 2>{static_cast<Real>(cos(t) / (1 + sin(t) * sin(t))), static_cast<Real>(sin(t)* cos(t) / (1 + sin(t) * sin(t)))}; }
 		};
 
 		/// @brief Deltoid (tricuspid hypocycloid) curve
@@ -117,7 +243,7 @@ namespace MML
 			Real getMinT() const { return Constants::NegInf; }
 			Real getMaxT() const { return Constants::PosInf; }
 
-			VectorN<Real, 2> operator()(Real t) const { return MML::VectorN<Real, 2>{2 * _n * cos(t) * (1 + cos(t)), 2 * _n * sin(t) * (1 - cos(t))}; }
+			VectorN<Real, 2> operator()(Real t) const { return MML::VectorN<Real, 2>{static_cast<Real>(2 * _n * cos(t) * (1 + cos(t))), static_cast<Real>(2 * _n * sin(t) * (1 - cos(t)))}; }
 		};
 
 		/// @brief Astroid (four-cusped hypocycloid) curve
@@ -128,13 +254,13 @@ namespace MML
 		public:
 			AstroidCurve() : _c(1) {}
 			AstroidCurve(Real c) : _c(c) {
-				if (c <= 0) throw std::invalid_argument("AstroidCurve: c must be positive.");
+				if (c <= 0) throw ArgumentError("AstroidCurve: c must be positive.");
 			}
 
 			Real getMinT() const { return Constants::NegInf; }
 			Real getMaxT() const { return Constants::PosInf; }
 
-			VectorN<Real, 2> operator()(Real t) const { return MML::VectorN<Real, 2>{_c* cos(t)* cos(t)* cos(t), _c* sin(t)* sin(t)* sin(t)}; }
+			VectorN<Real, 2> operator()(Real t) const { return MML::VectorN<Real, 2>{static_cast<Real>(_c* cos(t)* cos(t)* cos(t)), static_cast<Real>(_c* sin(t)* sin(t)* sin(t))}; }
 		};
 
 		/// @brief Epitrochoid curve (generalized epicycloid)
@@ -150,7 +276,7 @@ namespace MML
 			Real getMinT() const { return Constants::NegInf; }
 			Real getMaxT() const { return Constants::PosInf; }
 
-			VectorN<Real, 2> operator()(Real t) const { return MML::VectorN<Real, 2>{cos(t) - _c * cos(_n * t), sin(t) - _c * sin(_n * t) }; }
+			VectorN<Real, 2> operator()(Real t) const { return MML::VectorN<Real, 2>{static_cast<Real>(cos(t) - _c * cos(_n * t)), static_cast<Real>(sin(t) - _c * sin(_n * t)) }; }
 		};
 
 		/// @brief Archimedean spiral curve
@@ -165,31 +291,100 @@ namespace MML
 			Real getMinT() const { return Constants::NegInf; }
 			Real getMaxT() const { return Constants::PosInf; }
 
-			VectorN<Real, 2> operator()(Real t) const { return MML::VectorN<Real, 2>{_a* t* cos(t), _a* t* sin(t)}; }
+			VectorN<Real, 2> operator()(Real t) const { return MML::VectorN<Real, 2>{static_cast<Real>(_a* t* cos(t)), static_cast<Real>(_a* t* sin(t))}; }
+		};
+
+		/// @brief Butterfly curve (Temple H. Fay)
+		/// @details A beautiful transcendental plane curve discovered by Temple H. Fay.
+		///          Parametric equations:
+		///            x(t) = sin(t) · (e^cos(t) - 2·cos(4t) - sin⁵(t/12))
+		///            y(t) = cos(t) · (e^cos(t) - 2·cos(4t) - sin⁵(t/12))
+		///          Best visualized for t ∈ [0, 12π]
+		class ButterflyCurve : public ICurveCartesian2D
+		{
+			Real _scale;
+		public:
+			ButterflyCurve() : _scale(1.0) {}
+			ButterflyCurve(Real scale) : _scale(scale) {}
+
+			Real getMinT() const { return 0.0; }
+			Real getMaxT() const { return 12.0 * Constants::PI; }
+
+			VectorN<Real, 2> operator()(Real t) const {
+				Real sin_t12_5 = std::pow(std::sin(t / 12.0), 5);
+				Real r = std::exp(std::cos(t)) - 2.0 * std::cos(4.0 * t) - sin_t12_5;
+				return MML::VectorN<Real, 2>{ _scale * std::sin(t) * r, _scale * std::cos(t) * r };
+			}
 		};
 
 
 		/////////////////////////////               POLAR PLANAR CURVES                  ///////////////////////////////
 		/// @brief Abstract base class for polar planar curves (2D)
-		/// @details Provides tangent and normal vector calculations in polar coordinates
+		/// @details Curves return (r, θ) values. Provides tangent in Cartesian coordinates
+		///          and curvature using the polar formula.
+		/// @note The operator() returns VectorN<Real,2>{r, θ} where θ is typically = t
 		class ICurvePolar2D : public IParametricCurve<2>
 		{
 		public:
+			/// @brief Convert polar point (r, θ) to Cartesian (x, y)
+			Vec2Cart toCartesian(Real t) const
+			{
+				VectorN<Real, 2> polar = (*this)(t);
+				Real r = polar[0];
+				Real theta = polar[1];
+				return Vec2Cart{r * std::cos(theta), r * std::sin(theta)};
+			}
+
+			/// @brief Get tangent vector in Cartesian coordinates
+			/// @details Converts polar derivatives to Cartesian tangent:
+			///          dx/dt = r'·cos(θ) - r·θ'·sin(θ)
+			///          dy/dt = r'·sin(θ) + r·θ'·cos(θ)
 			Vec2Cart getTangent(Real t)
 			{
-				return Derivation::DeriveCurve<2>(*this, t, nullptr);
+				VectorN<Real, 2> polar = (*this)(t);
+				Vec2Cart derivs = Derivation::DeriveCurve<2>(*this, t, nullptr);
+				
+				Real r = polar[0];
+				Real theta = polar[1];
+				Real r_prime = derivs[0];      // dr/dt
+				Real theta_prime = derivs[1];  // dθ/dt
+
+				// Tangent in Cartesian coords
+				Real dx_dt = r_prime * std::cos(theta) - r * theta_prime * std::sin(theta);
+				Real dy_dt = r_prime * std::sin(theta) + r * theta_prime * std::cos(theta);
+				return Vec2Cart{dx_dt, dy_dt};
 			}
+
 			Vec2Cart getTangentUnit(Real t)
 			{
 				return getTangent(t).GetAsUnitVector();
 			}
+
+			/// @brief Get normal vector (perpendicular to tangent, rotated 90° CCW)
 			Vec2Cart getNormal(Real t)
 			{
-				return Derivation::DeriveCurveSec<2>(*this, t, nullptr);
+				Vec2Cart tang = getTangent(t);
+				return Vec2Cart{-tang[1], tang[0]};  // Rotate 90° CCW
 			}
+
 			Vec2Cart getNormalUnit(Real t)
 			{
 				return getNormal(t).GetAsUnitVector();
+			}
+
+			/// @brief Get curvature using polar formula κ = |r² + 2r'² - r·r''| / (r² + r'²)^(3/2)
+			virtual Real getCurvature(Real t)
+			{
+				return getCurvaturePolar2D(*this, t);
+			}
+
+			/// @brief Get radius of curvature R(t) = 1/κ(t)
+			virtual Real getRadiusOfCurvature(Real t)
+			{
+				Real kappa = getCurvature(t);
+				if (kappa < Precision::NumericalZeroThreshold)
+					return Constants::PosInf;
+				return 1.0 / kappa;
 			}
 		};
 
@@ -208,7 +403,11 @@ namespace MML
 			Real getMinT() const { return 0.0; }
 			Real getMaxT() const { return 2 * Constants::PI; }
 			
-			VectorN<Real, 2> operator()(Real t) const { return MML::VectorN<Real, 2>{_radius, t}; }
+			VectorN<Real, 2> operator()(Real t) const {
+				Real x = _center.X() + _radius * cos(t);
+				Real y = _center.Y() + _radius * sin(t);
+				return MML::VectorN<Real, 2>{static_cast<Real>(sqrt(x*x + y*y)), static_cast<Real>(atan2(y, x))};
+			}
 		};
 
 		///////////////////////////////             CARTESIAN SPACE CURVES                  ///////////////////////////////
@@ -230,75 +429,78 @@ namespace MML
 				return getTangent(t).GetAsUnitVector();
 			}
 			/// @brief Get second derivative (acceleration) vector r''(t)
-			Vec3Cart getNormal(Real t) const
+			/// @details This is the acceleration, NOT the Frenet principal normal
+			Vec3Cart getSecondDerivative(Real t) const
 			{
 				return Derivation::DeriveCurveSec<3>(*this, t, nullptr);
 			}
-			/// @brief Get principal normal unit vector N(t) (perpendicular to tangent)
-			Vec3Cart getNormalUnit(Real t) const
+			/// @brief Get Frenet principal normal unit vector N(t)
+			/// @details N = (T'/|T'|) - perpendicular to tangent, points toward center of curvature
+			/// @note Returns unit vector by definition of Frenet frame
+			Vec3Cart getNormal(Real t) const
 			{
-				// Principal normal via Frenet formula
-				Vec3Cart y_der_1 = getTangent(t);
-				Vec3Cart y_der_2 = getNormal(t);
-				Vector3Cartesian vec_prod1 = VectorProduct(Vector3Cartesian(y_der_2), Vector3Cartesian(y_der_1));
-				Vector3Cartesian res_vec = VectorProduct(Vector3Cartesian(y_der_1), vec_prod1);
-
-				return Vec3Cart(res_vec / (y_der_1.NormL2() * vec_prod1.NormL2()));
+				Vec3Cart r_prime = getTangent(t);
+				Vec3Cart r_double_prime = getSecondDerivative(t);
+				Vector3Cartesian cross1 = VectorProduct(Vector3Cartesian(r_double_prime), Vector3Cartesian(r_prime));
+				Real denom = r_prime.NormL2() * cross1.NormL2();
+				if (denom < Precision::NumericalZeroThreshold)
+					return Vec3Cart(0.0, 0.0, 0.0);
+				Vector3Cartesian result = VectorProduct(Vector3Cartesian(r_prime), cross1);
+				return Vec3Cart(result / denom);
 			}
 			/// @brief Get binormal unit vector B(t) = T(t) × N(t)
 			Vec3Cart getBinormal(Real t) const
 			{
-				// Binormal: (r' × r'') / |r' × r''|
-				Vec3Cart y_der_1 = getTangent(t);
-				Vec3Cart y_der_2 = getNormal(t);
-				Vector3Cartesian vec_prod1 = VectorProduct(Vector3Cartesian(y_der_1), Vector3Cartesian(y_der_2));
-				return Vec3Cart(vec_prod1 / vec_prod1.NormL2());
+				Vector3Cartesian T = Vector3Cartesian(getTangentUnit(t));
+				Vector3Cartesian N = Vector3Cartesian(getNormal(t));
+				return Vec3Cart(VectorProduct(T, N));
 			}
 
 			/// @brief Get curvature vector κ(t)·N(t)
 			Vec3Cart getCurvatureVector(Real t) const
 			{
-				Vec3Cart y_der_1 = getTangent(t);
-				Vec3Cart y_der_2 = getNormal(t);
-
-				Real		 res1 = pow(y_der_1.NormL2(), -2.0);
-				Vec3Cart vec2 = y_der_2 - res1 * Utils::ScalarProduct(y_der_1, y_der_2) * y_der_1;
-
-				return vec2 / res1;
+				return getCurvature(t) * getNormal(t);
 			}
 			
 			/// @brief Get scalar curvature κ(t) = |r'×r''| / |r'|³
 			virtual Real getCurvature(Real t) const
 			{
-				Vec3Cart y_der_1 = getTangent(t);
-
-				Real				res1 = pow(y_der_1.NormL2(), -2.0);
-				
-				Vec3Cart y_der_2 = getNormal(t);
-				Vec3Cart    vec2 = y_der_2 - res1 * Utils::ScalarProduct(y_der_1, y_der_2) * y_der_1;
-
-				Real res2 = vec2.NormL2();
-
-				return res1 * res2;
+				Vec3Cart r_prime = getTangent(t);
+				Vec3Cart r_double_prime = getSecondDerivative(t);
+				Vector3Cartesian cross = VectorProduct(Vector3Cartesian(r_prime), Vector3Cartesian(r_double_prime));
+				Real speed_cubed = std::pow(r_prime.NormL2(), 3);
+				if (speed_cubed < Precision::NumericalZeroThreshold)
+					return 0.0;
+				return cross.NormL2() / speed_cubed;
+			}
+			
+			/// @brief Get radius of curvature ρ(t) = 1/κ(t)
+			virtual Real getRadiusOfCurvature(Real t) const
+			{
+				Real kappa = getCurvature(t);
+				return (kappa > 0) ? 1.0 / kappa : std::numeric_limits<Real>::infinity();
 			}
 			/// @brief Get torsion τ(t) = (r'×r'')·r''' / |r'×r''|² (twist of curve)
-			virtual Real getTorsion( Real t) const
+			virtual Real getTorsion(Real t) const
 			{
-				Vec3Cart r_prime = getTangent(t); // First derivative
-				Vec3Cart r_double_prime = getNormal(t); // Second derivative
-				Vec3Cart r_triple_prime = Derivation::DeriveCurveThird<3>(*this, t, nullptr); // Third derivative
+				Vec3Cart r_prime = getTangent(t);
+				Vec3Cart r_double_prime = getSecondDerivative(t);
+				Vec3Cart r_triple_prime = Derivation::DeriveCurveThird<3>(*this, t, nullptr);
 
 				Vec3Cart cross_product = VectorProduct(r_prime, r_double_prime);
+				Real denominator = std::pow(cross_product.NormL2(), 2);
+				if (denominator < Precision::NumericalZeroThreshold)
+					return 0.0;
 				Real numerator = Utils::ScalarProduct(cross_product, r_triple_prime);
-				Real denominator = pow(cross_product.NormL2(), 2);
 
 				return numerator / denominator;
 			}
 
-			/// @brief Get osculating plane at t (contains tangent and normal)
+			/// @brief Get osculating plane at t (contains tangent and principal normal)
+			/// @details The osculating plane is perpendicular to the binormal
 			virtual Plane3D getOsculationPlane(Real t) const
 			{
-				return Plane3D(Vector3Cartesian((*this)(t)).getAsPoint(), Vector3Cartesian(getNormal(t)));
+				return Plane3D(Vector3Cartesian((*this)(t)).getAsPoint(), Vector3Cartesian(getBinormal(t)));
 			}
 			/// @brief Get normal plane at t (perpendicular to tangent)
 			virtual Plane3D getNormalPlane(Real t) const
@@ -306,9 +508,10 @@ namespace MML
 				return Plane3D(Vector3Cartesian((*this)(t)).getAsPoint(), Vector3Cartesian(getTangentUnit(t)));
 			}
 			/// @brief Get rectifying plane at t (contains tangent and binormal)
+			/// @details The rectifying plane is perpendicular to the principal normal
 			virtual Plane3D getRectifyingPlane(Real t) const
 			{
-				return Plane3D(Vector3Cartesian((*this)(t)).getAsPoint(), Vector3Cartesian(getBinormal(t)));
+				return Plane3D(Vector3Cartesian((*this)(t)).getAsPoint(), Vector3Cartesian(getNormal(t)));
 			}
 
 			/// @brief Get Frenet-Serret moving frame (T, N, B) at parameter t
@@ -319,7 +522,7 @@ namespace MML
 			void getMovingTrihedron(Real t, Vector3Cartesian& tangent, Vector3Cartesian& normal, Vector3Cartesian& binormal)
 			{
 				tangent = Vector3Cartesian(getTangentUnit(t));
-				normal = Vector3Cartesian(getNormalUnit(t));
+				normal = Vector3Cartesian(getNormal(t));
 				binormal = Vector3Cartesian(getBinormal(t));
 			}
 
@@ -334,7 +537,7 @@ namespace MML
 				for (Real t = t1 + delta; t < t2; t += delta)
 				{
 					Real len = PathIntegration::ParametricCurveLength(*this, t1, t);
-					if (fabs(len - (t - t1)) > PrecisionValues<Real>::DefaultToleranceRelaxed)
+					if (fabs(len - (t - t1)) > PrecisionValues<Real>::OptimizationTolerance)
 						return false;
 				}
 				return true;
@@ -371,10 +574,9 @@ namespace MML
 			LineCurve(Real minT, Real maxT, const Point3Cartesian& pnt, const Vector3Cartesian& dir) : _line(pnt, dir), _minT(minT), _maxT(maxT) {}
 			LineCurve(Real t1, const Point3Cartesian& pnt1, Real t2, const Point3Cartesian& pnt2)
 			{
-				// tocno samo ako je t1 = 0.0!!!
-				_line.StartPoint() = pnt1;
 				Vec3Cart dir = Vec3Cart(pnt1, pnt2);
 				_line.Direction() = dir.NormL2() / (t2 - t1) * dir.GetAsUnitVector();
+				_line.StartPoint() = pnt1 + (-t1) * _line.Direction();
 				_minT = t1;
 				_maxT = t2;
 			}
@@ -406,7 +608,7 @@ namespace MML
 			Real getMaxT() const { return 2 * Constants::PI; }
 
 			VectorN<Real, 3> operator()(Real t) const { 
-				return MML::VectorN<Real, 3>{_center.X() + _radius * cos(t), _center.Y() + _radius * sin(t), _center.Z()}; 
+				return MML::VectorN<Real, 3>{static_cast<Real>(_center.X() + _radius * cos(t)), static_cast<Real>(_center.Y() + _radius * sin(t)), _center.Z()}; 
 			}
 		};
 
@@ -424,7 +626,7 @@ namespace MML
 			Real getMaxT() const { return 2 * Constants::PI; }
 
 			VectorN<Real, 3> operator()(Real t) const { 
-				return MML::VectorN<Real, 3>{_center.X() + _radius * cos(t), _center.Y(), _center.Z() + _radius * sin(t)}; 
+				return MML::VectorN<Real, 3>{static_cast<Real>(_center.X() + _radius * cos(t)), _center.Y(), static_cast<Real>(_center.Z() + _radius * sin(t))}; 
 			}
 		};
 
@@ -442,7 +644,7 @@ namespace MML
 			Real getMaxT() const { return 2 * Constants::PI; }
 
 			VectorN<Real, 3> operator()(Real t) const { 
-				return MML::VectorN<Real, 3>{_center.X(), _center.Y() + _radius * cos(t), _center.Z() + _radius * sin(t)}; 
+				return MML::VectorN<Real, 3>{_center.X(), static_cast<Real>(_center.Y() + _radius * cos(t)), static_cast<Real>(_center.Z() + _radius * sin(t))}; 
 			}
 		};
 
@@ -456,7 +658,7 @@ namespace MML
 			Circle3DCurve(Real radius, const Vec3Cart& normal, const Pnt3Cart& center) 
 				: _radius(radius), _normal(normal), _center(center) 
 			{
-				if (normal.NormL2() == 0.0) throw std::invalid_argument("Circle3D: normal must not be zero vector.");
+				if (normal.NormL2() == 0.0) throw ArgumentError("Circle3D: normal must not be zero vector.");
 				_normal = normal.GetAsUnitVector();
 			}
 
@@ -490,7 +692,7 @@ namespace MML
 			Real getMaxT() const { return Constants::PosInf; }
 
 			VectorN<Real, 3> operator()(Real t) const { 
-				return MML::VectorN<Real, 3>{_radius * cos(t), _radius * sin(t), _b * t}; 
+				return MML::VectorN<Real, 3>{static_cast<Real>(_radius * cos(t)), static_cast<Real>(_radius * sin(t)), _b * t}; 
 			}
 
 			/// @brief Get constant curvature κ = r/(r²+b²)
@@ -526,7 +728,7 @@ namespace MML
 			Real getMinT() const { return Constants::NegInf; }
 			Real getMaxT() const { return Constants::PosInf; }
 
-			VectorN<Real, 3> operator()(Real t) const { return MML::VectorN<Real, 3>{(_scale* (4 + sin(_n * t))* cos(t)), _scale* (4 + sin(_n * t))* sin(t), _scale* cos(_n* t)}; }
+			VectorN<Real, 3> operator()(Real t) const { return MML::VectorN<Real, 3>{static_cast<Real>((_scale* (4 + sin(_n * t))* cos(t))), static_cast<Real>(_scale* (4 + sin(_n * t))* sin(t)), static_cast<Real>(_scale* cos(_n* t))}; }
 		};
 	}
 }

@@ -5,9 +5,8 @@
 ///  Description: Chebyshev polynomial evaluation (first and second kind)             ///
 ///                                                                                   ///
 ///  Copyright:   (c) 2024-2026 Zvonimir Vanjak                                       ///
-///  License:     Licensed under MML dual-license (see LICENSE.md)                    ///
-///               - Free for non-commercial use                                       ///
-///               - Commercial license available                                      ///
+///  License:     MIT License (see LICENSE.md)                                         ///
+///                                                                                   ///
 ///////////////////////////////////////////////////////////////////////////////////////////
 #if !defined MML_CHEBYSHEV_POLYNOM_H
 #define MML_CHEBYSHEV_POLYNOM_H

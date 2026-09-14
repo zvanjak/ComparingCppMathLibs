@@ -6,18 +6,17 @@
 ///               Supports 2D, 3D, and N-dimensional point sets                       ///
 ///                                                                                   ///
 ///  Copyright:   (c) 2024-2026 Zvonimir Vanjak                                       ///
-///  License:     Licensed under MML dual-license (see LICENSE.md)                    ///
-///               - Free for non-commercial use                                       ///
-///               - Commercial license available                                      ///
+///  License:     MIT License (see LICENSE.md)                                         ///
+///                                                                                   ///
 ///////////////////////////////////////////////////////////////////////////////////////////
 #ifndef MML_KDTREE_H
 #define MML_KDTREE_H
 
-#include "mml/MMLBase.h"
-#include "mml/core/AlgorithmTypes.h"
-#include "mml/base/Vector.h"
-#include "mml/base/Geometry/Geometry2D.h"
-#include "mml/base/Geometry/Geometry3D.h"
+#include <mml/MMLBase.h>
+#include <mml/base/AlgorithmTypes.h>
+#include <mml/base/Vector/Vector.h>
+#include <mml/base/Geometry/Geometry2D.h>
+#include <mml/base/Geometry/Geometry3D.h>
 
 #include <vector>
 #include <memory>

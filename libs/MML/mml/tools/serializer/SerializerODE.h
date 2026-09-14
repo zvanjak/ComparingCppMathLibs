@@ -6,15 +6,14 @@
 ///               Save ODE solutions as functions and parametric curves               ///
 ///                                                                                   ///
 ///  Copyright:   (c) 2024-2026 Zvonimir Vanjak                                       ///
-///  License:     Licensed under MML dual-license (see LICENSE.md)                    ///
-///               - Free for non-commercial use                                       ///
-///               - Commercial license available                                      ///
+///  License:     MIT License (see LICENSE.md)                                         ///
+///                                                                                   ///
 ///////////////////////////////////////////////////////////////////////////////////////////
 #if !defined MML_SERIALIZER_ODE_H
 #define MML_SERIALIZER_ODE_H
 
-#include "mml/tools/serializer/SerializerBase.h"
-#include "mml/base/ODESystemSolution.h"
+#include <mml/tools/serializer/SerializerBase.h>
+#include <mml/base/ODESystemSolution.h>
 
 namespace MML
 {
@@ -47,7 +46,7 @@ namespace MML
 
 			try
 			{
-				WriteRealFuncHeader(file, "REAL_FUNCTION", title, sol.getT1(), sol.getT2(), sol.getTotalSavedSteps());
+				WriteRealFuncHeader(file, SerializeFormatType::REAL_FUNCTION, title, sol.getT1(), sol.getT2(), sol.getTotalSavedSteps());
 				
 				for (int i = 0; i < sol.getTotalSavedSteps(); i++)
 				{
@@ -128,7 +127,7 @@ namespace MML
 
 			try
 			{
-				WriteParamCurveHeader(file, "PARAMETRIC_CURVE_CARTESIAN_2D", title, sol.getT1(), sol.getT2(), sol.getTotalSavedSteps());
+				WriteParamCurveHeader(file, SerializeFormatType::PARAMETRIC_CURVE_CARTESIAN_2D, title, sol.getT1(), sol.getT2(), sol.getTotalSavedSteps());
 				
 				for (int i = 0; i < sol.getTotalSavedSteps(); i++)
 				{
@@ -172,7 +171,7 @@ namespace MML
 
 			try
 			{
-				WriteParamCurveHeader(file, "PARAMETRIC_CURVE_CARTESIAN_3D", title, sol.getT1(), sol.getT2(), sol.getTotalSavedSteps());
+				WriteParamCurveHeader(file, SerializeFormatType::PARAMETRIC_CURVE_CARTESIAN_3D, title, sol.getT1(), sol.getT2(), sol.getTotalSavedSteps());
 
 				for (int i = 0; i < sol.getTotalSavedSteps(); i++)
 				{

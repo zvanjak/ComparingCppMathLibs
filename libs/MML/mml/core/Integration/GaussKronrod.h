@@ -6,10 +6,17 @@
 ///               Industry standard for general-purpose numerical integration         ///
 ///               Used in QUADPACK, GSL, scipy, MATLAB, etc.                          ///
 ///                                                                                   ///
+///  REFERENCES:                                                                      ///
+///    [K65]     Kronrod, A.S. (1965). Nodes and Weights of Quadrature Formulas       ///
+///    [PS73]    Patterson, T.N.L. (1968). Math. Comp. 22(104), pp. 847-856          ///
+///    [PSWDK83] Piessens et al. (1983). QUADPACK: Automatic Integration. Springer   ///
+///    [NR3]     Press et al., Numerical Recipes 3rd ed., Ch. 4.5                    ///
+///                                                                                   ///
+///  See references/book_references.md and references/paperes_references.md          ///
+///                                                                                   ///
 ///  Copyright:   (c) 2024-2026 Zvonimir Vanjak                                       ///
-///  License:     Licensed under MML dual-license (see LICENSE.md)                    ///
-///               - Free for non-commercial use                                       ///
-///               - Commercial license available                                      ///
+///  License:     MIT License (see LICENSE.md)                                         ///
+///                                                                                   ///
 ///////////////////////////////////////////////////////////////////////////////////////////
 #if !defined MML_GAUSS_KRONROD_H
 #define MML_GAUSS_KRONROD_H
@@ -19,7 +26,8 @@
 #include <limits>
 #include <functional>
 
-#include "MMLBase.h"
+#include <mml/MMLBase.h>
+#include <mml/core/Integration/IntegrationBase.h>
 
 namespace MML {
 	namespace Integration 
@@ -348,7 +356,7 @@ namespace MML {
 		/// @param rule Which Gauss-Kronrod rule to use (default GK15)
 		/// @return GKResult with integral and accumulated error estimate
 		template<typename Func>
-		static GKResult IntegrateGKAdaptive(Func f, Real a, Real b, Real tol_abs = 1e-10, Real tol_rel = 1e-10, int max_depth = 50,
+		static GKResult IntegrateGKAdaptive(Func f, Real a, Real b, Real tol_abs = PrecisionValues<Real>::IntegrationTolerance, Real tol_rel = PrecisionValues<Real>::IntegrationTolerance, int max_depth = 50,
 																				GKRule rule = GKRule::GK15) {
 			// Apply basic rule first
 			GKResult local = (rule == GKRule::GK15)		? IntegrateGK15(f, a, b)
@@ -422,6 +430,87 @@ namespace MML {
 			if (error)
 				*error = result.error_estimate;
 			return result.value;
+		}
+
+		/*****************************************************************/
+		/*****        Detailed API - Gauss-Kronrod                  *****/
+		/*****************************************************************/
+
+		/// Helper to populate IntegrationDetailedResult from GKResult
+		namespace GKDetail
+		{
+			inline void PopulateFromGK(IntegrationDetailedResult& out,
+			                           const GKResult& gk,
+			                           const char* algorithm_name)
+			{
+				out.value = gk.value;
+				out.error_estimate = gk.error_estimate;
+				out.function_evaluations = gk.function_evals;
+				out.converged = gk.converged;
+				if (!gk.converged) {
+					out.status = AlgorithmStatus::MaxIterationsExceeded;
+					out.error_message = std::string(algorithm_name) +
+						" did not converge (error=" + std::to_string(gk.error_estimate) + ")";
+				}
+			}
+		} // namespace GKDetail
+
+		/// GK15 integration with full diagnostics
+		template<typename Func>
+		static IntegrationDetailedResult IntegrateGK15Detailed(
+			Func f, Real a, Real b,
+			const IntegrationConfig& config = {})
+		{
+			return IntegrationDetail::ExecuteIntegrationDetailed<IntegrationDetailedResult>(
+				"IntegrateGK15", config,
+				[&](IntegrationDetailedResult& result) {
+					auto gk = IntegrateGK15(f, a, b);
+					GKDetail::PopulateFromGK(result, gk, "IntegrateGK15");
+				});
+		}
+
+		/// GK21 integration with full diagnostics
+		template<typename Func>
+		static IntegrationDetailedResult IntegrateGK21Detailed(
+			Func f, Real a, Real b,
+			const IntegrationConfig& config = {})
+		{
+			return IntegrationDetail::ExecuteIntegrationDetailed<IntegrationDetailedResult>(
+				"IntegrateGK21", config,
+				[&](IntegrationDetailedResult& result) {
+					auto gk = IntegrateGK21(f, a, b);
+					GKDetail::PopulateFromGK(result, gk, "IntegrateGK21");
+				});
+		}
+
+		/// GK31 integration with full diagnostics
+		template<typename Func>
+		static IntegrationDetailedResult IntegrateGK31Detailed(
+			Func f, Real a, Real b,
+			const IntegrationConfig& config = {})
+		{
+			return IntegrationDetail::ExecuteIntegrationDetailed<IntegrationDetailedResult>(
+				"IntegrateGK31", config,
+				[&](IntegrationDetailedResult& result) {
+					auto gk = IntegrateGK31(f, a, b);
+					GKDetail::PopulateFromGK(result, gk, "IntegrateGK31");
+				});
+		}
+
+		/// Adaptive Gauss-Kronrod with full diagnostics
+		template<typename Func>
+		static IntegrationDetailedResult IntegrateGKAdaptiveDetailed(
+			Func f, Real a, Real b,
+			const IntegrationConfig& config = {},
+			Real tol_abs = PrecisionValues<Real>::IntegrationTolerance, Real tol_rel = PrecisionValues<Real>::IntegrationTolerance,
+			int max_depth = 50, GKRule rule = GKRule::GK15)
+		{
+			return IntegrationDetail::ExecuteIntegrationDetailed<IntegrationDetailedResult>(
+				"IntegrateGKAdaptive", config,
+				[&](IntegrationDetailedResult& result) {
+					auto gk = IntegrateGKAdaptive(f, a, b, tol_abs, tol_rel, max_depth, rule);
+					GKDetail::PopulateFromGK(result, gk, "IntegrateGKAdaptive");
+				});
 		}
 
 	} // namespace Integration

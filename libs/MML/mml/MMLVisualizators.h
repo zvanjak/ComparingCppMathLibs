@@ -7,9 +7,8 @@
 ///               Linux (Qt/FLTK), macOS (Qt/FLTK)                                    ///
 ///                                                                                   ///
 ///  Copyright:   (c) 2024-2026 Zvonimir Vanjak                                       ///
-///  License:     Licensed under MML dual-license (see LICENSE.md)                    ///
-///               - Free for non-commercial use                                       ///
-///               - Commercial license available                                      ///
+///  License:     MIT License (see LICENSE.md)                                         ///
+///                                                                                   ///
 ///////////////////////////////////////////////////////////////////////////////////////////
 #if !defined MML_VISUALIZATORS_H
 #define MML_VISUALIZATORS_H
@@ -21,12 +20,7 @@
 #include <iostream>
 #include <string>
 
-// Cross-platform executable extension
-#ifdef _WIN32
-static constexpr const char *EXECUTABLE_EXT = ".exe";
-#else
-static constexpr const char *EXECUTABLE_EXT = "";
-#endif
+// Cross-platform executable extension - defined inside MML namespace (see below)
 
 // Helper to get environment variable without compiler warnings
 // Note: C++20 still doesn't provide a standard alternative to std::getenv()
@@ -55,41 +49,16 @@ inline const char *GetEnv(const char *name) noexcept {
   return result;
 }
 
+#include <mml/MMLExceptions.h>
+
 namespace MML
 {
 
-  // Matrix printing format options
-  struct MatrixPrintFormat {
-    int width = 10;               // Field width for each element
-    int precision = 3;            // Number of decimal places
-    bool scientific = false;      // Use scientific notation (e.g., 1.23e+05)
-    bool fixed = true;            // Use fixed-point notation
-    bool showHeader = true;       // Show "Rows: N Cols: M" header
-    bool showBrackets = true;     // Show [ ] brackets around rows
-    bool compactMode = false;     // Single line for small matrices
-    std::string delimiter = ", "; // Delimiter between elements
-
-    // Predefined formats
-    static MatrixPrintFormat Default() {
-      return MatrixPrintFormat{10, 3, false, true, true, true, false, ", "};
-    }
-
-    static MatrixPrintFormat Compact() {
-      return MatrixPrintFormat{8, 2, false, true, false, true, true, ", "};
-    }
-
-    static MatrixPrintFormat Scientific() {
-      return MatrixPrintFormat{12, 6, true, false, true, true, false, ", "};
-    }
-
-    static MatrixPrintFormat HighPrecision() {
-      return MatrixPrintFormat{15, 10, false, true, true, true, false, ", "};
-    }
-
-    static MatrixPrintFormat NoDelimiter() {
-      return MatrixPrintFormat{10, 3, false, true, true, true, false, " "};
-    }
-  };
+#ifdef _WIN32
+  static constexpr const char *EXECUTABLE_EXT = ".exe";
+#else
+  static constexpr const char *EXECUTABLE_EXT = "";
+#endif
 
   ///////////////////////////////////////////////////////////////////////////////
   //                    LINUX VISUALIZER BACKEND SELECTION
@@ -108,12 +77,13 @@ namespace MML
 
     // 2. Try to find project root by looking for characteristic directories
     std::filesystem::path current = std::filesystem::current_path();
-    while (current.has_parent_path()) {
+    std::filesystem::path prev;
+    while (current != prev && current.has_parent_path()) {
       if (std::filesystem::exists(current / "mml") &&
-          std::filesystem::exists(current / "results") &&
           std::filesystem::exists(current / "tools")) {
         return current.string();
       }
+      prev = current;
       current = current.parent_path();
     }
 
@@ -150,11 +120,11 @@ namespace MML
     
 #ifdef _WIN32
     if (backend == VisualizerBackend::WPF) {
-      return std::filesystem::exists(projectPath + "/tools/visualizers/win/WPF");
+      return std::filesystem::exists(std::filesystem::path(projectPath) / "tools" / "visualizers" / "win" / "WPF");
     } else if (backend == VisualizerBackend::Qt) {
-      return std::filesystem::exists(projectPath + "/tools/visualizers/win/Qt");
+      return std::filesystem::exists(std::filesystem::path(projectPath) / "tools" / "visualizers" / "win" / "Qt");
     } else if (backend == VisualizerBackend::FLTK) {
-      return std::filesystem::exists(projectPath + "/tools/visualizers/win/FLTK");
+      return std::filesystem::exists(std::filesystem::path(projectPath) / "tools" / "visualizers" / "win" / "FLTK");
     } else if (backend == VisualizerBackend::Auto) {
       return true;  // Auto always available (selects default)
     }
@@ -162,9 +132,9 @@ namespace MML
     if (backend == VisualizerBackend::WPF) {
       return false;  // WPF is Windows-only
     } else if (backend == VisualizerBackend::Qt) {
-      return std::filesystem::exists(projectPath + "/tools/visualizers/linux/Qt");
+      return std::filesystem::exists(std::filesystem::path(projectPath) / "tools" / "visualizers" / "linux" / "Qt");
     } else if (backend == VisualizerBackend::FLTK) {
-      return std::filesystem::exists(projectPath + "/tools/visualizers/linux/FLTK");
+      return std::filesystem::exists(std::filesystem::path(projectPath) / "tools" / "visualizers" / "linux" / "FLTK");
     } else if (backend == VisualizerBackend::Auto) {
       return true;  // Auto always available (selects default)
     }
@@ -172,9 +142,9 @@ namespace MML
     if (backend == VisualizerBackend::WPF) {
       return false;  // WPF is Windows-only
     } else if (backend == VisualizerBackend::Qt) {
-      return std::filesystem::exists(projectPath + "/tools/visualizers/mac/Qt");
+      return std::filesystem::exists(std::filesystem::path(projectPath) / "tools" / "visualizers" / "mac" / "Qt");
     } else if (backend == VisualizerBackend::FLTK) {
-      return std::filesystem::exists(projectPath + "/tools/visualizers/mac/FLTK");
+      return std::filesystem::exists(std::filesystem::path(projectPath) / "tools" / "visualizers" / "mac" / "FLTK");
     } else if (backend == VisualizerBackend::Auto) {
       return true;  // Auto always available (selects default)
     }
@@ -211,7 +181,8 @@ namespace MML
     if (const char* envBackend = GetEnv("MML_VISUALIZER_BACKEND")) {
       std::string backend(envBackend);
       // Convert to uppercase for case-insensitive comparison
-      std::transform(backend.begin(), backend.end(), backend.begin(), ::toupper);
+      std::transform(backend.begin(), backend.end(), backend.begin(),
+                     [](unsigned char c) { return static_cast<char>(std::toupper(c)); });
       
       if (backend == "WPF")  return VisualizerBackend::WPF;
       if (backend == "QT" || backend == "QT5" || backend == "QT6") 
@@ -245,8 +216,7 @@ namespace MML
                                           const std::string &wpfDir) {
     std::string projectPath = GetProjectPath();
   #ifdef _WIN32
-    return projectPath + "/tools/visualizers/win/WPF/" + wpfDir + "/" + name +
-          ".exe";
+    return (std::filesystem::path(projectPath) / "tools" / "visualizers" / "win" / "WPF" / wpfDir / (name + ".exe")).string();
   #else
     return ""; // Not available on non-Windows
   #endif
@@ -259,60 +229,19 @@ namespace MML
   }
 
   inline std::string GetResultFilesPath() {
-    return GetGlobalPath() + "/results/";
+    return (std::filesystem::path(GetGlobalPath()) / "results").string() + std::string(1, std::filesystem::path::preferred_separator);
   }
 
   ///////////////////////////////////////////////////////////////////////////////
   //          GENERIC VISUALIZER PATH DISPATCHER
   ///////////////////////////////////////////////////////////////////////////////
 
-  /// Helper: Convert visualizer name to WPF directory name
-  /// WPF uses lowercase directory names with underscores
-  /// Example: "MML_RealFunctionVisualizer" -> "real_function_visualizer"
+  /// Helper: Get WPF directory name for a visualizer
+  /// New WPF structure uses MML_ prefixed folder names matching the executable
+  /// Example: "MML_RealFunctionVisualizer" -> "MML_RealFunctionVisualizer"
   inline std::string ConvertToWPFDirName(const std::string& visualizerName) {
-    // Special-case mappings to existing WPF directory names
-    if (visualizerName == "MML_ParticleVisualizer2D") return "particle_2d_visualizer";
-    if (visualizerName == "MML_ParticleVisualizer3D") return "particle_3d_visualizer";
-    if (visualizerName == "MML_ParametricCurve2D_Visualizer") return "parametric_curve_2d_visualizer";
-    if (visualizerName == "MML_ParametricCurve3D_Visualizer") return "parametric_curve_3d_visualizer";
-    if (visualizerName == "MML_ParametricSurface_Visualizer") return "parametric_surface_visualizer";
-    if (visualizerName == "MML_VectorField2D_Visualizer") return "vector_field_2d_visualizer";
-    if (visualizerName == "MML_VectorField3D_Visualizer") return "vector_field_3d_visualizer";
-    if (visualizerName == "MML_ScalarFunction2D_Visualizer") return "scalar_function_2d_visualizer";
-    if (visualizerName == "MML_ScalarFunction3D_Visualizer") return "scalar_function_3d_visualizer";
-    if (visualizerName == "MML_RealFunctionVisualizer") return "real_function_visualizer";
-
-    std::string result = visualizerName;
-    
-    // Remove "MML_" prefix if present
-    if (result.find("MML_") == 0) {
-      result = result.substr(4);
-    }
-    
-    // Convert to lowercase and replace capital letters with underscore + lowercase
-    std::string converted;
-    for (size_t i = 0; i < result.length(); ++i) {
-      if (std::isupper(result[i])) {
-        if (i > 0 && result[i-1] != '_') {
-          converted += '_';
-        }
-        converted += std::tolower(result[i]);
-      } else {
-        converted += result[i];
-      }
-    }
-    
-    // Remove duplicate underscores
-    std::string final;
-    char prev = '\0';
-    for (char c : converted) {
-      if (c != '_' || prev != '_') {
-        final += c;
-      }
-      prev = c;
-    }
-    
-    return final;
+    // New WPF folder structure: folder name matches executable name (MML_ prefix)
+    return visualizerName;
   }
 
   /// Generic visualizer path resolution with backend dispatch
@@ -337,36 +266,31 @@ namespace MML
     if (backend == VisualizerBackend::WPF) {
       // WPF has subdirectory structure: tools/visualizers/win/WPF/<dir>/<name>.exe
       std::string wpfDir = ConvertToWPFDirName(visualizerName);
-      return projectPath + "/tools/visualizers/win/WPF/" + wpfDir + "/" + 
-             visualizerName + ".exe";
+      return (std::filesystem::path(projectPath) / "tools" / "visualizers" / "win" / "WPF" / wpfDir / (visualizerName + ".exe")).string();
     } else if (backend == VisualizerBackend::Qt) {
-      // Qt structure: tools/visualizers/win/Qt/<name>/<name>.exe
-      return projectPath + "/tools/visualizers/win/Qt/" + visualizerName + "/" +
-             visualizerName + ".exe";
+      // Qt flat structure: all visualizers share Qt DLLs in one folder
+      // tools/visualizers/win/Qt/<name>.exe
+      return (std::filesystem::path(projectPath) / "tools" / "visualizers" / "win" / "Qt" / (visualizerName + ".exe")).string();
     } else if (backend == VisualizerBackend::FLTK) {
       // FLTK flat structure: tools/visualizers/win/FLTK/<name>_FLTK.exe
-      return projectPath + "/tools/visualizers/win/FLTK/" + 
-             visualizerName + "_FLTK.exe";
+      return (std::filesystem::path(projectPath) / "tools" / "visualizers" / "win" / "FLTK" / (visualizerName + "_FLTK.exe")).string();
     }
 #elif defined(__linux__)
     if (backend == VisualizerBackend::Qt) {
-      // Qt structure: tools/visualizers/linux/Qt/<name>_Qt
-      return projectPath + "/tools/visualizers/linux/Qt/" + 
-             visualizerName + "_Qt";
+      // Qt structure: tools/visualizers/linux/Qt/<name>
+      return (std::filesystem::path(projectPath) / "tools" / "visualizers" / "linux" / "Qt" / visualizerName).string();
     } else if (backend == VisualizerBackend::FLTK) {
       // FLTK structure: tools/visualizers/linux/FLTK/<name>_FLTK
-      return projectPath + "/tools/visualizers/linux/FLTK/" + 
-             visualizerName + "_FLTK";
+      return (std::filesystem::path(projectPath) / "tools" / "visualizers" / "linux" / "FLTK" / (visualizerName + "_FLTK")).string();
     }
 #elif defined(__APPLE__)
     if (backend == VisualizerBackend::Qt) {
-      // Qt structure: tools/visualizers/mac/Qt/<name>_Qt
-      return projectPath + "/tools/visualizers/mac/Qt/" + 
-             visualizerName + "_Qt";
+      // Qt apps are .app bundles on macOS - executable is inside Contents/MacOS/
+      // Structure: tools/visualizers/mac/Qt/<name>.app/Contents/MacOS/<name>
+      return (std::filesystem::path(projectPath) / "tools" / "visualizers" / "mac" / "Qt" / (visualizerName + ".app") / "Contents" / "MacOS" / visualizerName).string();
     } else if (backend == VisualizerBackend::FLTK) {
       // FLTK structure: tools/visualizers/mac/FLTK/<name>_FLTK
-      return projectPath + "/tools/visualizers/mac/FLTK/" + 
-             visualizerName + "_FLTK";
+      return (std::filesystem::path(projectPath) / "tools" / "visualizers" / "mac" / "FLTK" / (visualizerName + "_FLTK")).string();
     }
 #endif
     
@@ -418,6 +342,14 @@ namespace MML
 
   inline std::string GetScalarFunction3DVisualizerPath() {
     return GetVisualizerPath("MML_ScalarFunction3D_Visualizer");
+  }
+
+  inline std::string GetRigidBodyVisualizerPath() {
+    return GetVisualizerPath("MML_RigidBodyMovement_Visualizer");
+  }
+
+  inline std::string GetWorldVisualizerPath() {
+    return GetVisualizerPath("MML_WorldVisualizer");
   }
 
 } // namespace MML

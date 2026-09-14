@@ -6,9 +6,8 @@
 ///               Adaptive step size management protocol                              ///
 ///                                                                                   ///
 ///  Copyright:   (c) 2024-2026 Zvonimir Vanjak                                       ///
-///  License:     Licensed under MML dual-license (see LICENSE.md)                    ///
-///               - Free for non-commercial use                                       ///
-///               - Commercial license available                                      ///
+///  License:     MIT License (see LICENSE.md)                                         ///
+///                                                                                   ///
 ///////////////////////////////////////////////////////////////////////////////////////////
 
 /**
@@ -32,12 +31,12 @@
 #if !defined MML_IODE_SYSTEM_STEPPER_H
 #define MML_IODE_SYSTEM_STEPPER_H
 
-#include "MMLBase.h"
+#include <mml/MMLBase.h>
 
-#include "interfaces/IODESystem.h"
+#include <mml/interfaces/IODESystem.h>
 
-#include "base/Vector.h"
-#include "base/Matrix.h"
+#include <mml/base/Vector/Vector.h>
+#include <mml/base/Matrix/Matrix.h>
 
 namespace MML
 {
@@ -57,6 +56,8 @@ namespace MML
 	 */
 	class IODESystemStepper	{
 	public:
+		virtual ~IODESystemStepper() = default;
+
 		/**
 		 * @brief Perform an adaptive integration step.
 		 * 

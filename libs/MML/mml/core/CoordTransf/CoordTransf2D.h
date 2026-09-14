@@ -6,16 +6,16 @@
 ///               Translation, reflection, and composite transformations              ///
 ///                                                                                   ///
 ///  Copyright:   (c) 2024-2026 Zvonimir Vanjak                                       ///
-///  License:     Licensed under MML dual-license (see LICENSE.md)                    ///
-///               - Free for non-commercial use                                       ///
-///               - Commercial license available                                      ///
+///  License:     MIT License (see LICENSE.md)                                         ///
+///                                                                                   ///
 ///////////////////////////////////////////////////////////////////////////////////////////
 #if !defined MML_COORD_TRANSF_2D_H
 #define MML_COORD_TRANSF_2D_H
 
-#include "MMLBase.h"
+#include <mml/MMLBase.h>
 
-#include "core/CoordTransf.h"
+#include <mml/base/Vector/VectorTypes2D.h>
+#include <mml/core/CoordTransf/CoordTransfBase.h>
 
 
 namespace MML
@@ -23,26 +23,26 @@ namespace MML
 	/// @brief 2D polar to Cartesian coordinate transformation
 	/// 
 	/// Transforms between polar coordinates (r, f) and Cartesian coordinates (x, y).
-	/// Forward: x = r·cos(f), y = r·sin(f)
-	/// Inverse: r = v(x²+y²), f = atan2(y, x)
+	/// Forward: x = rï¿½cos(f), y = rï¿½sin(f)
+	/// Inverse: r = v(xï¿½+yï¿½), f = atan2(y, x)
 	class CoordTransfPolarToCartesian2D : public CoordTransfWithInverse<Vector2Polar, Vector2Cartesian, 2>
 	{
 		// q[0] = r     - radial distance
 		// q[1] = phi   - polar angle
 	public:
-		/// @brief Compute x coordinate from polar: x = r·cos(f)
+		/// @brief Compute x coordinate from polar: x = rï¿½cos(f)
 		/// @param q Polar coordinates (r, f)
 		/// @return x coordinate
 		static Real func1(const VectorN<Real, 2>& q) { return q[0] * cos(q[1]); }
 		
-		/// @brief Compute y coordinate from polar: y = r·sin(f)
+		/// @brief Compute y coordinate from polar: y = rï¿½sin(f)
 		/// @param q Polar coordinates (r, f)
 		/// @return y coordinate
 		static Real func2(const VectorN<Real, 2>& q) { return q[0] * sin(q[1]); }
 
 		// q[0] = x
 		// q[1] = y
-		/// @brief Compute radial distance: r = v(x²+y²)
+		/// @brief Compute radial distance: r = v(xï¿½+yï¿½)
 		/// @param q Cartesian coordinates (x, y)
 		/// @return Radial distance r
 		static Real funcInverse1(const VectorN<Real, 2>& q) { return sqrt(q[0] * q[0] + q[1] * q[1]); }
@@ -108,11 +108,6 @@ namespace MML
 			_f2([this](const VectorN<Real, 2>& q) { return func2(q); }),
 			_fInverse1([this](const VectorN<Real, 2>& q) { return funcInverse1(q); }),
 			_fInverse2([this](const VectorN<Real, 2>& q) { return funcInverse2(q); })
-			//_angle(inAngle),
-			//_f1(std::function<Real(const VectorN<Real, 2>&)> { std::bind(&CoordTransfCart2DRotation::func1, this, std::placeholders::_1) }),
-			//_f2(std::function<Real(const VectorN<Real, 2>&)> { std::bind(&CoordTransfCart2DRotation::func2, this, std::placeholders::_1) }),
-			//_fInverse1(std::function<Real(const VectorN<Real, 2>&)> { std::bind(&CoordTransfCart2DRotation::funcInverse1, this, std::placeholders::_1) }),
-			//_fInverse2(std::function<Real(const VectorN<Real, 2>&)> { std::bind(&CoordTransfCart2DRotation::funcInverse2, this, std::placeholders::_1) })
 		{
 			_transf[0][0] = cos(_angle);
 			_transf[0][1] = -sin(_angle);
@@ -171,7 +166,7 @@ namespace MML
 	/// 
 	/// Transforms from oblique coordinates (where Y-axis is at angle ? to X-axis)
 	/// to standard Cartesian coordinates (orthogonal axes).
-	/// Forward: x = q1 + q2·cos(?), y = q2·sin(?)
+	/// Forward: x = q1 + q2ï¿½cos(?), y = q2ï¿½sin(?)
 	/// Useful for non-orthogonal coordinate systems.
 	class CoordTransfObliqueToCartesian2D : public CoordTransfWithInverse<Vector2Cartesian, Vector2Cartesian, 2>
 	{
@@ -194,14 +189,16 @@ namespace MML
 			_fInverse1([this](const VectorN<Real, 2>& q) { return funcInverse1(q); }),
 			_fInverse2([this](const VectorN<Real, 2>& q) { return funcInverse2(q); })
 		{
+			if (std::abs(std::sin(inAngle)) < Constants::Eps)
+				throw MML::ArgumentError("CoordTransfObliqueToCartesian2D: angle must not be a multiple of pi (sin(angle) ~ 0)");
 		}
 
-		/// @brief Transform oblique x-coordinate: x = q1 + q2·cos(?)
+		/// @brief Transform oblique x-coordinate: x = q1 + q2ï¿½cos(?)
 		/// @param q Oblique coordinates (q1, q2)
 		/// @return Cartesian x coordinate
 		Real func1(const VectorN<Real, 2>& q) const { return q[0] + q[1] * std::cos(_angle); }
 		
-		/// @brief Transform oblique y-coordinate: y = q2·sin(?)
+		/// @brief Transform oblique y-coordinate: y = q2ï¿½sin(?)
 		/// @param q Oblique coordinates (q1, q2)
 		/// @return Cartesian y coordinate
 		Real func2(const VectorN<Real, 2>& q) const { return q[1] * std::sin(_angle); }
@@ -211,7 +208,7 @@ namespace MML
 		/// @return Oblique q2 coordinate
 		Real funcInverse2(const VectorN<Real, 2>& q) const { return q[1] / std::sin(_angle); }
 		
-		/// @brief Inverse transform x: q1 = x - q2·cos(?)
+		/// @brief Inverse transform x: q1 = x - q2ï¿½cos(?)
 		/// @param q Cartesian coordinates (x, y)
 		/// @return Oblique q1 coordinate
 		Real funcInverse1(const VectorN<Real, 2>& q) const { return q[0] - funcInverse2(q) * std::cos(_angle); }
@@ -255,24 +252,27 @@ namespace MML
 			_f2([this](const VectorN<Real, 2>& q) { return func2(q); }),
 			_fInverse1([this](const VectorN<Real, 2>& q) { return funcInverse1(q); }),
 			_fInverse2([this](const VectorN<Real, 2>& q) { return funcInverse2(q); })
-		{	}
+		{
+			if (std::abs(std::sin(inAngle)) < Constants::Eps)
+				throw MML::ArgumentError("CoordTransfCartesianToOblique2D: angle must not be a multiple of pi (sin(angle) ~ 0)");
+		}
 
 		/// @brief Transform y to oblique: q2 = y/sin(?)
 		/// @param q Cartesian coordinates (x, y)
 		/// @return Oblique q2 coordinate
 		Real func2(const VectorN<Real, 2>& q) const { return q[1] / std::sin(_angle); }
 		
-		/// @brief Transform x to oblique: q1 = x - q2·cos(?)
+		/// @brief Transform x to oblique: q1 = x - q2ï¿½cos(?)
 		/// @param q Cartesian coordinates (x, y)
 		/// @return Oblique q1 coordinate
 		Real func1(const VectorN<Real, 2>& q) const { return q[0] - func2(q) * std::cos(_angle); }
 
-		/// @brief Inverse transform to Cartesian: x = q1 + q2·cos(?)
+		/// @brief Inverse transform to Cartesian: x = q1 + q2ï¿½cos(?)
 		/// @param q Oblique coordinates (q1, q2)
 		/// @return Cartesian x coordinate
 		Real funcInverse1(const VectorN<Real, 2>& q) const { return q[0] + q[1] * std::cos(_angle); }
 		
-		/// @brief Inverse transform to Cartesian: y = q2·sin(?)
+		/// @brief Inverse transform to Cartesian: y = q2ï¿½sin(?)
 		/// @param q Oblique coordinates (q1, q2)
 		/// @return Cartesian y coordinate
 		Real funcInverse2(const VectorN<Real, 2>& q) const { return q[1] * std::sin(_angle); }

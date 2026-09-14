@@ -6,15 +6,14 @@
 ///               Save 2D/3D particle simulations to files                            ///
 ///                                                                                   ///
 ///  Copyright:   (c) 2024-2026 Zvonimir Vanjak                                       ///
-///  License:     Licensed under MML dual-license (see LICENSE.md)                    ///
-///               - Free for non-commercial use                                       ///
-///               - Commercial license available                                      ///
+///  License:     MIT License (see LICENSE.md)                                         ///
+///                                                                                   ///
 ///////////////////////////////////////////////////////////////////////////////////////////
 #if !defined MML_SERIALIZER_SIMULATION_H
 #define MML_SERIALIZER_SIMULATION_H
 
-#include "mml/tools/serializer/SerializerBase.h"
-#include "mml/base/Geometry/Geometry.h"
+#include <mml/tools/serializer/SerializerBase.h>
+#include <mml/base/Geometry/Geometry.h>
 
 namespace MML
 {
@@ -51,6 +50,8 @@ namespace MML
 				return {false, SerializeError::INVALID_PARAMETERS, "ballPositions, ballColors, and ballRadius sizes must equal numBalls"};
 			if (fileName.empty())
 				return {false, SerializeError::INVALID_PARAMETERS, "fileName cannot be empty"};
+			if (saveEveryNSteps < 1)
+				return {false, SerializeError::INVALID_PARAMETERS, "saveEveryNSteps must be >= 1"};
 
 			std::ofstream file(fileName);
 			if (!file.is_open())
@@ -59,18 +60,11 @@ namespace MML
 			try
 			{
 				std::ostringstream buffer;
-				buffer << "PARTICLE_SIMULATION_DATA_2D\n";
-				buffer << "Width: " << width << "\n";
-				buffer << "Height: " << height << "\n";
-				buffer << "NumBalls: " << numBalls << "\n";
-
-				for (int i=0; i<numBalls; i++)
-				{
-					buffer << "Ball_" << i + 1 << " " << ballColors[i] << " " << ballRadius[i] << std::endl;
-				}
-
 				int numSteps = ballPositions[0].size() ;
-				buffer << "NumSteps: " << numSteps / saveEveryNSteps << std::endl;
+				int actualFrames = (numSteps + saveEveryNSteps - 1) / saveEveryNSteps;
+				auto headerResult = WriteParticleSimulation2DHeader(buffer, numBalls, width, height, ballColors, ballRadius, actualFrames);
+				if (!headerResult.success)
+					return headerResult;
 
 				int realStep = 0;
 				for (int i = 0; i < numSteps; i+=saveEveryNSteps, realStep++)
@@ -119,6 +113,8 @@ namespace MML
 				return {false, SerializeError::INVALID_PARAMETERS, "ballPositions, ballColors, and ballRadius sizes must equal numBalls"};
 			if (fileName.empty())
 				return {false, SerializeError::INVALID_PARAMETERS, "fileName cannot be empty"};
+			if (saveEveryNSteps < 1)
+				return {false, SerializeError::INVALID_PARAMETERS, "saveEveryNSteps must be >= 1"};
 
 			std::ofstream file(fileName);
 			if (!file.is_open())
@@ -126,23 +122,16 @@ namespace MML
 
 			try
 			{
-				file << "PARTICLE_SIMULATION_DATA_3D" << std::endl;
-				file << "Width: "    << width << std::endl;
-				file << "Height: "   << height << std::endl;
-				file << "Depth: "    << depth << std::endl;
-				file << "NumBalls: " << numBalls << std::endl;
-
-				for (int i = 0; i < numBalls; i++)
-				{
-					file << "Ball_" << i+1 << " " << ballColors[i] << " " << ballRadius[i] << std::endl;
-				}
-
 				int numSteps = ballPositions[0].size();
-				file << "NumSteps: " << numSteps << std::endl;
+				int actualFrames = (numSteps + saveEveryNSteps - 1) / saveEveryNSteps;
+				auto headerResult = WriteParticleSimulation3DHeader(file, numBalls, width, height, depth, ballColors, ballRadius, actualFrames);
+				if (!headerResult.success)
+					return headerResult;
 
-				for (int i = 0; i < numSteps; i++)
+				int realStep = 0;
+				for (int i = 0; i < numSteps; i += saveEveryNSteps, realStep++)
 				{
-					file << "Step " << i << " " << i * dT << std::endl;
+					file << "Step " << realStep << " " << i * dT << std::endl;
 					for (int j = 0; j < numBalls; j++)
 					{
 						file << j << " " << ballPositions[j][i].X() << " " << ballPositions[j][i].Y() << " " << ballPositions[j][i].Z() << "\n";

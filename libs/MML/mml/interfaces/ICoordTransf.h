@@ -6,9 +6,8 @@
 ///               Abstract base for all coordinate system conversions                 ///
 ///                                                                                   ///
 ///  Copyright:   (c) 2024-2026 Zvonimir Vanjak                                       ///
-///  License:     Licensed under MML dual-license (see LICENSE.md)                    ///
-///               - Free for non-commercial use                                       ///
-///               - Commercial license available                                      ///
+///  License:     MIT License (see LICENSE.md)                                         ///
+///                                                                                   ///
 ///////////////////////////////////////////////////////////////////////////////////////////
 
 /**
@@ -26,11 +25,11 @@
 #if !defined MML_ICoordSystemTransf_H
 #define MML_ICoordSystemTransf_H
 
-#include "MMLBase.h"
+#include <mml/MMLBase.h>
 
 #include "IFunction.h"
 
-#include "base/VectorN.h"
+#include <mml/base/Vector/VectorN.h>
 
 namespace MML
 {

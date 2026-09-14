@@ -5,15 +5,14 @@
 ///  Description: Angle conversion and coordinate transformation utilities            ///
 ///                                                                                   ///
 ///  Copyright:   (c) 2024-2026 Zvonimir Vanjak                                       ///
-///  License:     Licensed under MML dual-license (see LICENSE.md)                    ///
-///               - Free for non-commercial use                                       ///
-///               - Commercial license available                                      ///
+///  License:     MIT License (see LICENSE.md)                                         ///
+///                                                                                   ///
 ///////////////////////////////////////////////////////////////////////////////////////////
 #ifndef MML_ANGLE_COORD_UTILS_H
 #define MML_ANGLE_COORD_UTILS_H
 
 #include <cmath>
-#include "mml/MMLBase.h"
+#include <mml/MMLBase.h>
 
 namespace MML
 {

@@ -3,17 +3,16 @@
 ///                                                                                   ///
 ///  File:        Random.h                                                            ///
 ///  Description: Random number generation utilities                                  ///
-///               Uniform and Gaussian distributions using Mersenne Twister           ///
+///               Uniform distributions using Mersenne Twister                        ///
 ///                                                                                   ///
 ///  Copyright:   (c) 2024-2026 Zvonimir Vanjak                                       ///
-///  License:     Licensed under MML dual-license (see LICENSE.md)                    ///
-///               - Free for non-commercial use                                       ///
-///               - Commercial license available                                      ///
+///  License:     MIT License (see LICENSE.md)                                         ///
+///                                                                                   ///
 ///////////////////////////////////////////////////////////////////////////////////////////
 #if !defined MML_RANDOM_H
 #define MML_RANDOM_H
 
-#include "MMLBase.h"
+#include <mml/MMLBase.h>
 
 #include <random>
 
@@ -27,6 +26,12 @@ namespace MML
 		inline static thread_local std::mt19937 gen{std::random_device{}()};
 
 	public:
+		// Seeds the thread-local RNG for reproducible results (affects calling thread only)
+		static void SetSeed(unsigned int seed) { gen.seed(seed); }
+
+		// Thread-local Mersenne Twister engine, e.g. for distribution sampling and custom draws.
+		static std::mt19937& Engine() { return gen; }
+
 		static Real UniformReal(Real min, Real max)
 		{
 			std::uniform_real_distribution<Real> dis(min, max);

@@ -5,9 +5,8 @@
 ///  Description: Vector operation utilities - scalar products, angles, projections   ///
 ///                                                                                   ///
 ///  Copyright:   (c) 2024-2026 Zvonimir Vanjak                                       ///
-///  License:     Licensed under MML dual-license (see LICENSE.md)                    ///
-///               - Free for non-commercial use                                       ///
-///               - Commercial license available                                      ///
+///  License:     MIT License (see LICENSE.md)                                         ///
+///                                                                                   ///
 ///////////////////////////////////////////////////////////////////////////////////////////
 #ifndef MML_VECTOR_OPS_H
 #define MML_VECTOR_OPS_H
@@ -15,11 +14,11 @@
 #include <cmath>
 #include <complex>
 
-#include "mml/MMLBase.h"
-#include "mml/MMLExceptions.h"
-#include "mml/base/Vector.h"
-#include "mml/base/VectorN.h"
-#include "mml/base/Matrix.h"
+#include <mml/MMLBase.h>
+#include <mml/MMLExceptions.h>
+#include <mml/base/Vector/Vector.h>
+#include <mml/base/Vector/VectorN.h>
+#include <mml/base/Matrix/Matrix.h>
 
 namespace MML
 {
@@ -75,6 +74,7 @@ namespace MML
 				throw VectorDimensionError("Vector::AngleToVector - vectors must be equal size", a.size(), b.size());
 
 			Real cosAngle = ScalarProduct(a, b) / (a.NormL2() * b.NormL2());
+			cosAngle = std::clamp(cosAngle, Real(-1), Real(1));
 			return std::acos(cosAngle);
 		}
 
@@ -84,7 +84,7 @@ namespace MML
 		/// @return Component of orig parallel to b
 		static Vector<Real> VectorProjectionParallelTo(const Vector<Real>& orig, const Vector<Real>& b)
 		{
-			return ScalarProduct(orig, b) / b.NormL2() * b;
+			return ScalarProduct(orig, b) / ScalarProduct(b, b) * b;
 		}
 
 		/// @brief Computes rejection of vector from direction of another vector.
@@ -94,23 +94,6 @@ namespace MML
 		static Vector<Real> VectorProjectionPerpendicularTo(const Vector<Real>& orig, const Vector<Real>& b)
 		{
 			return orig - VectorProjectionParallelTo(orig, b);
-		}
-
-		/// @brief Computes cross (vector) product of two 3D real vectors.
-		/// @param a First vector (must be size 3)
-		/// @param b Second vector (must be size 3)
-		/// @return Cross product vector a × b
-		/// @throws VectorDimensionError if vectors are not 3D
-		static Vector<Real> VectorProduct(const Vector<Real>& a, const Vector<Real>& b)
-		{
-			if (a.size() != 3 || b.size() != 3)
-				throw VectorDimensionError("VectorProduct - requires 3D vectors", a.size(), b.size());
-
-			Vector<Real> ret(3);
-			ret[0] = a[1] * b[2] - a[2] * b[1];
-			ret[1] = a[2] * b[0] - a[0] * b[2];
-			ret[2] = a[0] * b[1] - a[1] * b[0];
-			return ret;
 		}
 
 		// ============================================================================
@@ -155,6 +138,7 @@ namespace MML
 		static Real VectorsAngle(const VectorN<Real, N> &a, const VectorN<Real, N> &b)
 		{
 			Real cosAngle = ScalarProduct(a, b) / (a.NormL2() * b.NormL2());
+			cosAngle = std::clamp(cosAngle, Real(-1), Real(1));
 			return std::acos(cosAngle);
 		}
 

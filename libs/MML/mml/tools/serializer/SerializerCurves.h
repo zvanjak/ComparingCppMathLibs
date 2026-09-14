@@ -6,16 +6,15 @@
 ///               Save 2D/3D parametric curves to files                               ///
 ///                                                                                   ///
 ///  Copyright:   (c) 2024-2026 Zvonimir Vanjak                                       ///
-///  License:     Licensed under MML dual-license (see LICENSE.md)                    ///
-///               - Free for non-commercial use                                       ///
-///               - Commercial license available                                      ///
+///  License:     MIT License (see LICENSE.md)                                         ///
+///                                                                                   ///
 ///////////////////////////////////////////////////////////////////////////////////////////
 #if !defined MML_SERIALIZER_CURVES_H
 #define MML_SERIALIZER_CURVES_H
 
-#include "mml/tools/serializer/SerializerBase.h"
-#include "mml/interfaces/IFunction.h"
-#include "mml/base/VectorN.h"
+#include <mml/tools/serializer/SerializerBase.h>
+#include <mml/interfaces/IFunction.h>
+#include <mml/base/Vector/VectorN.h>
 
 namespace MML
 {
@@ -49,11 +48,13 @@ namespace MML
 					return headerResult;
 
 				Real delta = (t2 - t1) / (numPoints - 1);
-				for (Real t = t1; t <= t2; t += delta)
+				for (int n = 0; n < numPoints; n++)
 				{
+					Real t = t1 + n * delta;
 					file << t << " ";
+					auto val = f(t);
 					for (int i = 0; i < N; i++)
-						file << f(t)[i] << " ";
+						file << val[i] << " ";
 					file << std::endl;
 				}
 				file.close();
@@ -91,8 +92,9 @@ namespace MML
 				{
 					Real t = points[i];
 					file << t << " ";
+					auto val = f(t);
 					for (int j = 0; j < N; j++)
-						file << f(t)[j] << " ";
+						file << val[j] << " ";
 					file << std::endl;
 				}
 
@@ -227,7 +229,7 @@ namespace MML
 			}
 
 			try {
-				WriteParamCurveHeader(file, "PARAMETRIC_CURVE_CARTESIAN_2D", title, t1, t2, static_cast<int>(vec_x.size()));
+				WriteParamCurveHeader(file, SerializeFormatType::PARAMETRIC_CURVE_CARTESIAN_2D, title, t1, t2, static_cast<int>(vec_x.size()));
 
 				for (int i = 0; i < vec_x.size(); i++)
 				{
@@ -252,7 +254,7 @@ namespace MML
 		inline SerializeResult SaveParamCurveCartesian2DResult(const IRealToVectorFunction<2>& f, std::string title, 
 		                                                       Real t1, Real t2, int numPoints, std::string fileName)
 		{
-			return SaveParamCurve<2>(f, "PARAMETRIC_CURVE_CARTESIAN_2D", title, t1, t2, numPoints, fileName);
+			return SaveParamCurve<2>(f, SerializeFormatType::PARAMETRIC_CURVE_CARTESIAN_2D, title, t1, t2, numPoints, fileName);
 		}
 		
 		/// @brief Serialize a 3D Cartesian parametric curve to file
@@ -260,27 +262,7 @@ namespace MML
 		inline SerializeResult SaveParamCurveCartesian3DResult(const IRealToVectorFunction<3>& f, std::string title, 
 		                                                       Real t1, Real t2, int numPoints, std::string fileName)
 		{
-			return SaveParamCurve<3>(f, "PARAMETRIC_CURVE_CARTESIAN_3D", title, t1, t2, numPoints, fileName);
-		}
-
-		//===================================================================================
-		// Deprecated bool wrappers for backward compatibility
-		//===================================================================================
-
-		/// @deprecated Use SaveParamCurveCartesian2DResult instead for detailed error information
-		[[deprecated("Use SaveParamCurveCartesian2DResult for detailed error information")]]
-		inline bool SaveParamCurveCartesian2D(const IRealToVectorFunction<2>& f, std::string title, 
-		                                      Real t1, Real t2, int numPoints, std::string fileName)
-		{
-			return SaveParamCurve<2>(f, "PARAMETRIC_CURVE_CARTESIAN_2D", title, t1, t2, numPoints, fileName).success;
-		}
-		
-		/// @deprecated Use SaveParamCurveCartesian3DResult instead for detailed error information
-		[[deprecated("Use SaveParamCurveCartesian3DResult for detailed error information")]]
-		inline bool SaveParamCurveCartesian3D(const IRealToVectorFunction<3>& f, std::string title, 
-		                                      Real t1, Real t2, int numPoints, std::string fileName)
-		{
-			return SaveParamCurve<3>(f, "PARAMETRIC_CURVE_CARTESIAN_3D", title, t1, t2, numPoints, fileName).success;
+			return SaveParamCurve<3>(f, SerializeFormatType::PARAMETRIC_CURVE_CARTESIAN_3D, title, t1, t2, numPoints, fileName);
 		}
 
 	} // namespace Serializer
