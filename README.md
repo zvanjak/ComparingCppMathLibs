@@ -12,6 +12,26 @@ A project comparing various C++ mathematical libraries through demo applications
 - **MFEM** - MFEM finite element methods
 - **MML** - Minimal Math Library
 
+### Library versions
+
+Updated 2026-12-26.
+
+| Library | Version | Where it comes from |
+|---------|---------|---------------------|
+| MML | 2.1, pre-release (MinimalMathLibrary `e9a6f46bb`) | `libs/MML` |
+| Armadillo | 15.8.1 | `libs/armadillo-code` |
+| Blaze | 3.9 development snapshot, `7a90865` (last tagged release is 3.8.2) | `libs/blaze` |
+| MFEM | 4.10, with one MSVC compile fix in `general/reducers.hpp` | `libs/mfem` |
+| Eigen | 5.0.1 | vcpkg manifest |
+| GSL | 2.9 | vcpkg manifest, with the port in `cmake/vcpkg-overlay-ports/gsl` |
+| OpenBLAS | 0.3.34 | vcpkg manifest |
+| Reference LAPACK | 3.12.1 | vcpkg manifest |
+| Boost | 1.93.0 | `C:/Dev/boost/boost_1_93_0` |
+| Intel oneMKL | whatever is installed (tested with 2025.3) | Intel installer |
+
+Other folders in `libs/` are for reference only; no program builds them.
+The reports in `analysis/` and `results/` were measured with older versions.
+
 ### Library Overviews
 
 **[Boost](https://www.boost.org/)** ([GitHub](https://github.com/boostorg/boost)) - A collection of peer-reviewed, portable C++ libraries. We use Boost.uBLAS for linear algebra, Boost.Odeint for ODE solving, and Boost.Math for numerical algorithms including differentiation, integration, interpolation, and root finding. Extremely mature and widely adopted in industry.
@@ -137,7 +157,7 @@ See the `analysis/` folder for detailed benchmark reports:
 | Library | Windows | Linux |
 |---------|---------|-------|
 | Boost (header-only) | Extract source | `sudo apt install libboost-dev` |
-| Eigen | Extract source | `sudo apt install libeigen3-dev` |
+| Eigen | vcpkg | `sudo apt install libeigen3-dev` |
 | GSL | vcpkg | `sudo apt install libgsl-dev` |
 | Armadillo (header-only) | Included in `libs/` | `sudo apt install libarmadillo-dev` |
 | Blaze (header-only) | Included in `libs/` | Header-only, included in `libs/` |
@@ -151,42 +171,25 @@ See the `analysis/` folder for detailed benchmark reports:
 ### Windows
 
 #### 1. Install Boost (header-only)
-Download and extract Boost to `C:\Dev\boost\boost_1_89_0` (or update path in CMakeLists.txt):
+Download and extract Boost 1.93.0 to `C:\Dev\boost\boost_1_93_0` (or pass `-DBOOST_ROOT=<path>` to CMake):
 ```
 https://www.boost.org/users/download/
 ```
 
-#### 2. Install Eigen (header-only)
-Download and extract Eigen to `C:\Dev\eigen` (or update path in CMakeLists.txt):
-```
-https://eigen.tuxfamily.org/
-```
-
-#### 3. Install GSL via vcpkg
+#### 2. Install vcpkg (Eigen, GSL, OpenBLAS, LAPACK)
 ```powershell
 # Clone vcpkg if not already installed
 git clone https://github.com/microsoft/vcpkg.git C:\Dev\vcpkg
-cd C:\Dev\vcpkg
-.\bootstrap-vcpkg.bat
-
-# Install GSL
-.\vcpkg install gsl:x64-windows
+C:\Dev\vcpkg\bootstrap-vcpkg.bat
 ```
 
-#### 4. Install LAPACK and OpenBLAS via vcpkg (for Armadillo/Blaze)
-```powershell
-cd C:\Dev\vcpkg
-
-# Install OpenBLAS (optimized BLAS implementation)
-.\vcpkg install openblas:x64-windows
-
-# Install LAPACK reference implementation (required for Armadillo's eigensolvers)
-.\vcpkg install lapack-reference:x64-windows
-```
+The exact versions are pinned in `vcpkg.json` and `vcpkg-configuration.json`. CMake installs
+them into the build directory on the first configure, which takes several minutes.
+Packages installed globally in `C:\Dev\vcpkg` are not used.
 
 **Note:** Armadillo requires LAPACK with Fortran naming conventions (trailing underscores like `dgetrf_`). The `lapack-reference` package provides this, while `openblas` alone does not on Windows.
 
-#### 5. Install Intel oneMKL (Windows)
+#### 3. Install Intel oneMKL (Windows)
 
 Intel oneAPI Math Kernel Library (oneMKL) provides highly optimized math routines for science, engineering, and financial applications.
 
@@ -205,7 +208,7 @@ Intel oneAPI Math Kernel Library (oneMKL) provides highly optimized math routine
 dir "C:\Program Files (x86)\Intel\oneAPI\mkl\latest\include\mkl.h"
 ```
 
-#### 6. Build the Project (Windows)
+#### 4. Build the Project (Windows)
 ```powershell
 cd <project-directory>
 mkdir build
@@ -288,14 +291,11 @@ make -j$(nproc)
 If your libraries are installed in different locations, edit the root `CMakeLists.txt`:
 
 ```cmake
-# Boost
-set(BOOST_ROOT "C:/Dev/boost/boost_1_89_0")
-
-# Eigen
-set(EIGEN3_INCLUDE_DIR "C:/Dev/eigen")
-
-# GSL (via vcpkg toolchain - auto-detected)
+# Boost (can also be passed as -DBOOST_ROOT=...)
+set(BOOST_ROOT "C:/Dev/boost/boost_1_93_0" CACHE PATH "Extracted Boost source release")
 ```
+
+Eigen, GSL, OpenBLAS and LAPACK versions are set in `vcpkg.json` and `vcpkg-configuration.json`.
 
 ## Project Structure
 
@@ -322,25 +322,25 @@ ComparingCppMathLibs/
 
 ### Armadillo
 - **Website:** https://arma.sourceforge.net/
-- **Status:** Actively maintained (latest: 14.x, 2024)
+- **Status:** Actively maintained (15.8.1 used here)
 - **Style:** MATLAB-like syntax
 - **Dependencies:** Requires LAPACK/BLAS for advanced operations (eigensolvers, decompositions)
 
 ### Blaze
 - **Website:** https://bitbucket.org/blaze-lib/blaze
-- **Status:** Actively maintained (latest: 3.8.x, 2023)
+- **Status:** No commits since December 2024 (last release 3.8.2)
 - **Style:** Expression templates for high performance
 - **Dependencies:** Optional BLAS/LAPACK for optimized operations
 
 ### Eigen
 - **Website:** https://eigen.tuxfamily.org/
-- **Status:** Actively maintained (latest: 3.4.x)
+- **Status:** Actively maintained (5.0.1 used here)
 - **Style:** Expression templates, self-contained
 - **Dependencies:** None required (pure header-only)
 
 ### GSL
 - **Website:** https://www.gnu.org/software/gsl/
-- **Status:** Actively maintained (latest: 2.8, 2024)
+- **Status:** Actively maintained (2.9 used here, November 2026)
 - **Style:** C library with comprehensive algorithms
 - **Dependencies:** CBLAS
 

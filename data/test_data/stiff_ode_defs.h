@@ -52,7 +52,13 @@ namespace MML::TestBeds
             dydt[2] = 3.0e7 * y[1] * y[1];
         }
         
-        void jacobian(const Real t, const Vector<Real>& y, Vector<Real>& dxdt, Matrix<Real>& J) const override
+        void jacobian(const Real t, const Vector<Real>& y, Matrix<Real>& J) const override
+        {
+            Vector<Real> dxdt(getDim());
+            derivsAndJacobian(t, y, dxdt, J);
+        }
+
+        void derivsAndJacobian(const Real t, const Vector<Real>& y, Vector<Real>& dxdt, Matrix<Real>& J) const override
         {
             for (int i = 0; i < 3; ++i) dxdt[i] = 0.0;
             
@@ -101,7 +107,13 @@ namespace MML::TestBeds
             dydt[1] = _mu * (1.0 - y[0] * y[0]) * y[1] - y[0];
         }
         
-        void jacobian(const Real t, const Vector<Real>& y, Vector<Real>& dxdt, Matrix<Real>& J) const override
+        void jacobian(const Real t, const Vector<Real>& y, Matrix<Real>& J) const override
+        {
+            Vector<Real> dxdt(getDim());
+            derivsAndJacobian(t, y, dxdt, J);
+        }
+
+        void derivsAndJacobian(const Real t, const Vector<Real>& y, Vector<Real>& dxdt, Matrix<Real>& J) const override
         {
             for (int i = 0; i < 2; ++i) dxdt[i] = 0.0;
             
@@ -148,7 +160,13 @@ namespace MML::TestBeds
             dydt[1] = _B * x - x * x * Y;
         }
         
-        void jacobian(const Real t, const Vector<Real>& y, Vector<Real>& dxdt, Matrix<Real>& J) const override
+        void jacobian(const Real t, const Vector<Real>& y, Matrix<Real>& J) const override
+        {
+            Vector<Real> dxdt(getDim());
+            derivsAndJacobian(t, y, dxdt, J);
+        }
+
+        void derivsAndJacobian(const Real t, const Vector<Real>& y, Vector<Real>& dxdt, Matrix<Real>& J) const override
         {
             for (int i = 0; i < 2; ++i) dxdt[i] = 0.0;
             
@@ -195,7 +213,13 @@ namespace MML::TestBeds
             dydt[2] = _w * (y[0] - y[2]);
         }
         
-        void jacobian(const Real t, const Vector<Real>& y, Vector<Real>& dxdt, Matrix<Real>& J) const override
+        void jacobian(const Real t, const Vector<Real>& y, Matrix<Real>& J) const override
+        {
+            Vector<Real> dxdt(getDim());
+            derivsAndJacobian(t, y, dxdt, J);
+        }
+
+        void derivsAndJacobian(const Real t, const Vector<Real>& y, Vector<Real>& dxdt, Matrix<Real>& J) const override
         {
             for (int i = 0; i < 3; ++i) dxdt[i] = 0.0;
             
@@ -242,7 +266,13 @@ namespace MML::TestBeds
             f[7] = -280.0 * y[5] * y[7] + 1.81 * y[6];
         }
         
-        void jacobian(const Real t, const Vector<Real>& y, Vector<Real>& dxdt, Matrix<Real>& J) const override
+        void jacobian(const Real t, const Vector<Real>& y, Matrix<Real>& J) const override
+        {
+            Vector<Real> dxdt(getDim());
+            derivsAndJacobian(t, y, dxdt, J);
+        }
+
+        void derivsAndJacobian(const Real t, const Vector<Real>& y, Vector<Real>& dxdt, Matrix<Real>& J) const override
         {
             for (int i = 0; i < 8; ++i) {
                 dxdt[i] = 0.0;
@@ -318,7 +348,13 @@ namespace MML::TestBeds
             dydt[1] = 0.04 * y[0] - 1.0e4 * y[1] * y3 - 3.0e7 * y[1] * y[1];
         }
         
-        void jacobian(const Real t, const Vector<Real>& y, Vector<Real>& dxdt, Matrix<Real>& J) const override
+        void jacobian(const Real t, const Vector<Real>& y, Matrix<Real>& J) const override
+        {
+            Vector<Real> dxdt(getDim());
+            derivsAndJacobian(t, y, dxdt, J);
+        }
+
+        void derivsAndJacobian(const Real t, const Vector<Real>& y, Vector<Real>& dxdt, Matrix<Real>& J) const override
         {
             for (int i = 0; i < 2; ++i) dxdt[i] = 0.0;
             
@@ -359,7 +395,13 @@ namespace MML::TestBeds
             dydt[3] = k3 * y[2] - k4 * y[3];
         }
         
-        void jacobian(const Real t, const Vector<Real>& y, Vector<Real>& dxdt, Matrix<Real>& J) const override
+        void jacobian(const Real t, const Vector<Real>& y, Matrix<Real>& J) const override
+        {
+            Vector<Real> dxdt(getDim());
+            derivsAndJacobian(t, y, dxdt, J);
+        }
+
+        void derivsAndJacobian(const Real t, const Vector<Real>& y, Vector<Real>& dxdt, Matrix<Real>& J) const override
         {
             for (int i = 0; i < 4; ++i) {
                 dxdt[i] = 0.0;
@@ -433,7 +475,13 @@ namespace MML::TestBeds
             f[9] = -r9 - r10 + r8;
         }
         
-        void jacobian(const Real t, const Vector<Real>& y, Vector<Real>& dxdt, Matrix<Real>& J) const override
+        void jacobian(const Real t, const Vector<Real>& y, Matrix<Real>& J) const override
+        {
+            Vector<Real> dxdt(getDim());
+            derivsAndJacobian(t, y, dxdt, J);
+        }
+
+        void derivsAndJacobian(const Real t, const Vector<Real>& y, Vector<Real>& dxdt, Matrix<Real>& J) const override
         {
             // Zero out
             for (int i = 0; i < 10; ++i) {
@@ -489,7 +537,13 @@ namespace MML::TestBeds
             dydt[2] = -10000.0 * y[2];
         }
         
-        void jacobian(const Real t, const Vector<Real>& y, Vector<Real>& dxdt, Matrix<Real>& J) const override
+        void jacobian(const Real t, const Vector<Real>& y, Matrix<Real>& J) const override
+        {
+            Vector<Real> dxdt(getDim());
+            derivsAndJacobian(t, y, dxdt, J);
+        }
+
+        void derivsAndJacobian(const Real t, const Vector<Real>& y, Vector<Real>& dxdt, Matrix<Real>& J) const override
         {
             for (int i = 0; i < 3; ++i) {
                 dxdt[i] = 0.0;

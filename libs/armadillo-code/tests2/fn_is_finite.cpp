@@ -18,11 +18,12 @@
 
 #include <armadillo>
 #include "catch.hpp"
+#include "utils.hpp"
 
 using namespace arma;
 
 
-TEST_CASE("fn_is_finite_1")
+TEST_CASE("fn_is_finite_1", "[is_finite]")
   {
   mat A = 
     "\
@@ -37,17 +38,41 @@ TEST_CASE("fn_is_finite_1")
   
   mat C = A;  C(2,4) = datum::nan;
   
-  REQUIRE( is_finite(A) == true  );
-  REQUIRE( is_finite(B) == false );
-  REQUIRE( is_finite(C) == false );
+  REQUIRE( (A).is_finite() == true  );
+  REQUIRE( (B).is_finite() == false );
+  REQUIRE( (C).is_finite() == false );
   
-  REQUIRE( is_finite(A+A) == true  );
-  REQUIRE( is_finite(B+B) == false );
-  REQUIRE( is_finite(C+C) == false );
+  REQUIRE( (A+A).is_finite() == true  );
+  REQUIRE( (B+B).is_finite() == false );
+  REQUIRE( (C+C).is_finite() == false );
   
-  REQUIRE( is_finite(2*A) == true  );
-  REQUIRE( is_finite(2*B) == false );
-  REQUIRE( is_finite(2*C) == false );
+  REQUIRE( (2*A).is_finite() == true  );
+  REQUIRE( (2*B).is_finite() == false );
+  REQUIRE( (2*C).is_finite() == false );
   
   // REQUIRE_THROWS(  );
+  }
+
+
+
+TEMPLATE_TEST_CASE("fn_is_finite_fp", "[is_finite]", TEST_FLOAT_TYPES)
+  {
+  typedef TestType eT;
+
+  Col<eT> X1(5, fill::randu);
+  Col<eT> X2(5, fill::randu);
+  Col<eT> X3(5, fill::randu);
+  Col<eT> X4(5, fill::randu);
+
+  X1(2) =  Datum<eT>::nan;
+  X1(3) =  Datum<eT>::inf;
+  X1(4) = -Datum<eT>::inf;
+  X2(3) =  Datum<eT>::inf;
+  X2(4) = -Datum<eT>::inf;
+  X3(4) =  Datum<eT>::nan;
+
+  REQUIRE( X1.is_finite() == false );
+  REQUIRE( X2.is_finite() == false );
+  REQUIRE( X3.is_finite() == false );
+  REQUIRE( X4.is_finite() == true );
   }

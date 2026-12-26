@@ -1,4 +1,4 @@
-// Copyright (c) 2010-2025, Lawrence Livermore National Security, LLC. Produced
+// Copyright (c) 2010-2026, Lawrence Livermore National Security, LLC. Produced
 // at the Lawrence Livermore National Laboratory. All Rights reserved. See files
 // LICENSE and NOTICE for details. LLNL-CODE-806117.
 //
@@ -12,16 +12,15 @@
 #ifndef MFEM_REDUCERS_HPP
 #define MFEM_REDUCERS_HPP
 
+#if defined(_MSC_VER)
+#include <intrin.h>
+#endif
 #include "array.hpp"
 #include "forall.hpp"
 
 #include <cmath>
 #include <limits>
 #include <type_traits>
-
-#ifdef _MSC_VER
-#include <intrin.h> // For _BitScanReverse on MSVC
-#endif
 
 namespace mfem
 {
@@ -255,7 +254,7 @@ template <> struct MinMaxReducer<double>
 /// @brief i = argmin(a[i], a[j])
 ///
 /// Note: for ties the returned index can correspond to any min entry, not
-/// necesarily the first one
+/// necessarily the first one
 template <class T, class I> struct ArgMinReducer
 {
    using value_type = DevicePair<T, I>;
@@ -312,7 +311,7 @@ template <class I> struct ArgMinReducer<double, I>
 /// @brief i = argmax(a[i], a[j])
 ///
 /// Note: for ties the returned index can correspond to any min entry, not
-/// necesarily the first one.
+/// necessarily the first one.
 template <class T, class I> struct ArgMaxReducer
 {
    using value_type = DevicePair<T, I>;
@@ -473,9 +472,9 @@ template<class B, class R> struct reduction_kernel
 #if defined(__GNUC__) || defined(__clang__)
       return N ? (sizeof(unsigned) * 8 - __builtin_clz(N)) : 0;
 #elif defined(_MSC_VER)
-      // Use portable fallback for MSVC (__lzcnt requires LZCNT instruction)
-      unsigned long index;
-      return N && _BitScanReverse(&index, N) ? static_cast<int>(index + 1) : 0;
+      // Local fix: MFEM 4.10 calls __lzclz here, which does not exist
+      unsigned long idx;
+      return _BitScanReverse(&idx, N) ? static_cast<int>(idx) + 1 : 0;
 #else
       int res = 0;
       while (N)
@@ -556,10 +555,10 @@ void reduce(int N, T &res, B &&body, const R &reducer, bool use_dev,
 
       int num_mp = Device::NumMultiprocessors(Device::GetId());
 #if defined(MFEM_USE_CUDA)
-      // good value of mp_sat found experimentally on Lassen
+      // good value of mp_sat found experimentally on Lassen (V100)
       constexpr int mp_sat = 8;
 #elif defined(MFEM_USE_HIP)
-      // good value of mp_sat found experimentally on Tuolumne
+      // good value of mp_sat found experimentally on Tuolumne (MI300A)
       constexpr int mp_sat = 4;
 #else
       num_mp = 1;

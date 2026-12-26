@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 // 
-// Copyright 2008-2016 Conrad Sanderson (http://conradsanderson.id.au)
+// Copyright 2008-2016 Conrad Sanderson (https://conradsanderson.id.au)
 // Copyright 2008-2016 National ICT Australia (NICTA)
 // 
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
 // You may obtain a copy of the License at
-// http://www.apache.org/licenses/LICENSE-2.0
+// https://www.apache.org/licenses/LICENSE-2.0
 // 
 // Unless required by applicable law or agreed to in writing, software
 // distributed under the License is distributed on an "AS IS" BASIS,
@@ -34,17 +34,54 @@ op_resize::apply(Mat<typename T1::elem_type>& out, const Op<T1,op_resize>& in)
   const uword new_n_rows = in.aux_uword_a;
   const uword new_n_cols = in.aux_uword_b;
   
-  const unwrap<T1>   tmp(in.m);
-  const Mat<eT>& A = tmp.M;
-  
-  if(&out == &A)
+  if(is_Mat<T1>::value)
     {
-    op_resize::apply_mat_inplace(out, new_n_rows, new_n_cols);
+    const plain_unwrap<T1> U(in.m);
+    const Mat<eT>& A     = U.M;
+    
+    if(&out == &A)
+      {
+      op_resize::apply_mat_inplace(out, new_n_rows, new_n_cols);
+      }
+    else
+      {
+      op_resize::apply_mat_noalias(out, A, new_n_rows, new_n_cols);
+      }
     }
   else
     {
-    op_resize::apply_mat_noalias(out, A, new_n_rows, new_n_cols);
+    const quasi_unwrap<T1> U(in.m);
+    
+    if(U.is_alias(out))
+      {
+      Mat<eT> tmp;
+      
+      op_resize::apply_mat_noalias(tmp, U.M, new_n_rows, new_n_cols);
+      
+      out.steal_mem(tmp);
+      }
+    else
+      {
+      op_resize::apply_mat_noalias(out, U.M, new_n_rows, new_n_cols);
+      }
     }
+  }
+
+
+
+template<typename T1>
+inline
+void
+op_resize::apply(Mat_noalias<typename T1::elem_type>& out, const Op<T1,op_resize>& in)
+  {
+  arma_debug_sigprint();
+  
+  const uword new_n_rows = in.aux_uword_a;
+  const uword new_n_cols = in.aux_uword_b;
+  
+  const quasi_unwrap<T1> U(in.m);
+  
+  op_resize::apply_mat_noalias(out, U.M, new_n_rows, new_n_cols);
   }
 
 
@@ -61,9 +98,9 @@ op_resize::apply_mat_inplace(Mat<eT>& A, const uword new_n_rows, const uword new
   arma_conform_check( (A.vec_state == 1) && (new_n_cols != 1), "resize(): requested size is not compatible with column vector layout" );
   arma_conform_check( (A.vec_state == 2) && (new_n_rows != 1), "resize(): requested size is not compatible with row vector layout"    );
   
-  if(A.is_empty())  { A.zeros(new_n_rows, new_n_cols); return; }
+  if( A.is_empty() || (new_n_rows == 0) || (new_n_cols == 0) )  { A.zeros(new_n_rows, new_n_cols); return; }
   
-  Mat<eT> B;
+  Mat<eT> B(new_n_rows, new_n_cols, arma_nozeros_indicator());
   
   op_resize::apply_mat_noalias(B, A, new_n_rows, new_n_cols);
   
@@ -126,6 +163,24 @@ op_resize::apply(Cube<typename T1::elem_type>& out, const OpCube<T1,op_resize>& 
 
 
 
+template<typename T1>
+inline
+void
+op_resize::apply(Cube_noalias<typename T1::elem_type>& out, const OpCube<T1,op_resize>& in)
+  {
+  arma_debug_sigprint();
+  
+  const uword new_n_rows   = in.aux_uword_a;
+  const uword new_n_cols   = in.aux_uword_b;
+  const uword new_n_slices = in.aux_uword_c;
+  
+  const unwrap_cube<T1> U(in.m);
+  
+  op_resize::apply_cube_noalias(out, U.M, new_n_rows, new_n_cols, new_n_slices);
+  }
+
+
+
 template<typename eT>
 inline
 void
@@ -137,7 +192,7 @@ op_resize::apply_cube_inplace(Cube<eT>& A, const uword new_n_rows, const uword n
   
   if(A.is_empty())  { A.zeros(new_n_rows, new_n_cols, new_n_slices); return; }
   
-  Cube<eT> B;
+  Cube<eT> B(new_n_rows, new_n_cols, new_n_slices, arma_nozeros_indicator());
   
   op_resize::apply_cube_noalias(B, A, new_n_rows, new_n_cols, new_n_slices);
   

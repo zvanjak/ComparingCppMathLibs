@@ -18,11 +18,12 @@
 
 #include <armadillo>
 #include "catch.hpp"
+#include "utils.hpp"
 
 using namespace arma;
 
 
-TEST_CASE("mat_mul_real_1")
+TEST_CASE("mat_mul_real_1", "[mat_mul]")
   {
   mat A = 
     "\
@@ -99,7 +100,7 @@ TEST_CASE("mat_mul_real_1")
 
 
 
-TEST_CASE("mat_mul_real_2")
+TEST_CASE("mat_mul_real_2", "[mat_mul]")
   {
   mat A = 
     "\
@@ -224,7 +225,7 @@ TEST_CASE("mat_mul_real_2")
 
 
 
-TEST_CASE("mat_mul_real_3")
+TEST_CASE("mat_mul_real_3", "[mat_mul]")
   {
   mat A = 
     "\
@@ -363,7 +364,7 @@ TEST_CASE("mat_mul_real_3")
 
 
 
-TEST_CASE("mat_mul_real_4")
+TEST_CASE("mat_mul_real_4", "[mat_mul]")
   {
   mat A = 
     "\
@@ -563,7 +564,7 @@ TEST_CASE("mat_mul_real_4")
 
 
 
-TEST_CASE("mat_mul_real_5")
+TEST_CASE("mat_mul_real_5", "[mat_mul]")
   {
   mat A = 
     "\
@@ -777,7 +778,7 @@ TEST_CASE("mat_mul_real_5")
 
 
 
-TEST_CASE("mat_mul_real_6")
+TEST_CASE("mat_mul_real_6", "[mat_mul]")
   {
   mat A = 
     "\
@@ -927,3 +928,175 @@ TEST_CASE("mat_mul_real_6")
 
 
 
+TEMPLATE_TEST_CASE("mat_mul_fp_compare", "[mat_mul]", TEST_FLOAT_TYPES)
+  {
+  typedef TestType eT;
+
+  Mat<eT> X(10, 10, fill::randu);
+  Mat<eT> Y(10, 10, fill::randu);
+
+  mat X_ref = conv_to<mat>::from(X);
+  mat Y_ref = conv_to<mat>::from(Y);
+
+  Mat<eT> Z1 = X * Y;
+  Mat<eT> Z2 = X.t() * Y;
+  Mat<eT> Z3 = X * Y.t();
+  Mat<eT> Z4 = X.t() * Y.t();
+
+  mat Z1_ref = X_ref * Y_ref;
+  mat Z2_ref = X_ref.t() * Y_ref;
+  mat Z3_ref = X_ref * Y_ref.t();
+  mat Z4_ref = X_ref.t() * Y_ref.t();
+
+  REQUIRE( Z1.n_rows == Z1_ref.n_rows );
+  REQUIRE( Z1.n_cols == Z1_ref.n_cols );
+  REQUIRE( Z2.n_rows == Z2_ref.n_rows );
+  REQUIRE( Z2.n_cols == Z2_ref.n_cols );
+  REQUIRE( Z3.n_rows == Z3_ref.n_rows );
+  REQUIRE( Z3.n_cols == Z3_ref.n_cols );
+  REQUIRE( Z4.n_rows == Z4_ref.n_rows );
+  REQUIRE( Z4.n_cols == Z4_ref.n_cols );
+
+  mat diff1 = conv_to<mat>::from(Z1) - Z1_ref;
+  mat diff2 = conv_to<mat>::from(Z2) - Z2_ref;
+  mat diff3 = conv_to<mat>::from(Z3) - Z3_ref;
+  mat diff4 = conv_to<mat>::from(Z4) - Z4_ref;
+
+  constexpr const eT margin = is_blas_real<eT>::value ? eT(0.0001) : eT(0.05);
+
+  REQUIRE( accu(abs(diff1)) == Approx(eT(0)).margin(margin * diff1.n_elem) );
+  REQUIRE( accu(abs(diff2)) == Approx(eT(0)).margin(margin * diff2.n_elem) );
+  REQUIRE( accu(abs(diff3)) == Approx(eT(0)).margin(margin * diff3.n_elem) );
+  REQUIRE( accu(abs(diff4)) == Approx(eT(0)).margin(margin * diff4.n_elem) );
+  }
+
+
+
+#if defined(ARMA_USE_BLAS)
+TEMPLATE_TEST_CASE("mat_mul_int_compare", "[mat_mul]", u32, s32, u64, s64)
+  {
+  typedef TestType eT;
+  
+  const uword n_trials = 5;
+  
+  for (uword trial = 0; trial < n_trials; ++trial)
+    {
+    uword m = randi<uword>(distr_param(10, 500));
+    uword n = randi<uword>(distr_param(10, 500));
+    uword k = randi<uword>(distr_param(10, 500));
+    
+    Mat<eT> A  = randi<Mat<eT>>(m, n, distr_param(0, 100));
+    Mat<eT> At = randi<Mat<eT>>(n, m, distr_param(0, 100));
+    Mat<eT> B  = randi<Mat<eT>>(n, k, distr_param(0, 100));
+    Mat<eT> Bt = randi<Mat<eT>>(k, n, distr_param(0, 100));
+    
+    // compare against BLAS implementation
+    mat Ad  = conv_to<mat>::from(A);
+    mat Atd = conv_to<mat>::from(At);
+    mat Bd  = conv_to<mat>::from(B);
+    mat Btd = conv_to<mat>::from(Bt);
+    
+    Mat<eT> C = A * B;
+    mat Cd = Ad * Bd;
+    
+    REQUIRE( approx_equal( conv_to<mat>::from(C), Cd, "both", 1e-5, 1e-5 ) );
+    
+    C = A * Bt.t();
+    Cd = Ad * Btd.t();
+    
+    REQUIRE( approx_equal( conv_to<mat>::from(C), Cd, "both", 1e-5, 1e-5 ) );
+    
+    C = At.t() * B;
+    Cd = Atd.t() * Bd;
+    
+    REQUIRE( approx_equal( conv_to<mat>::from(C), Cd, "both", 1e-5, 1e-5 ) );
+    
+    C = At.t() * Bt.t();
+    Cd = Atd.t() * Btd.t();
+    
+    REQUIRE( approx_equal( conv_to<mat>::from(C), Cd, "both", 1e-5, 1e-5 ) );
+    
+    // now test variants with alpha
+    
+    C = 2 * A * B;
+    Cd = 2 * Ad * Bd;
+    
+    REQUIRE( approx_equal( conv_to<mat>::from(C), Cd, "both", 1e-5, 1e-5 ) );
+    
+    C = 2 * A * Bt.t();
+    Cd = 2 * Ad * Btd.t();
+    
+    REQUIRE( approx_equal( conv_to<mat>::from(C), Cd, "both", 1e-5, 1e-5 ) );
+    
+    C = 2 * At.t() * B;
+    Cd = 2 * Atd.t() * Bd;
+    
+    REQUIRE( approx_equal( conv_to<mat>::from(C), Cd, "both", 1e-5, 1e-5 ) );
+    
+    C = 2 * At.t() * Bt.t();
+    Cd = 2 * Atd.t() * Btd.t();
+    
+    REQUIRE( approx_equal( conv_to<mat>::from(C), Cd, "both", 1e-5, 1e-5 ) );
+    
+    // variants with beta
+    
+    C.ones(A.n_rows, B.n_cols);
+    C = 2 * C + A * B;
+    Cd.ones(Ad.n_rows, Bd.n_cols);
+    Cd = 2 * Cd + Ad * Bd;
+    
+    REQUIRE( approx_equal( conv_to<mat>::from(C), Cd, "both", 1e-5, 1e-5 ) );
+    
+    C.ones(A.n_rows, Bt.n_rows);
+    C = 2 * C + A * Bt.t();
+    Cd.ones(Ad.n_rows, Btd.n_rows);
+    Cd = 2 * Cd + Ad * Btd.t();
+    
+    REQUIRE( approx_equal( conv_to<mat>::from(C), Cd, "both", 1e-5, 1e-5 ) );
+    
+    C.ones(At.n_cols, B.n_cols);
+    C = 2 * C + At.t() * B;
+    Cd.ones(Atd.n_cols, Bd.n_cols);
+    Cd = 2 * Cd + Atd.t() * Bd;
+    
+    REQUIRE( approx_equal( conv_to<mat>::from(C), Cd, "both", 1e-5, 1e-5 ) );
+    
+    C.ones(At.n_cols, Bt.n_rows);
+    C = 2 * C + At.t() * Bt.t();
+    Cd.ones(Atd.n_cols, Btd.n_rows);
+    Cd = 2 * Cd + Atd.t() * Btd.t();
+    
+    REQUIRE( approx_equal( conv_to<mat>::from(C), Cd, "both", 1e-5, 1e-5 ) );
+    
+    // variants with both alpha and beta
+    
+    C.ones(A.n_rows, B.n_cols);
+    C = 2 * C + 3 * A * B;
+    Cd.ones(Ad.n_rows, Bd.n_cols);
+    Cd = 2 * Cd + 3 * Ad * Bd;
+    
+    REQUIRE( approx_equal( conv_to<mat>::from(C), Cd, "both", 1e-5, 1e-5 ) );
+    
+    C.ones(A.n_rows, Bt.n_rows);
+    C = 2 * C + 3 * A * Bt.t();
+    Cd.ones(Ad.n_rows, Btd.n_rows);
+    Cd = 2 * Cd + 3 * Ad * Btd.t();
+    
+    REQUIRE( approx_equal( conv_to<mat>::from(C), Cd, "both", 1e-5, 1e-5 ) );
+    
+    C.ones(At.n_cols, B.n_cols);
+    C = 2 * C + 3 * At.t() * B;
+    Cd.ones(Atd.n_cols, Bd.n_cols);
+    Cd = 2 * Cd + 3 * Atd.t() * Bd;
+    
+    REQUIRE( approx_equal( conv_to<mat>::from(C), Cd, "both", 1e-5, 1e-5 ) );
+    
+    C.ones(At.n_cols, Bt.n_rows);
+    C = 2 * C + 3 * At.t() * Bt.t();
+    Cd.ones(Atd.n_cols, Btd.n_rows);
+    Cd = 2 * Cd + 3 * Atd.t() * Btd.t();
+    
+    REQUIRE( approx_equal( conv_to<mat>::from(C), Cd, "both", 1e-5, 1e-5 ) );
+    }
+  }
+#endif

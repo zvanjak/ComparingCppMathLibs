@@ -23,12 +23,15 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 # Platform-Specific Library Paths
 # ==========================================================================
 if(WIN32)
-    # Windows: Use manually installed/vcpkg libraries
-    set(BOOST_ROOT "C:/Dev/boost/boost_1_89_0")
-    set(Boost_NO_SYSTEM_PATHS ON)
-    set(Boost_NO_BOOST_CMAKE ON)
-    set(EIGEN3_INCLUDE_DIR "C:/Dev/eigen")
-    set(GSL_ROOT_DIR "C:/Dev/gsl-2.8")
+    # Windows: Eigen, GSL, OpenBLAS and LAPACK are pinned in vcpkg.json and
+    # vcpkg-configuration.json; vcpkg installs them into the build directory.
+    # Boost is header-only here and comes from an extracted source release.
+    set(BOOST_ROOT "C:/Dev/boost/boost_1_93_0" CACHE PATH "Extracted Boost source release")
+    if(NOT EXISTS "${BOOST_ROOT}/boost/version.hpp")
+        message(FATAL_ERROR "Boost headers not found in ${BOOST_ROOT}. Set BOOST_ROOT.")
+    endif()
+    add_library(Boost::boost INTERFACE IMPORTED GLOBAL)
+    target_include_directories(Boost::boost INTERFACE "${BOOST_ROOT}")
 else()
     # Linux: Use system packages (installed via apt)
     # Libraries are found automatically via find_package()

@@ -9,6 +9,7 @@
 #include <mml/single_header/MML.h>
 #else
 #include <mml/MMLBase.h>
+#include <mml/base/Vector/VectorN.h>
 #endif
 
 namespace MML::TestBeds

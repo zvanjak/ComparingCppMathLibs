@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 // 
-// Copyright 2008-2016 Conrad Sanderson (http://conradsanderson.id.au)
+// Copyright 2008-2016 Conrad Sanderson (https://conradsanderson.id.au)
 // Copyright 2008-2016 National ICT Australia (NICTA)
 // 
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
 // You may obtain a copy of the License at
-// http://www.apache.org/licenses/LICENSE-2.0
+// https://www.apache.org/licenses/LICENSE-2.0
 // 
 // Unless required by applicable law or agreed to in writing, software
 // distributed under the License is distributed on an "AS IS" BASIS,
@@ -214,6 +214,8 @@ sp_auxlib::eigs_sym_newarp(Col<eT>& eigval, Mat<eT>& eigvec, const SpMat<eT>& X,
     if(ncv < (n_eigvals + 1)) { ncv = (n_eigvals + 1); }
     if(ncv > n              ) { ncv = n;               }
     
+    if(arma_isnan(opts.tol))  { return false; }
+    
     eT tol = (std::max)(eT(opts.tol), std::numeric_limits<eT>::epsilon());
     
     uword maxiter = uword(opts.maxiter);
@@ -346,6 +348,8 @@ sp_auxlib::eigs_sym_newarp(Col<eT>& eigval, Mat<eT>& eigvec, const SpMat<eT>& X,
     // Re-check that we are within the limits
     if(ncv < (n_eigvals + 1)) { ncv = (n_eigvals + 1); }
     if(ncv > n              ) { ncv = n;               }
+    
+    if(arma_isnan(opts.tol))  { return false; }
     
     eT tol = (std::max)(eT(opts.tol), std::numeric_limits<eT>::epsilon());
     
@@ -503,7 +507,7 @@ sp_auxlib::eigs_sym_arpack(Col<eT>& eigval, Mat<eT>& eigvec, const SpMat<eT>& X,
     arpack::seupd(&rvec, &howmny, select.memptr(), eigval.memptr(), eigvec.memptr(), &ldz, (eT*) &sigma, &bmat, &n, which, &nev, &tol, resid.memptr(), &ncv, v.memptr(), &ldv, iparam.memptr(), ipntr.memptr(), workd.memptr(), workl.memptr(), &lworkl, &info);
     
     // Check for errors.
-    if(info != 0)  { arma_warn(1, "eigs_sym(): ARPACK error ", info, " in seupd()"); return false; }
+    if(info != 0)  { arma_warn(1, "eigs_sym(): arpack::seupd() error: ", info); return false; }
     
     return (info == 0);
     }
@@ -666,6 +670,8 @@ sp_auxlib::eigs_gen_newarp(Col< std::complex<T> >& eigval, Mat< std::complex<T> 
     // Re-check that we are within the limits
     if(ncv < (n_eigvals + 3)) { ncv = (n_eigvals + 3); }
     if(ncv > n              ) { ncv = n;               }
+    
+    if(arma_isnan(opts.tol))  { return false; }
     
     T tol = (std::max)(T(opts.tol), std::numeric_limits<T>::epsilon());
     
@@ -890,7 +896,7 @@ sp_auxlib::eigs_gen_arpack(Col< std::complex<T> >& eigval, Mat< std::complex<T> 
     arpack::neupd(&rvec, &howmny, select.memptr(), dr.memptr(), di.memptr(), z.memptr(), &ldz, (T*) &sigmar, (T*) &sigmai, workev.memptr(), &bmat, &n, which, &nev, &tol, resid.memptr(), &ncv, v.memptr(), &ldv, iparam.memptr(), ipntr.memptr(), workd.memptr(), workl.memptr(), &lworkl, rwork.memptr(), &info);
     
     // Check for errors.
-    if(info != 0)  { arma_warn(1, "eigs_gen(): ARPACK error ", info, " in neupd()"); return false; }
+    if(info != 0)  { arma_warn(1, "eigs_gen(): arpack::neupd() error: ", info); return false; }
     
     // Put it into the outputs.
     eigval.set_size(n_eigvals);
@@ -1138,7 +1144,7 @@ sp_auxlib::eigs_gen(Col< std::complex<T> >& eigval, Mat< std::complex<T> >& eigv
 (std::complex<T>*) NULL, eigvec.memptr(), &ldz, (std::complex<T>*) &sigma, (std::complex<T>*) NULL, workev.memptr(), &bmat, &n, which, &nev, &tol, resid.memptr(), &ncv, v.memptr(), &ldv, iparam.memptr(), ipntr.memptr(), workd.memptr(), workl.memptr(), &lworkl, rwork.memptr(), &info);
     
     // Check for errors.
-    if(info != 0)  { arma_warn(1, "eigs_gen(): ARPACK error ", info, " in neupd()"); return false; }
+    if(info != 0)  { arma_warn(1, "eigs_gen(): arpack::neupd() error: ", info); return false; }
     
     return (info == 0);
     }
@@ -1237,28 +1243,28 @@ sp_auxlib::spsolve_simple(Mat<typename T1::elem_type>& X, const SpBase<typename 
     
     superlu_stat_wrangler stat;
     
-    int info = 0; // Return code.
+    superlu::int_t info = 0; // Return code.
     
     arma_debug_print("superlu::gssv()");
     superlu::gssv<eT>(&options, a.get_ptr(), perm_c.get_ptr(), perm_r.get_ptr(), l.get_ptr(), u.get_ptr(), x.get_ptr(), stat.get_ptr(), &info);
     
     
     // Process the return code.
-    if( (info > 0) && (info <= int(A.n_cols)) )
+    if( (info > 0) && (info <= superlu::int_t(A.n_cols)) )
       {
       // std::ostringstream tmp;
       // tmp << "spsolve(): could not solve system; LU factorisation completed, but detected zero in U(" << (info-1) << ',' << (info-1) << ')';
       // arma_warn(1, tmp.str());
       }
     else
-    if(info > int(A.n_cols))
+    if(info > superlu::int_t(A.n_cols))
       {
       arma_warn(1, "spsolve(): memory allocation failure");
       }
     else
     if(info < 0)
       {
-      arma_warn(1, "spsolve(): unknown SuperLU error code from gssv(): ", info);
+      arma_warn(1, "spsolve(): superlu::gssv() error: ", info);
       }
     
     // No need to extract the data from x, since it's using the same memory as X
@@ -1297,7 +1303,7 @@ sp_auxlib::spsolve_refine(Mat<typename T1::elem_type>& X, typename T1::pod_type&
     const unwrap_spmat<T1> tmp1(A_expr.get_ref());
     const SpMat<eT>& A =   tmp1.M;
     
-    const unwrap<T2>          tmp2(B_expr.get_ref());
+    const plain_unwrap<T2>    tmp2(B_expr.get_ref());
     const Mat<eT>& B_unwrap = tmp2.M;
     
     const bool B_is_modified = ( (user_opts.equilibrate) || (&B_unwrap == &X) );
@@ -1381,10 +1387,11 @@ sp_auxlib::spsolve_refine(Mat<typename T1::elem_type>& X, typename T1::pod_type&
     char equed[8] = {};     // extra characters for paranoia
     T    rpg      = T(0);
     T    rcond    = T(0);
-    int  info     = int(0); // Return code.
     
-    char  work[8] = {};
-    int  lwork    = int(0);  // 0 means superlu will allocate memory
+    char work[8] = {};
+    superlu::int_t lwork = 0;  // 0 means superlu will allocate memory
+    
+    superlu::int_t info = 0; // Return code.
     
     arma_debug_print("superlu::gssvx()");
     superlu::gssvx<eT>(&options, a.get_ptr(), perm_c.get_ptr(), perm_r.get_ptr(), etree.get_ptr(), equed, R.get_ptr(), C.get_ptr(), l.get_ptr(), u.get_ptr(), &work[0], lwork, b.get_ptr(), x.get_ptr(), &rpg, &rcond, ferr.get_ptr(), berr.get_ptr(), &glu, &mu, stat.get_ptr(), &info);
@@ -1396,27 +1403,27 @@ sp_auxlib::spsolve_refine(Mat<typename T1::elem_type>& X, typename T1::pod_type&
       {
       status = true;
       }
-    if( (info > 0) && (info <= int(A.n_cols)) )
+    if( (info > 0) && (info <= superlu::int_t(A.n_cols)) )
       {
       // std::ostringstream tmp;
       // tmp << "spsolve(): could not solve system; LU factorisation completed, but detected zero in U(" << (info-1) << ',' << (info-1) << ')';
       // arma_warn(1, tmp.str());
       }
     else
-    if( (info == int(A.n_cols+1)) && (user_opts.allow_ugly) )
+    if( (info == superlu::int_t(A.n_cols+1)) && (user_opts.allow_ugly) )
       {
-      arma_warn(2, "spsolve(): system is singular to working precision (rcond: ", rcond, ")");
+      arma_warn(2, "spsolve(): system is singular to working precision; rcond: ", rcond);
       status = true;
       }
     else
-    if(info > int(A.n_cols+1))
+    if(info > superlu::int_t(A.n_cols+1))
       {
       arma_warn(1, "spsolve(): memory allocation failure");
       }
     else
     if(info < 0)
       {
-      arma_warn(1, "spsolve(): unknown SuperLU error code from gssvx(): ", info);
+      arma_warn(1, "spsolve(): superlu::gssvx() error: ", info);
       }
     
     // No need to extract the data from x, since it's using the same memory as X
@@ -1635,7 +1642,7 @@ sp_auxlib::spsolve_refine(Mat<typename T1::elem_type>& X, typename T1::pod_type&
       else
         {
         // element on the main diagonal is zero, but sigma is non-zero,
-        // so the number of new non-zero elments on the diagonal is increased
+        // so the number of new non-zero elements on the diagonal is increased
         ++n_nonzero_diag_new;
         }
       }
@@ -1925,11 +1932,11 @@ sp_auxlib::run_aupd_plain
     eigs_randu_filler<T> randu_filler;
     randu_filler.fill(resid, n);  // use deterministic starting point
     
-    // Two contraints on NCV: (NCV > NEV) for sym problems or
+    // Two constraints on NCV: (NCV > NEV) for sym problems or
     // (NCV > NEV + 2) for gen problems and (NCV <= N)
     // 
     // We're calling either arpack::saupd() or arpack::naupd(),
-    // which have slighly different minimum constraint and recommended value for NCV:
+    // which have slightly different minimum constraint and recommended value for NCV:
     // http://www.caam.rice.edu/software/ARPACK/UG/node136.html
     // http://www.caam.rice.edu/software/ARPACK/UG/node138.html
     
@@ -2012,11 +2019,11 @@ sp_auxlib::run_aupd_plain
       
       if(sym)
         {
-        arma_warn(1, "eigs_sym(): ARPACK error ", info, " in saupd()");
+        arma_warn(1, "eigs_sym(): arpack::saupd() error: ", info);
         }
       else
         {
-        arma_warn(1, "eigs_gen(): ARPACK error ", info, " in naupd()");
+        arma_warn(1, "eigs_gen(): arpack::naupd() error: ", info);
         }
       
       return; // Parent frame can look at the value of info.
@@ -2027,6 +2034,7 @@ sp_auxlib::run_aupd_plain
     arma_ignore(n_eigvals);
     arma_ignore(which);
     arma_ignore(X);
+    arma_ignore(Xst);
     arma_ignore(sym);
     arma_ignore(n);
     arma_ignore(tol);
@@ -2081,11 +2089,11 @@ sp_auxlib::run_aupd_shiftinvert
     eigs_randu_filler<T> randu_filler;
     randu_filler.fill(resid, n);  // use deterministic starting point
     
-    // Two contraints on NCV: (NCV > NEV) for sym problems or
+    // Two constraints on NCV: (NCV > NEV) for sym problems or
     // (NCV > NEV + 2) for gen problems and (NCV <= N)
     // 
     // We're calling either arpack::saupd() or arpack::naupd(),
-    // which have slighly different minimum constraint and recommended value for NCV:
+    // which have slightly different minimum constraint and recommended value for NCV:
     // http://www.caam.rice.edu/software/ARPACK/UG/node136.html
     // http://www.caam.rice.edu/software/ARPACK/UG/node138.html
     
@@ -2123,7 +2131,7 @@ sp_auxlib::run_aupd_shiftinvert
     superlu_opts superlu_opts_default;
     superlu::superlu_options_t options;
     sp_auxlib::set_superlu_opts(options, superlu_opts_default);
-    int lwork = 0;
+    
     superlu::trans_t trans = superlu::NOTRANS;
     
     superlu::GlobalLU_t Glu; /* Not needed on return. */
@@ -2176,7 +2184,9 @@ sp_auxlib::run_aupd_shiftinvert
     
     int panel_size = superlu::sp_ispec_environ(1);
     int relax      = superlu::sp_ispec_environ(2);
-    int slu_info   = 0; // Return code.
+    
+    superlu::int_t lwork    = 0;
+    superlu::int_t slu_info = 0; // Return code.
     
     arma_debug_print("superlu::gstrf()");
     superlu::get_permutation_c(options.ColPerm, x.get_ptr(), perm_c.get_ptr());
@@ -2196,7 +2206,7 @@ sp_auxlib::run_aupd_shiftinvert
     
     if( (x_rcond < std::numeric_limits<eT>::epsilon()) || arma_isnan(x_rcond) )
       {
-      arma_warn(2, "matrix is singular to working precision (rcond: ", x_rcond, ")");
+      arma_warn(2, "matrix is singular to working precision; rcond: ", x_rcond);
       info = blas_int(-1);
       return;
       }
@@ -2266,11 +2276,11 @@ sp_auxlib::run_aupd_shiftinvert
       
       if(sym)
         {
-        arma_warn(2, "eigs_sym(): ARPACK error ", info, " in saupd()");
+        arma_warn(2, "eigs_sym(): arpack::saupd() error: ", info);
         }
       else
         {
-        arma_warn(2, "eigs_gen(): ARPACK error ", info, " in naupd()");
+        arma_warn(2, "eigs_gen(): arpack::naupd() error: ", info);
         }
       
       return; // Parent frame can look at the value of info.
@@ -2704,8 +2714,9 @@ superlu_worker<eT>::factorise(typename get_pod_type<eT>::result& out_rcond, cons
   
   int panel_size = superlu::sp_ispec_environ(1);
   int relax      = superlu::sp_ispec_environ(2);
-  int lwork      = 0;
-  int info       = 0;
+  
+  superlu::int_t lwork = 0;
+  superlu::int_t info  = 0;
   
   arma_debug_print("superlu::superlu::get_permutation_c()");
   superlu::get_permutation_c(options.ColPerm, AA.get_ptr(), perm_c.get_ptr());

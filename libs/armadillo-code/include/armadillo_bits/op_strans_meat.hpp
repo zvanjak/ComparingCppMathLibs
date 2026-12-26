@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 // 
-// Copyright 2008-2016 Conrad Sanderson (http://conradsanderson.id.au)
+// Copyright 2008-2016 Conrad Sanderson (https://conradsanderson.id.au)
 // Copyright 2008-2016 National ICT Australia (NICTA)
 // 
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
 // You may obtain a copy of the License at
-// http://www.apache.org/licenses/LICENSE-2.0
+// https://www.apache.org/licenses/LICENSE-2.0
 // 
 // Unless required by applicable law or agreed to in writing, software
 // distributed under the License is distributed on an "AS IS" BASIS,
@@ -200,6 +200,7 @@ op_strans::apply_mat_noalias(Mat<eT>& out, const TA& A)
       op_strans::apply_mat_noalias_large(out, A);
       }
     else
+    if(A_n_cols != 0)
       {
       eT* outptr = out.memptr();
       
@@ -386,50 +387,69 @@ op_strans::apply_direct(Mat<typename T1::elem_type>& out, const T1& X)
   typedef typename T1::elem_type eT;
   
   // allow detection of in-place transpose
-  if(is_Mat<T1>::value || (arma_config::openmp && Proxy<T1>::use_mp))
+  if(is_Mat<T1>::value)
     {
-    const unwrap<T1> U(X);
+    const plain_unwrap<T1> U(X);
     
     op_strans::apply_mat(out, U.M);
+    }
+  else
+  if((is_Mat<typename Proxy<T1>::stored_type>::value) || (is_subview_col<T1>::value) || (arma_config::openmp && Proxy<T1>::use_mp))
+    {
+    const quasi_unwrap<T1> U(X);
+    
+    if(U.is_alias(out))
+      {
+      Mat<eT> tmp;
+      
+      op_strans::apply_mat_noalias(tmp, U.M);
+      
+      out.steal_mem(tmp);
+      }
+    else
+      {
+      op_strans::apply_mat_noalias(out, U.M);
+      }
     }
   else
     {
     const Proxy<T1> P(X);
     
-    const bool is_alias = P.is_alias(out);
-    
-    if(is_Mat<typename Proxy<T1>::stored_type>::value)
+    if(P.is_alias(out))
       {
-      const quasi_unwrap<typename Proxy<T1>::stored_type> U(P.Q);
+      Mat<eT> tmp;
       
-      if(is_alias)
-        {
-        Mat<eT> tmp;
-        
-        op_strans::apply_mat_noalias(tmp, U.M);
-        
-        out.steal_mem(tmp);
-        }
-      else
-        {
-        op_strans::apply_mat_noalias(out, U.M);
-        }
+      op_strans::apply_proxy(tmp, P);
+      
+      out.steal_mem(tmp);
       }
     else
       {
-      if(is_alias)
-        {
-        Mat<eT> tmp;
-        
-        op_strans::apply_proxy(tmp, P);
-        
-        out.steal_mem(tmp);
-        }
-      else
-        {
-        op_strans::apply_proxy(out, P);
-        }
+      op_strans::apply_proxy(out, P);
       }
+    }
+  }
+
+
+
+template<typename T1>
+inline
+void
+op_strans::apply_direct(Mat_noalias<typename T1::elem_type>& out, const T1& X)
+  {
+  arma_debug_sigprint();
+  
+  if((is_Mat<typename Proxy<T1>::stored_type>::value) || (is_subview_col<T1>::value) || (arma_config::openmp && Proxy<T1>::use_mp))
+    {
+    const quasi_unwrap<T1> U(X);
+    
+    op_strans::apply_mat_noalias(out, U.M);
+    }
+  else
+    {
+    const Proxy<T1> P(X);
+    
+    op_strans::apply_proxy(out, P);
     }
   }
 
@@ -447,8 +467,18 @@ op_strans::apply(Mat<typename T1::elem_type>& out, const Op<T1,op_strans>& in)
 
 
 
-//
-//
+template<typename T1>
+inline
+void
+op_strans::apply(Mat_noalias<typename T1::elem_type>& out, const Op<T1,op_strans>& in)
+  {
+  arma_debug_sigprint();
+  
+  op_strans::apply_direct(out, in.m);
+  }
+
+
+
 //
 
 
@@ -456,18 +486,66 @@ op_strans::apply(Mat<typename T1::elem_type>& out, const Op<T1,op_strans>& in)
 template<typename eT>
 inline
 void
-op_strans_cube::apply_noalias(Cube<eT>& out, const Cube<eT>& X)
+op_strans::apply_cube_noalias(Cube<eT>& Y, const Cube<eT>& X)
   {
-  out.set_size(X.n_cols, X.n_rows, X.n_slices);
+  arma_debug_sigprint();
   
-  for(uword s=0; s < X.n_slices; ++s)
+  const uword X_nr = X.n_rows;
+  const uword X_nc = X.n_cols;
+  const uword X_ns = X.n_slices;
+  
+  Y.set_size(X_nc, X_nr, X_ns);
+  
+  if(Y.is_empty())  { return; }
+  
+  for(uword s=0; s < X_ns; ++s)
     {
-    Mat<eT> out_slice( out.slice_memptr(s), X.n_cols, X.n_rows, false, true );
+    const Mat<eT> X_slice_s(const_cast<eT*>(X.slice_memptr(s)), X_nr, X_nc, false, true);
+          Mat<eT> Y_slice_s(                Y.slice_memptr(s) , X_nc, X_nr, false, true);
     
-    const Mat<eT> X_slice( const_cast<eT*>(X.slice_memptr(s)), X.n_rows, X.n_cols, false, true );
-    
-    op_strans::apply_mat_noalias(out_slice, X_slice);
+    op_strans::apply_mat_noalias(Y_slice_s, X_slice_s);
     }
+  }
+
+
+
+template<typename T1>
+inline
+void
+op_strans::apply(Cube<typename T1::elem_type>& out, const OpCube<T1,op_strans>& in)
+  {
+  arma_debug_sigprint();
+  
+  typedef typename T1::elem_type eT;
+  
+  const unwrap_cube<T1> U(in.m);
+  
+  if(U.is_alias(out))
+    {
+    Cube<eT> tmp;
+    
+    op_strans::apply_cube_noalias(tmp, U.M);
+    
+    out.steal_mem(tmp);
+    }
+  else
+    {
+    op_strans::apply_cube_noalias(out, U.M);
+    }
+  }
+
+
+
+template<typename T1>
+inline
+void
+op_strans::apply(Cube_noalias<typename T1::elem_type>& out, const OpCube<T1,op_strans>& in)
+  {
+  arma_debug_sigprint();
+  
+  const unwrap_cube<T1> U(in.m);
+  
+  op_strans::apply_cube_noalias(out, U.M);
   }
 
 

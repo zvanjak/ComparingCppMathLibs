@@ -20,7 +20,7 @@
 ///    Euler                  1      1          1         O(N)                         ///
 ///    Euler-Cromer           2      1          2         O(N)                         ///
 ///    Velocity Verlet        2      1          2         O(N)   (symplectic)          ///
-///    Leapfrog               2      1          2         O(N)   (symplectic)          ///
+///    Leapfrog               2      1          2         O(N)   (compatibility name)  ///
 ///    Midpoint               2      1          2         O(N)                         ///
 ///    RK4 (classic)          4      4          4         O(N)                         ///
 ///    RK5 Cash-Karp        5(4)     6          6         O(N)   (with error est.)     ///
@@ -92,7 +92,7 @@ namespace MML {
 			// This keeps x_out as the state at (t+h) and provides a simple local error estimate.
 			odeSystem.derivs(t + h, x_new, dxdt_end);
 			for (i = 0; i < n; i++)
-				x_out[i] = x_start[i] + 0.5 * h * (dxdt[i] + dxdt_end[i]);
+				x_out[i] = x_start[i] + MML::Real(0.5) * h * (dxdt[i] + dxdt_end[i]);
 
 			// Error estimate: difference between improved-Euler (2nd order) and Euler (1st order)
 			for (i = 0; i < n; i++)
@@ -100,15 +100,19 @@ namespace MML {
 		}
 	};
 
-	// For a given IODESystem of dimension n, and given initial values for the variables x_start[0..n-1]
-	// and their derivatives dxdt[0..n-1] known at t, uses the Velocity Verlet method to advance the solution
-	// over an interval h and return the incremented variables as x_out[0..n-1].
-	// Complexity: O(N) per step, 2 f-evals. Symplectic (conserves energy for Hamiltonian systems).
+	// Velocity Verlet, equivalently synchronized kick-drift-kick Leapfrog, for systems
+	// q' = v, v' = a(t, q). State layout must be [positions..., velocities...] and
+	// the dimension must be even. Velocity-dependent acceleration is not supported.
+	// Complexity: O(N) per step, 2 f-evals including the derivative supplied by the caller.
+	// Second-order and symplectic for separable Hamiltonian systems with constant step size.
 	class VelocityVerlet_StepCalculator : public IODESystemStepCalculator {
 	public:
 		void calcStep(const IODESystem& odeSystem, const Real t, const Vector<Real>& x_start, const Vector<Real>& dxdt, const Real h,
 					  Vector<Real>& x_out, Vector<Real>& x_err_out) const override {
 			int n = odeSystem.getDim();
+			if (n % 2 != 0)
+				throw ODESolverError("Velocity Verlet requires an even-dimensional [positions, velocities] state");
+
 			int half_n = n / 2;
 
 			// Split state
@@ -119,7 +123,7 @@ namespace MML {
 
 			// 1. Update positions
 			for (int i = 0; i < half_n; ++i)
-				x_out[i] = x_start[i] + x_start[half_n + i] * h + 0.5 * dxdt[half_n + i] * h * h;
+				x_out[i] = x_start[i] + x_start[half_n + i] * h + MML::Real(0.5) * dxdt[half_n + i] * h * h;
 
 			// 2. Compute new acceleration at new position
 			Vector<Real> x_temp = x_out;
@@ -131,7 +135,7 @@ namespace MML {
 
 			// 3. Update velocities
 			for (int i = 0; i < half_n; ++i)
-				x_out[half_n + i] = x_start[half_n + i] + 0.5 * (dxdt[half_n + i] + dxdt_temp[half_n + i]) * h;
+				x_out[half_n + i] = x_start[half_n + i] + MML::Real(0.5) * (dxdt[half_n + i] + dxdt_temp[half_n + i]) * h;
 
 			// No error estimate
 			for (int i = 0; i < n; ++i)
@@ -139,52 +143,9 @@ namespace MML {
 		}
 	};
 
-	// Leapfrog (Velocity Verlet) step calculator for symplectic integration.
-	// Best suited for Hamiltonian systems where state is split into positions and velocities.
-	// Conserves energy for long-time integration of oscillatory systems.
-	// Complexity: O(N) per step, 2 f-evals. Symplectic (time-reversible, energy-conserving).
-	class Leapfrog_StepCalculator : public IODESystemStepCalculator {
-	public:
-		// For a given IODESystem of dimension n, and given initial values for the variables x_start[0..n-1]
-		// and their derivatives dxdt[0..n-1] known at t, uses the Leapfrog method to advance the solution
-		// over an interval h and return the incremented variables as x_out[0..n-1].
-		void calcStep(const IODESystem& odeSystem, const Real t, const Vector<Real>& x_start, const Vector<Real>& dxdt, const Real h,
-					  Vector<Real>& x_out, Vector<Real>& x_err_out) const override {
-			int n = odeSystem.getDim();
-			int half_n = n / 2;
-
-			// Split x_start into positions and velocities
-			// x_start[0..half_n-1] = positions
-			// x_start[half_n..n-1] = velocities
-			// dxdt[half_n..n-1] = accelerations (passed in, computed by caller)
-
-			// 1. Compute velocity at half step: v_{n+1/2} = v_n + (h/2) * a(x_n)
-			// Uses the passed-in dxdt (already computed by the solver)
-			Vector<Real> v_half(half_n);
-			for (int i = 0; i < half_n; ++i)
-				v_half[i] = x_start[half_n + i] + 0.5 * h * dxdt[half_n + i];
-
-			// 2. Update positions: x_{n+1} = x_n + h * v_{n+1/2}
-			for (int i = 0; i < half_n; ++i)
-				x_out[i] = x_start[i] + h * v_half[i];
-
-			// 3. Compute new acceleration at x_{n+1}
-			Vector<Real> x_next = x_out;
-			for (int i = 0; i < half_n; ++i)
-				x_next[half_n + i] = v_half[i]; // temporary velocities for acceleration calculation
-
-			Vector<Real> dxdt_next(n);
-			odeSystem.derivs(t + h, x_next, dxdt_next);
-
-			// 4. Update velocities: v_{n+1} = v_{n+1/2} + (h/2) * a(x_{n+1})
-			for (int i = 0; i < half_n; ++i)
-				x_out[half_n + i] = v_half[i] + 0.5 * h * dxdt_next[half_n + i];
-
-			// No error estimate for Leapfrog
-			for (int i = 0; i < n; ++i)
-				x_err_out[i] = 0.0;
-		}
-	};
+	// Compatibility name for synchronized kick-drift-kick Velocity Verlet.
+	// This is not a staggered-state Leapfrog API; it returns q and v at the same time.
+	class Leapfrog_StepCalculator : public VelocityVerlet_StepCalculator {};
 
 	// For a given ODESystem, of dimension n, and given initial values for the variables x_start[0..n-1]
 	// and their derivatives dxdt[0..n-1] known at t, uses the Midpoint method to advance the solution
@@ -199,9 +160,9 @@ namespace MML {
 			Vector<Real> dx_mid(n);
 
 			for (i = 0; i < n; i++)
-				x_mid[i] = x_start[i] + 0.5 * h * dxdt[i];
+				x_mid[i] = x_start[i] + MML::Real(0.5) * h * dxdt[i];
 
-			odeSystem.derivs(t + 0.5 * h, x_mid, dx_mid);
+			odeSystem.derivs(t + MML::Real(0.5) * h, x_mid, dx_mid);
 			
       for (i = 0; i < n; i++)
 				x_out[i] = x_start[i] + h * dx_mid[i];
@@ -224,8 +185,8 @@ namespace MML {
 			Vector<Real> dx_mid(n), dx_temp(n), x_temp(n);
 
 			Real xh, hh, h6;
-			hh = h * 0.5;
-			h6 = h / 6.0;
+			hh = h * MML::Real(0.5);
+			h6 = h / MML::Real(6.0);
 			xh = t + hh;
 
 			for (i = 0; i < n; i++) // First step
@@ -246,7 +207,7 @@ namespace MML {
 			odeSystem.derivs(t + h, x_temp, dx_temp); // Fourth step
 
 			for (i = 0; i < n; i++)
-				x_out[i] = x_start[i] + h6 * (dxdt[i] + dx_temp[i] + 2.0 * dx_mid[i]);
+				x_out[i] = x_start[i] + h6 * (dxdt[i] + dx_temp[i] + MML::Real(2.0) * dx_mid[i]);
 
 			// No error estimate
 			for (i = 0; i < n; i++)

@@ -27,17 +27,6 @@ if(WIN32)
         "${MKL_LIB_DIR}/mkl_sequential.lib"
         "${MKL_LIB_DIR}/mkl_core.lib"
     )
-    
-    # Copy MKL DLLs to output directory
-    set(MKL_BIN_DIR "C:/Program Files (x86)/Intel/oneAPI/mkl/latest/bin")
-    add_custom_command(TARGET MKL_DemoApp POST_BUILD
-        COMMAND ${CMAKE_COMMAND} -E copy_if_different
-            "${MKL_BIN_DIR}/mkl_intel_thread.2.dll"
-            "${MKL_BIN_DIR}/mkl_core.2.dll"
-            "${MKL_BIN_DIR}/mkl_sequential.2.dll"
-            $<TARGET_FILE_DIR:MKL_DemoApp>
-        COMMAND_EXPAND_LISTS
-    )
 else()
     # Linux: Intel oneAPI installed to /opt/intel
     set(MKL_ROOT "/opt/intel/oneapi/mkl/latest")

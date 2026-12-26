@@ -117,10 +117,15 @@ namespace MML::Optimization {
 	///                      Line Minimization                              ///
 	///////////////////////////////////////////////////////////////////////////
 	/**
-     * @brief Line minimization helper for N-dimensional optimization
+     * @brief Exact line minimization helper for N-dimensional direction-set methods (Powell, CG)
      * 
-     * Given a point p and direction xi, finds the minimum along the line
-     * p + t*xi using Brent's method, then updates p and xi.
+     * Given a point p and direction xi, finds the minimum of f along the line p + t*xi with
+     * Brent's one-dimensional method (bracketing + parabolic interpolation), then updates p and xi.
+     *
+     * This is an *exact* line minimization, not an inexact Wolfe/Armijo line search: it spends
+     * O(10-30) function evaluations to locate the 1-D minimum to tolerance. That is what Powell's
+     * direction-set method and nonlinear CG need; quasi-Newton methods (BFGS) that only require
+     * sufficient-decrease/curvature conditions are better served by a backtracking search.
      */
 	class LineMinimizer {
 	public:
@@ -131,6 +136,9 @@ namespace MML::Optimization {
          * @param p Current point (updated to minimum along line)
          * @param xi Search direction (updated to displacement vector)
          * @return Function value at minimum
+         * @throws MultidimOptimizationError if no bracket can be found along the line or the
+         *         one-dimensional minimization does not converge; NumericInputError propagates
+         *         from the scalar minimizer when the objective returns a nonfinite value.
          */
 		template<int N>
 		static Real Minimize(const IScalarFunction<N>& func, VectorN<Real, N>& p, VectorN<Real, N>& xi, Real tol = PrecisionValues<Real>::OptimizationTolerance) {
@@ -140,11 +148,16 @@ namespace MML::Optimization {
 			auto bracket = Minimization::BracketMinimum(f1dim, 0.0, 1.0);
 			if (!bracket.valid) {
 				// Try with different initial interval
-				bracket = Minimization::BracketMinimum(f1dim, 0.0, 0.1);
+				bracket = Minimization::BracketMinimum(f1dim, MML::Real(0.0), MML::Real(0.1));
 			}
+			if (!bracket.valid)
+				throw MultidimOptimizationError("LineMinimizer: could not bracket a minimum along the search direction");
 
 			// Find minimum using Brent's method
 			auto result = Minimization::BrentMinimize(f1dim, bracket, tol);
+			if (!result.converged)
+				throw MultidimOptimizationError("LineMinimizer: Brent line minimization did not converge ("
+					+ result.error_message + ")");
 			Real xmin = result.xmin;
 
 			// Update p and xi

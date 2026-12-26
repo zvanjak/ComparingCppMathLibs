@@ -50,9 +50,9 @@ void mml_integration()
         SquareFunction func;
         Real expected = 1.0 / 3.0;
         
-        auto trapResult = IntegrateTrap(func, 0.0, 1.0);
-        auto simpResult = IntegrateSimpson(func, 0.0, 1.0);
-        auto rombResult = IntegrateRomberg(func, 0.0, 1.0);
+        auto trapResult = IntegrateTrapCore(func, 0.0, 1.0);
+        auto simpResult = IntegrateSimpsonCore(func, 0.0, 1.0);
+        auto rombResult = IntegrateRombergCore(func, 0.0, 1.0);
         
         std::cout << "\nTrapezoidal: " << trapResult.value 
                   << " (error: " << std::scientific << (trapResult.value - expected) 
@@ -76,9 +76,9 @@ void mml_integration()
         SinFunction func;
         Real expected = 2.0;
         
-        auto trapResult = IntegrateTrap(func, 0.0, MML::Constants::PI);
-        auto simpResult = IntegrateSimpson(func, 0.0, MML::Constants::PI);
-        auto rombResult = IntegrateRomberg(func, 0.0, MML::Constants::PI);
+        auto trapResult = IntegrateTrapCore(func, 0.0, MML::Constants::PI);
+        auto simpResult = IntegrateSimpsonCore(func, 0.0, MML::Constants::PI);
+        auto rombResult = IntegrateRombergCore(func, 0.0, MML::Constants::PI);
         
         std::cout << "\nTrapezoidal: " << trapResult.value 
                   << " (error: " << std::scientific << (trapResult.value - expected)
@@ -102,9 +102,9 @@ void mml_integration()
         
         GaussianFunction func;
         
-        auto trapResult = IntegrateTrap(func, 0.0, 1.0);
-        auto simpResult = IntegrateSimpson(func, 0.0, 1.0);
-        auto rombResult = IntegrateRomberg(func, 0.0, 1.0);
+        auto trapResult = IntegrateTrapCore(func, 0.0, 1.0);
+        auto simpResult = IntegrateSimpsonCore(func, 0.0, 1.0);
+        auto rombResult = IntegrateRombergCore(func, 0.0, 1.0);
         
         std::cout << "\nTrapezoidal: " << trapResult.value 
                   << " (error: " << std::scientific << (trapResult.value - expected)

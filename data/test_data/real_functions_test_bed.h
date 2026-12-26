@@ -17,6 +17,17 @@ using namespace MML::Functions;
 
 namespace MML::TestBeds
 {
+    //==================================================================================================================
+    // SIOF-SAFE IMPLEMENTATION: _listFuncReal
+    //==================================================================================================================
+    template<class... IntervalTypes>
+    inline Interval* MakeCompositeInterval(const IntervalTypes&... intervals)
+    {
+        auto* result = new Interval();
+        (result->AddInterval(intervals), ...);
+        return result;
+    }
+
     /*******************************************************************************************************************
      * FUNCTION CATEGORY ENUMERATION
      *******************************************************************************************************************/
@@ -391,21 +402,21 @@ namespace MML::TestBeds
                         [](Real x) { return -x / (Real) pow(x*x + 1, 1.5);}, "-x / (x*x + 1)^3/2",
                         [](Real x) { return (2*x*x + 1) / (Real) pow(x*x + 1, 3.2);}, "(2*x*x + 1) / (x*x + 1)^5/2",
                         [](Real x) { return x*asinh(x) - sqrt(x*x + 1);}, "x*asinh(x) - sqrt(x*x + 1)"},
-                {"Acosh", new Interval({ new NegInfToOpenInterval(-1.0), 
-                                         new OpenToInfInterval(1.0) } ),
-                          new Interval({ new ClosedOpenInterval(-100.0, -1.0), 
-                                         new OpenClosedInterval(1.0, 100.0) } ),                        
+                {"Acosh", MakeCompositeInterval( NegInfToOpenInterval(-1.0), 
+                                         OpenToInfInterval(1.0) ),
+                          MakeCompositeInterval( ClosedOpenInterval(-100.0, -1.0), 
+                                         OpenClosedInterval(1.0, 100.0) ),                        
                         [](Real x) { return acosh(x);}, "", 
                         [](Real x) { return 1 / ( sqrt(x - 1) * sqrt(x + 1) );}, "1.0 / ( sqrt(x - 1) * sqrt(x + 1) )",
                         [](Real x) { return -x / (Real) ( pow(x - 1, 1.5) * pow(x + 1, 1.5) );}, "-x / ( (x - 1)^3/2 * (x + 1)^3/2 )",
                         [](Real x) { return (2*x*x + 1) / (Real) ( pow(x - 1, 2.5) * pow(x + 1, 2.5) );}, "(2*x^2 + 1) / ( (x - 1)^5/2 * (x + 1)^5/2 )",
                         [](Real x) { return x*acosh(x) - sqrt(x-1) * sqrt(x+1);}, "x*acosh(x) - sqrt(x-1) * sqrt(x+1)"},
-                {"Atanh", new Interval({ new NegInfToOpenInterval(-1.0), 
-                                          new OpenInterval(-1.0, 1.0),
-                                          new OpenToInfInterval(1.0) } ),
-                          new Interval({ new ClosedOpenInterval(-100.0, -1.0), 
-                                          new OpenInterval(-1.0, 1.0),
-                                          new OpenClosedInterval(1.0, 100.0) } ),
+                {"Atanh", MakeCompositeInterval( NegInfToOpenInterval(-1.0), 
+                                          OpenInterval(-1.0, 1.0),
+                                          OpenToInfInterval(1.0) ),
+                          MakeCompositeInterval( ClosedOpenInterval(-100.0, -1.0), 
+                                          OpenInterval(-1.0, 1.0),
+                                          OpenClosedInterval(1.0, 100.0) ),
                         [](Real x) { return atanh(x);}, "", 
                         [](Real x) { return 1 / (1 - x*x);}, "1.0 / (1 - x^2)",
                         [](Real x) { return 2*x / (Real) pow(1 - x*x, 2);}, "2*x / (1 - x^2)^2)",

@@ -13,6 +13,7 @@
 #include <mml/base/ODESystem.h>
 #include <mml/base/InterpolatedFunction.h>
 #include <mml/core/LinAlgEqSolvers.h>
+#include <mml/algorithms/MatrixAlg/MatrixInversion.h>
 #include <mml/algorithms/EigenSystemSolvers.h>
 #include <mml/algorithms/RootFinding.h>
 #include <mml/algorithms/ODESolvers.h>
@@ -399,7 +400,7 @@ void run_mml_benchmarks(BenchmarkSuite& suite) {
 		Matrix<double> A = random_spd_matrix(INV_N);
 		Matrix<double> inv;
 
-		double time = benchmark([&]() { inv = A.inverse(); }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
+		double time = benchmark([&]() { inv = MatrixAlg::Inverse(A); }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
 
 		suite.add_result(BenchCategory::SOLVERS, "MML", "Inverse", time);
 	}

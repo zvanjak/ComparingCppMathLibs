@@ -30,7 +30,7 @@ namespace CompGeometry {
 	///          additional algorithms like ray-triangle intersection.
 	class Intersections {
 	private:
-		static constexpr Real EPSILON = Constants::GEOMETRY_EPSILON;
+		static constexpr Real EPSILON = Precision::GeometryEpsilon;
 
 	public:
 		// ========================================================================
@@ -134,7 +134,7 @@ namespace CompGeometry {
 				if (std::abs(det) < EPSILON) return result;
 			}
 
-			Real invDet = 1.0 / det;
+			Real invDet = MML::Real(1.0) / det;
 			Vector3Cartesian tvec(v0, rayOrigin);
 
 			Real u = ScalarProduct(tvec, pvec) * invDet;

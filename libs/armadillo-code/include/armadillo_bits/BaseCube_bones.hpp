@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 // 
-// Copyright 2008-2016 Conrad Sanderson (http://conradsanderson.id.au)
+// Copyright 2008-2016 Conrad Sanderson (https://conradsanderson.id.au)
 // Copyright 2008-2016 National ICT Australia (NICTA)
 // 
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
 // You may obtain a copy of the License at
-// http://www.apache.org/licenses/LICENSE-2.0
+// https://www.apache.org/licenses/LICENSE-2.0
 // 
 // Unless required by applicable law or agreed to in writing, software
 // distributed under the License is distributed on an "AS IS" BASIS,
@@ -52,6 +52,10 @@ struct BaseCube
   : public BaseCube_eval<elem_type, derived, is_Cube<derived>::value>::result
   {
   arma_inline const derived& get_ref() const;
+  
+  arma_warn_unused inline const OpCube<derived,op_htrans>  t() const;
+  arma_warn_unused inline const OpCube<derived,op_htrans> ht() const;
+  arma_warn_unused inline const OpCube<derived,op_strans> st() const;
   
   arma_cold inline void print(                           const std::string extra_text = "") const;
   arma_cold inline void print(std::ostream& user_stream, const std::string extra_text = "") const;

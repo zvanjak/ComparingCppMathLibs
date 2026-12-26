@@ -1,0 +1,14 @@
+name: docs-env
+channels:
+  - conda-forge
+  - nodefaults
+dependencies:
+  - sphinx
+  - sphinx-design
+  - sphinx-copybutton
+  - sphinxcontrib-bibtex
+  - six
+  - pydata-sphinx-theme
+  - doxygen
+  - breathe
+  - docutils

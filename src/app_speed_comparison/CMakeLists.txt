@@ -71,7 +71,9 @@ target_link_libraries(SpeedComparison PRIVATE GSL::gsl GSL::gslcblas)
 # ==========================================================================
 # Boost - uBLAS (header-only)
 # ==========================================================================
-find_package(Boost REQUIRED)
+if(NOT TARGET Boost::boost)
+    find_package(Boost REQUIRED)
+endif()
 target_link_libraries(SpeedComparison PRIVATE Boost::boost)
 
 # ==========================================================================
@@ -129,17 +131,6 @@ if(WIN32)
         "${MKL_LIB_DIR}/mkl_intel_lp64.lib"
         "${MKL_LIB_DIR}/mkl_sequential.lib"
         "${MKL_LIB_DIR}/mkl_core.lib"
-    )
-    
-    # Copy MKL DLLs to output directory
-    set(MKL_BIN_DIR "C:/Program Files (x86)/Intel/oneAPI/mkl/latest/bin")
-    add_custom_command(TARGET SpeedComparison POST_BUILD
-        COMMAND ${CMAKE_COMMAND} -E copy_if_different
-            "${MKL_BIN_DIR}/mkl_intel_thread.2.dll"
-            "${MKL_BIN_DIR}/mkl_core.2.dll"
-            "${MKL_BIN_DIR}/mkl_sequential.2.dll"
-            $<TARGET_FILE_DIR:SpeedComparison>
-        COMMAND_EXPAND_LISTS
     )
 else()
     # Linux: Intel oneAPI installed to /opt/intel

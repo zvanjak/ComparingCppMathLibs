@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 // 
-// Copyright 2008-2016 Conrad Sanderson (http://conradsanderson.id.au)
+// Copyright 2008-2016 Conrad Sanderson (https://conradsanderson.id.au)
 // Copyright 2008-2016 National ICT Australia (NICTA)
 // 
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
 // You may obtain a copy of the License at
-// http://www.apache.org/licenses/LICENSE-2.0
+// https://www.apache.org/licenses/LICENSE-2.0
 // 
 // Unless required by applicable law or agreed to in writing, software
 // distributed under the License is distributed on an "AS IS" BASIS,
@@ -25,7 +25,7 @@
 template<typename T1>
 inline
 uword
-op_find::helper
+op_find_generic::helper
   (
   Mat<uword>& indices,
   const Base<typename T1::elem_type, T1>& X
@@ -77,7 +77,7 @@ op_find::helper
 template<typename T1, typename op_type>
 inline
 uword
-op_find::helper
+op_find_generic::helper
   (
   Mat<uword>& indices,
   const mtOp<uword, T1, op_type>& X,
@@ -209,7 +209,7 @@ op_find::helper
 template<typename T1, typename op_type>
 inline
 uword
-op_find::helper
+op_find_generic::helper
   (
   Mat<uword>& indices,
   const mtOp<uword, T1, op_type>& X,
@@ -290,7 +290,7 @@ op_find::helper
 template<typename T1, typename T2, typename glue_type>
 inline
 uword
-op_find::helper
+op_find_generic::helper
   (
   Mat<uword>& indices,
   const mtGlue<uword, T1, T2, glue_type>& X,
@@ -386,7 +386,7 @@ op_find::helper
 template<typename T1, typename T2, typename glue_type>
 inline
 uword
-op_find::helper
+op_find_generic::helper
   (
   Mat<uword>& indices,
   const mtGlue<uword, T1, T2, glue_type>& X,
@@ -461,7 +461,7 @@ op_find::helper
 template<typename T1>
 inline
 void
-op_find::apply(Mat<uword>& out, const mtOp<uword, T1, op_find>& X)
+op_find_generic::apply(Mat<uword>& out, const mtOp<uword, T1, op_find_generic>& X)
   {
   arma_debug_sigprint();
   
@@ -469,7 +469,7 @@ op_find::apply(Mat<uword>& out, const mtOp<uword, T1, op_find>& X)
   const uword type = X.aux_uword_b;
   
   Mat<uword> indices;
-  const uword n_nz = op_find::helper(indices, X.m);
+  const uword n_nz = op_find_generic::helper(indices, X.m);
   
   if(n_nz > 0)
     {
@@ -497,12 +497,12 @@ op_find::apply(Mat<uword>& out, const mtOp<uword, T1, op_find>& X)
 template<typename T1>
 inline
 void
-op_find_simple::apply(Mat<uword>& out, const mtOp<uword, T1, op_find_simple>& X)
+op_find_default::apply(Mat<uword>& out, const mtOp<uword, T1, op_find_default>& X)
   {
   arma_debug_sigprint();
   
   Mat<uword> indices;
-  const uword n_nz = op_find::helper(indices, X.m);
+  const uword n_nz = op_find_generic::helper(indices, X.m);
   
   out.steal_mem_col(indices, n_nz);
   }
@@ -585,7 +585,7 @@ op_find_nonfinite::apply(Mat<uword>& out, const mtOp<uword, T1, op_find_nonfinit
     
     for(uword i=0; i<n_elem; ++i)
       {
-      if( arma_isfinite(Pea[i]) == false )  { indices_mem[count] = i; count++; }
+      if( arma_isnonfinite(Pea[i]) )  { indices_mem[count] = i; count++; }
       }
     }
   else
@@ -598,7 +598,7 @@ op_find_nonfinite::apply(Mat<uword>& out, const mtOp<uword, T1, op_find_nonfinit
     for(uword col=0; col<n_cols; ++col)
     for(uword row=0; row<n_rows; ++row)
       {
-      if( arma_isfinite(P.at(row,col)) == false )  { indices_mem[count] = i; count++; }
+      if( arma_isnonfinite(P.at(row,col)) )  { indices_mem[count] = i; count++; }
       
       i++;
       }
@@ -649,6 +649,54 @@ op_find_nan::apply(Mat<uword>& out, const mtOp<uword, T1, op_find_nan>& X)
       if( arma_isnan(P.at(row,col)) )  { indices_mem[count] = i; count++; }
       
       i++;
+      }
+    }
+  
+  out.steal_mem_col(indices, count);
+  }
+
+
+
+template<typename T1>
+inline
+void
+op_find_nonnan::apply(Mat<uword>& out, const mtOp<uword, T1, op_find_nonnan>& X)
+  {
+  arma_debug_sigprint();
+  
+  if(arma_config::fast_math_warn)  { arma_warn(1, "find_nonnan(): detection of non-finite values is not reliable in fast math mode"); }
+  
+  const Proxy<T1> P(X.m);
+  
+  const uword n_elem = P.get_n_elem();
+  
+  Mat<uword> indices(n_elem, 1, arma_nozeros_indicator());
+  
+  uword* indices_mem = indices.memptr();
+  uword  count       = 0;
+  
+  if(Proxy<T1>::use_at == false)
+    {
+    const typename Proxy<T1>::ea_type Pea = P.get_ea();
+    
+    for(uword i=0; i < n_elem; ++i)
+      {
+      if( arma_isnan(Pea[i]) == false )  { indices_mem[count] = i; ++count; }
+      }
+    }
+  else
+    {
+    const uword n_rows = P.get_n_rows();
+    const uword n_cols = P.get_n_cols();
+    
+    uword i = 0;
+    
+    for(uword col=0; col < n_cols; ++col)
+    for(uword row=0; row < n_rows; ++row)
+      {
+      if( arma_isnan(P.at(row,col)) == false )  { indices_mem[count] = i; ++count; }
+      
+      ++i;
       }
     }
   

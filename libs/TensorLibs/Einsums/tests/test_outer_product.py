@@ -1,50 +1,104 @@
+# Copyright (c) The Einsums Developers. All rights reserved.
+# Licensed under the MIT License. See LICENSE.txt in the project root for license information.
+
 import pytest
 import einsums as ein
 import numpy as np
 
-pytestmark = pytest.mark.parametrize(["a", "b"], [(10, 10), pytest.param(1000, 1000, marks = pytest.mark.slow), (11, 13)])
+pytestmark = [
+    pytest.mark.parametrize(
+        ["a", "b"],
+        [(10, 10), pytest.param(1000, 1000, marks=pytest.mark.slow), (11, 13)],
+    ),
+    pytest.mark.parametrize(
+        ["dtype", "rel"],
+        [
+            (np.float64, 1e-6),
+            (np.complex128, 1e-6),
+        ],
+    ),
+    pytest.mark.parametrize(["array"], [("numpy",), ("einsums",)]),
+]
 
-def test_outer_prod(a, b) :
-    A = np.array([np.random.rand() for i in range(a)])
-    B = np.array([np.random.rand() for i in range(b)])
-    C = np.array([[0.0 for i in range(b)] for j in range(a)])
+
+def test_outer_prod(a, b, dtype, rel, array):
+    A = ein.utils.random_tensor_factory("A", [a], dtype, array)
+    B = ein.utils.random_tensor_factory("B", [b], dtype, array)
+    C = ein.utils.tensor_factory("C", [a, b], dtype, array)
 
     plan = ein.core.compile_plan("ij", "i", "j")
 
-    assert(type(plan) is ein.core.EinsumGerPlan)
+    assert type(plan) is ein.core.EinsumGerPlan
 
     plan.execute(0.0, C, 1.0, A, B)
 
     C_actual = np.outer(A, B)
 
-    for i in range(a) :
-        for j in range(b) :
-            assert(abs(C[i, j] - C_actual[i, j]) < 1e-6)
+    for i in range(a):
+        for j in range(b):
+            assert C[i, j] == pytest.approx(C_actual[i, j], rel=rel)
 
     # Test swapped
-    C = np.array([[0.0 for i in range(b)] for j in range(a)])
+    C = ein.utils.tensor_factory("C", [a, b], dtype, array)
 
     plan = ein.core.compile_plan("ij", "j", "i")
 
-    assert(type(plan) is ein.core.EinsumGerPlan)
+    assert type(plan) is ein.core.EinsumGerPlan
 
     plan.execute(0.0, C, 1.0, B, A)
 
     C_actual = np.outer(A, B)
 
-    for i in range(a) :
-        for j in range(b) :
-            assert(abs(C[i, j] - C_actual[i, j]) < 1e-6)
+    for i in range(a):
+        for j in range(b):
+            assert C[i, j] == pytest.approx(C_actual[i, j], rel=rel)
 
-@pytest.mark.skipif(not ein.core.gpu_enabled(), reason = "Einsums not built with GPU support!")
-def test_outer_prod_gpu_copy(a, b) :
-    A = np.array([np.random.rand() for i in range(a)])
-    B = np.array([np.random.rand() for i in range(b)])
-    C = np.array([[0.0 for i in range(b)] for j in range(a)])
+def test_outer_prod_list(a, b, dtype, rel, array):
+    A = [ein.utils.random_tensor_factory(f"A {i}", [a], dtype, array) for i in range(10)]
+    B = [ein.utils.random_tensor_factory(f"B {i}", [b], dtype, array) for i in range(10)]
+    C = [ein.utils.tensor_factory(f"C {i}", [a, b], dtype, array) for i in range(10)]
 
     plan = ein.core.compile_plan("ij", "i", "j")
 
-    assert(type(plan) is ein.core.EinsumGerPlan)
+    assert type(plan) is ein.core.EinsumGerPlan
+
+    plan.execute(0.0, C, 1.0, A, B)
+
+    C_actual = [np.outer(a, b) for a, b in zip(A, B)]
+
+    for item in range(10) :
+        for i in range(a):
+            for j in range(b):
+                assert C[item][i, j] == pytest.approx(C_actual[item][i, j], rel=rel)
+
+    # Test swapped
+    C = [ein.utils.tensor_factory(f"C {i}", [a, b], dtype, array) for i in range(10)]
+
+    plan = ein.core.compile_plan("ij", "j", "i")
+
+    assert type(plan) is ein.core.EinsumGerPlan
+
+    plan.execute(0.0, C, 1.0, B, A)
+
+    C_actual = [np.outer(a, b) for a, b in zip(A, B)]
+
+    for item in range(10) :
+        for i in range(a):
+            for j in range(b):
+                assert C[item][i, j] == pytest.approx(C_actual[item][i, j], rel=rel)
+
+
+@pytest.mark.skipif(
+    not ein.core.gpu_enabled(), reason="Einsums not built with GPU support!"
+)
+def test_outer_prod_gpu_copy(a, b, dtype, rel, array):
+    A = ein.utils.random_tensor_factory("A", [a], dtype, array)
+    B = ein.utils.random_tensor_factory("B", [b], dtype, array)
+    C = ein.utils.tensor_factory("C", [a, b], dtype, array)
+
+    plan = ein.core.compile_plan("ij", "i", "j")
+
+    assert type(plan) is ein.core.EinsumGerPlan
 
     A_view = ein.core.GPUView(A, ein.core.COPY)
     B_view = ein.core.GPUView(B, ein.core.COPY)
@@ -56,16 +110,16 @@ def test_outer_prod_gpu_copy(a, b) :
 
     C_actual = np.outer(A, B)
 
-    for i in range(a) :
-        for j in range(b) :
-            assert(abs(C[i, j] - C_actual[i, j]) < 1e-6)
+    for i in range(a):
+        for j in range(b):
+            assert C[i, j] == pytest.approx(C_actual[i, j], rel=rel)
 
     # Test swapped
-    C = np.array([[0.0 for i in range(b)] for j in range(a)])
+    C = ein.utils.tensor_factory("C", [a, b], dtype, array)
 
     plan = ein.core.compile_plan("ij", "j", "i")
 
-    assert(type(plan) is ein.core.EinsumGerPlan)
+    assert type(plan) is ein.core.EinsumGerPlan
 
     A_view = ein.core.GPUView(A, ein.core.COPY)
     B_view = ein.core.GPUView(B, ein.core.COPY)
@@ -77,19 +131,22 @@ def test_outer_prod_gpu_copy(a, b) :
 
     C_actual = np.outer(A, B)
 
-    for i in range(a) :
-        for j in range(b) :
-            assert(abs(C[i, j] - C_actual[i, j]) < 1e-6)
+    for i in range(a):
+        for j in range(b):
+            assert C[i, j] == pytest.approx(C_actual[i, j], rel=rel)
 
-@pytest.mark.skipif(not ein.core.gpu_enabled(), reason = "Einsums not built with GPU support!")
-def test_outer_prod_gpu_map(a, b) :
-    A = np.array([np.random.rand() for i in range(a)])
-    B = np.array([np.random.rand() for i in range(b)])
-    C = np.array([[0.0 for i in range(b)] for j in range(a)])
+
+@pytest.mark.skipif(
+    not ein.core.gpu_enabled(), reason="Einsums not built with GPU support!"
+)
+def test_outer_prod_gpu_map(a, b, dtype, rel, array):
+    A = ein.utils.random_tensor_factory("A", [a], dtype, array)
+    B = ein.utils.random_tensor_factory("B", [b], dtype, array)
+    C = ein.utils.tensor_factory("C", [a, b], dtype, array)
 
     plan = ein.core.compile_plan("ij", "i", "j")
 
-    assert(type(plan) is ein.core.EinsumGerPlan)
+    assert type(plan) is ein.core.EinsumGerPlan
 
     A_view = ein.core.GPUView(A, ein.core.MAP)
     B_view = ein.core.GPUView(B, ein.core.MAP)
@@ -99,16 +156,16 @@ def test_outer_prod_gpu_map(a, b) :
 
     C_actual = np.outer(A, B)
 
-    for i in range(a) :
-        for j in range(b) :
-            assert(abs(C[i, j] - C_actual[i, j]) < 1e-6)
+    for i in range(a):
+        for j in range(b):
+            assert C[i, j] == pytest.approx(C_actual[i, j], rel=rel)
 
     # Test swapped
-    C = np.array([[0.0 for i in range(b)] for j in range(a)])
+    C = ein.utils.tensor_factory("C", [a, b], dtype, array)
 
     plan = ein.core.compile_plan("ij", "j", "i")
 
-    assert(type(plan) is ein.core.EinsumGerPlan)
+    assert type(plan) is ein.core.EinsumGerPlan
 
     A_view = ein.core.GPUView(A, ein.core.MAP)
     B_view = ein.core.GPUView(B, ein.core.MAP)
@@ -118,6 +175,6 @@ def test_outer_prod_gpu_map(a, b) :
 
     C_actual = np.outer(A, B)
 
-    for i in range(a) :
-        for j in range(b) :
-            assert(abs(C[i, j] - C_actual[i, j]) < 1e-6)
+    for i in range(a):
+        for j in range(b):
+            assert C[i, j] == pytest.approx(C_actual[i, j], rel=rel)

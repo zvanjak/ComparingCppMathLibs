@@ -20,8 +20,8 @@ namespace Convert {
 
 // Convert raw array to MML::Matrix
 template<size_t N>
-inline MML::Matrix<Real> toMMLMatrix(size_t rows, size_t cols, const std::array<double, N>& data) {
-    MML::Matrix<Real> mat(rows, cols);
+inline MML::Matrix<MML::Real> toMMLMatrix(size_t rows, size_t cols, const std::array<double, N>& data) {
+    MML::Matrix<MML::Real> mat(rows, cols);
     for (size_t i = 0; i < rows; ++i) {
         for (size_t j = 0; j < cols; ++j) {
             mat(i, j) = data[i * cols + j];
@@ -32,8 +32,8 @@ inline MML::Matrix<Real> toMMLMatrix(size_t rows, size_t cols, const std::array<
 
 // Convert raw array to MML::Vector
 template<size_t N>
-inline MML::Vector<Real> toMMLVector(const std::array<double, N>& data) {
-    MML::Vector<Real> vec(N);
+inline MML::Vector<MML::Real> toMMLVector(const std::array<double, N>& data) {
+    MML::Vector<MML::Real> vec(N);
     for (size_t i = 0; i < N; ++i) {
         vec[i] = data[i];
     }
@@ -55,15 +55,15 @@ inline MML::Vector<Complex> toMMLVectorComplex(const std::array<Complex, N>& dat
 /***********************************************************************************************/
 
 namespace Mat3x3 {
-    inline MML::Matrix<Real> matrix() {
+    inline MML::Matrix<MML::Real> matrix() {
         return toMMLMatrix(TestData::Mat3x3::rows, TestData::Mat3x3::cols, TestData::Mat3x3::data);
     }
     
-    inline MML::Vector<Real> rhs0() {
+    inline MML::Vector<MML::Real> rhs0() {
         return toMMLVector(TestData::Mat3x3::rhs0);
     }
     
-    inline MML::Vector<Real> rhs0_solution() {
+    inline MML::Vector<MML::Real> rhs0_solution() {
         return toMMLVector(TestData::Mat3x3::rhs0_sol);
     }
     
@@ -71,19 +71,19 @@ namespace Mat3x3 {
         return toMMLVectorComplex(TestData::Mat3x3::eigen_values);
     }
     
-    inline MML::Vector<Real> singular_values() {
+    inline MML::Vector<MML::Real> singular_values() {
         return toMMLVector(TestData::Mat3x3::singular_values);
     }
 }
 
 namespace Mat4x4 {
-    inline MML::Matrix<Real> hilbert() {
+    inline MML::Matrix<MML::Real> hilbert() {
         return toMMLMatrix(TestData::Mat4x4::rows, TestData::Mat4x4::cols, TestData::Mat4x4::hilbert);
     }
 }
 
 namespace Mat5x5 {
-    inline MML::Matrix<Real> spd() {
+    inline MML::Matrix<MML::Real> spd() {
         return toMMLMatrix(TestData::Mat5x5::rows, TestData::Mat5x5::cols, TestData::Mat5x5::spd);
     }
 }

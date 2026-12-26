@@ -83,7 +83,7 @@ void Demo_MML_Matrix_Creation()
     for (int i = 0; i < 3; ++i) {
         std::cout << "    [";
         for (int j = 0; j < 3; ++j)
-            std::cout << std::setw(6) << mat3x3_fixed(i, j);
+            std::cout << std::fixed << std::setprecision(2) << std::setw(6) << mat3x3_fixed(i, j);
         std::cout << " ]" << std::endl;
     }
     
@@ -198,7 +198,7 @@ void Demo_MML_Matrix_Inverse()
     std::cout << "A = " << std::endl;
     PrintMatrix(A, std::cout, 10, 4);
     
-    Matrix<double> A_inv = A.inverse();
+    Matrix<double> A_inv = MatrixAlg::Inverse(A);
     std::cout << "\nA^(-1) = " << std::endl;
     PrintMatrix(A_inv, std::cout, 10, 4);
     

@@ -301,6 +301,9 @@ ifeq ($(INSTALL_HH),yes)
 HEADERS_TO_INSTALL += $(wildcard $(VEND_CPP_PATH)/*.hh)
 endif
 
+# Determine that paths of the installed header files
+HEADERS_INSTALLED := $(foreach hdr,$(HEADERS_TO_INSTALL),$(MK_INCL_DIR_INST)/$(notdir $(hdr)))
+
 # Define a list of so-called helper headers to install. These helper headers
 # are very simple headers that go one directory up from INCDIR/blis (which
 # by default is PREFIX/include/blis, where PREFIX is the install prefix). The
@@ -491,7 +494,7 @@ UNINSTALL_OLD_SYML    += $(wildcard $(INSTALL_LIBDIR)/$(LIBBLIS)-*.$(SHLIB_EXT))
 # This shell command grabs all files named "*.h" that are not blis.h or cblas.h
 # in the installation directory. We consider this set of headers to be "old" and
 # eligible for removal upon running of the uninstall-old-headers target.
-UNINSTALL_OLD_HEADERS := $(filter-out $(BLIS_H),$(filter-out $(CBLAS_H),$(wildcard $(INSTALL_INCDIR)/blis/*.h)))
+UNINSTALL_OLD_HEADERS := $(filter-out %/$(BLIS_H),$(filter-out %/$(CBLAS_H),$(wildcard $(INSTALL_INCDIR)/blis/*.h)))
 
 endif # IS_CONFIGURED
 
@@ -973,64 +976,46 @@ else
 	@$(LINKER) $(MK_TESTSUITE_OBJS) $(LIBBLIS_LINK) $(LDFLAGS) -o $@
 endif
 
-# A rule to run the testsuite using the normal input.* files.
-testsuite-run: testsuite-bin
+# Template rule for running the testsuite with given input files.
+define make-run-testsuite-rule
+$(1): testsuite-bin
+ifeq ($(ENABLE_TEST_OUTPUT),yes)
 ifeq ($(ENABLE_VERBOSE),yes)
-	$(TESTSUITE_WRAPPER) ./$(TESTSUITE_BIN) -g $(TESTSUITE_CONF_GEN_PATH) \
-	                   -o $(TESTSUITE_CONF_OPS_PATH) \
+	$(TESTSUITE_WRAPPER) ./$(TESTSUITE_BIN) -g $(2) -o $(3) \
+	                    | tee $(TESTSUITE_OUT_FILE)
+
+else
+	@echo "Running $(TESTSUITE_BIN) with output echoed and redirected to '$(TESTSUITE_OUT_FILE)'"
+	@$(TESTSUITE_WRAPPER) ./$(TESTSUITE_BIN) -g $(2) -o $(3) \
+	                     | tee $(TESTSUITE_OUT_FILE)
+endif
+else
+ifeq ($(ENABLE_VERBOSE),yes)
+	$(TESTSUITE_WRAPPER) ./$(TESTSUITE_BIN) -g $(2) -o $(3) \
 	                    > $(TESTSUITE_OUT_FILE)
 
 else
 	@echo "Running $(TESTSUITE_BIN) with output redirected to '$(TESTSUITE_OUT_FILE)'"
-	@$(TESTSUITE_WRAPPER) ./$(TESTSUITE_BIN) -g $(TESTSUITE_CONF_GEN_PATH) \
-	                    -o $(TESTSUITE_CONF_OPS_PATH) \
+	@$(TESTSUITE_WRAPPER) ./$(TESTSUITE_BIN) -g $(2) -o $(3) \
 	                     > $(TESTSUITE_OUT_FILE)
 endif
+endif
+endef
+
+# A rule to run the testsuite using the normal input.* files.
+$(eval $(call make-run-testsuite-rule, testsuite-run, $(TESTSUITE_CONF_GEN_PATH), $(TESTSUITE_CONF_OPS_PATH)))
 
 # A rule to run the testsuite using the input.*.fast files, which
 # run a set of tests designed to finish much more quickly.
-testsuite-run-fast: testsuite-bin
-ifeq ($(ENABLE_VERBOSE),yes)
-	$(TESTSUITE_WRAPPER) ./$(TESTSUITE_BIN) -g $(TESTSUITE_FAST_GEN_PATH) \
-	                   -o $(TESTSUITE_FAST_OPS_PATH) \
-	                    > $(TESTSUITE_OUT_FILE)
-
-else
-	@echo "Running $(TESTSUITE_BIN) (fast) with output redirected to '$(TESTSUITE_OUT_FILE)'"
-	@$(TESTSUITE_WRAPPER) ./$(TESTSUITE_BIN) -g $(TESTSUITE_FAST_GEN_PATH) \
-	                    -o $(TESTSUITE_FAST_OPS_PATH) \
-	                     > $(TESTSUITE_OUT_FILE)
-endif
+$(eval $(call make-run-testsuite-rule, testsuite-run-fast, $(TESTSUITE_FAST_GEN_PATH), $(TESTSUITE_FAST_OPS_PATH)))
 
 # A rule to run the testsuite using the input.*.md files, which
 # run a set of tests designed to only exercise mixed-datatype gemm.
-testsuite-run-md: testsuite-bin
-ifeq ($(ENABLE_VERBOSE),yes)
-	$(TESTSUITE_WRAPPER) ./$(TESTSUITE_BIN) -g $(TESTSUITE_MIXD_GEN_PATH) \
-	                   -o $(TESTSUITE_MIXD_OPS_PATH) \
-	                    > $(TESTSUITE_OUT_FILE)
-
-else
-	@echo "Running $(TESTSUITE_BIN) (mixed dt) with output redirected to '$(TESTSUITE_OUT_FILE)'"
-	@$(TESTSUITE_WRAPPER) ./$(TESTSUITE_BIN) -g $(TESTSUITE_MIXD_GEN_PATH) \
-	                    -o $(TESTSUITE_MIXD_OPS_PATH) \
-	                     > $(TESTSUITE_OUT_FILE)
-endif
+$(eval $(call make-run-testsuite-rule, testsuite-run-md, $(TESTSUITE_MIXD_GEN_PATH), $(TESTSUITE_MIXD_OPS_PATH)))
 
 # A rule to run the testsuite using the input.*.salt files, which
 # simulates application-level threading across operation tests.
-testsuite-run-salt: testsuite-bin
-ifeq ($(ENABLE_VERBOSE),yes)
-	$(TESTSUITE_WRAPPER) ./$(TESTSUITE_BIN) -g $(TESTSUITE_SALT_GEN_PATH) \
-	                   -o $(TESTSUITE_SALT_OPS_PATH) \
-	                    > $(TESTSUITE_OUT_FILE)
-
-else
-	@echo "Running $(TESTSUITE_BIN) (salt) with output redirected to '$(TESTSUITE_OUT_FILE)'"
-	@$(TESTSUITE_WRAPPER) ./$(TESTSUITE_BIN) -g $(TESTSUITE_SALT_GEN_PATH) \
-	                    -o $(TESTSUITE_SALT_OPS_PATH) \
-	                     > $(TESTSUITE_OUT_FILE)
-endif
+$(eval $(call make-run-testsuite-rule, testsuite-run-salt, $(TESTSUITE_SALT_GEN_PATH), $(TESTSUITE_SALT_OPS_PATH)))
 
 # Check the results of the BLIS testsuite.
 checkblis: testsuite-run
@@ -1079,17 +1064,27 @@ endif
 
 # --- Install header rules ---
 
-install-headers: check-env $(MK_INCL_DIR_INST) install-helper-headers
+install-headers: check-env $(HEADERS_INSTALLED) install-helper-headers
 
 # Rule for installing main headers.
-$(MK_INCL_DIR_INST): $(HEADERS_TO_INSTALL) $(CONFIG_MK_FILE)
+$(MK_INCL_DIR_INST)/%.h: $(BASE_INC_PATH)/%.h $(CONFIG_MK_FILE)
 ifeq ($(ENABLE_VERBOSE),yes)
-	$(MKDIR) $(@)
-	$(INSTALL) -m 0644 $(HEADERS_TO_INSTALL) $(@)
+	$(MKDIR) $(dir $(@))
+	$(INSTALL) -m 0644 $(<) $(dir $(@))
 else
-	@$(MKDIR) $(@)
-	@echo "Installing $(notdir $(HEADERS_TO_INSTALL)) into $(@)/"
-	@$(INSTALL) -m 0644 $(HEADERS_TO_INSTALL) $(@)
+	@$(MKDIR) $(dir $(@))
+	@echo "Installing $(notdir $(<)) into $(dir $(@))/"
+	@$(INSTALL) -m 0644 $(<) $(dir $(@))
+endif
+
+$(MK_INCL_DIR_INST)/%.hh: $(VEND_CPP_PATH)/%.hh $(CONFIG_MK_FILE)
+ifeq ($(ENABLE_VERBOSE),yes)
+	$(MKDIR) $(dir $(@))
+	$(INSTALL) -m 0644 $(<) $(dir $(@))
+else
+	@$(MKDIR) $(dir $(@))
+	@echo "Installing $(notdir $(<)) into $(dir $(@))/"
+	@$(INSTALL) -m 0644 $(<) $(dir $(@))
 endif
 
 install-helper-headers: check-env $(HELP_HEADERS_INSTALLED)

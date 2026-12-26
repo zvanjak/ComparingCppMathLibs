@@ -1,0 +1,7 @@
+name: einsums-dev
+channels:
+  - conda-forge
+  - nodefaults
+dependencies:
+  - clang-tools
+  - llvm-tools

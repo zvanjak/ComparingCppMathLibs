@@ -48,7 +48,7 @@ namespace MML::TestBeds
     // R=2 (major), r=1 (minor), Area = 4π²Rr = 8π²
     // K varies: positive on outside, negative on inside
     static VectorN<Real,3> Torus(Real u, Real v) {
-        const Real R = REAL(2.0), r = REAL(1.0);
+        const Real R = Real(2.0), r = Real(1.0);
         return VectorN<Real,3>{ (R + r * std::cos(v)) * std::cos(u),
                                 (R + r * std::cos(v)) * std::sin(u),
                                 r * std::sin(v) };
@@ -100,10 +100,10 @@ namespace MML::TestBeds
     // Non-orientable surface
     // x = (1 + v/2*cos(u/2))cos(u), y = (1 + v/2*cos(u/2))sin(u), z = v/2*sin(u/2)
     static VectorN<Real,3> MobiusStrip(Real u, Real v) {
-        Real halfU = u / REAL(2.0);
-        return VectorN<Real,3>{ (REAL(1.0) + v/REAL(2.0) * std::cos(halfU)) * std::cos(u),
-                                (REAL(1.0) + v/REAL(2.0) * std::cos(halfU)) * std::sin(u),
-                                v/REAL(2.0) * std::sin(halfU) };
+        Real halfU = u / Real(2.0);
+        return VectorN<Real,3>{ (Real(1.0) + v/Real(2.0) * std::cos(halfU)) * std::cos(u),
+                                (Real(1.0) + v/Real(2.0) * std::cos(halfU)) * std::sin(u),
+                                v/Real(2.0) * std::sin(halfU) };
     }
 
     // ========== 9. HYPERBOLOID OF ONE SHEET ==========
@@ -132,16 +132,16 @@ namespace MML::TestBeds
     // ========== 12. KLEIN BOTTLE ==========
     // Non-orientable, self-intersecting immersion (Figure-8 immersion in R³)
     static VectorN<Real,3> KleinBottle(Real u, Real v) {
-        Real r = REAL(4.0) * (REAL(1.0) - std::cos(u) / REAL(2.0));
+        Real r = Real(4.0) * (Real(1.0) - std::cos(u) / Real(2.0));
         if (u < Constants::PI) {
             return VectorN<Real,3>{ 
-                REAL(6.0) * std::cos(u) * (REAL(1.0) + std::sin(u)) + r * std::cos(u) * std::cos(v),
-                REAL(16.0) * std::sin(u) + r * std::sin(u) * std::cos(v),
+                Real(6.0) * std::cos(u) * (Real(1.0) + std::sin(u)) + r * std::cos(u) * std::cos(v),
+                Real(16.0) * std::sin(u) + r * std::sin(u) * std::cos(v),
                 r * std::sin(v) };
         } else {
             return VectorN<Real,3>{ 
-                REAL(6.0) * std::cos(u) * (REAL(1.0) + std::sin(u)) + r * std::cos(v + static_cast<Real>(Constants::PI)),
-                REAL(16.0) * std::sin(u),
+                Real(6.0) * std::cos(u) * (Real(1.0) + std::sin(u)) + r * std::cos(v + static_cast<Real>(Constants::PI)),
+                Real(16.0) * std::sin(u),
                 r * std::sin(v) };
         }
     }
@@ -157,8 +157,8 @@ namespace MML::TestBeds
         // Domain: |u|, |v| < π/2 - ε to avoid singularities
         Real cosU = std::cos(u);
         Real cosV = std::cos(v);
-        Real z = (std::abs(cosU) > REAL(0.01) && std::abs(cosV) > REAL(0.01)) 
-                 ? std::log(std::abs(cosV / cosU)) : REAL(0.0);
+        Real z = (std::abs(cosU) > Real(0.01) && std::abs(cosV) > Real(0.01)) 
+                 ? std::log(std::abs(cosV / cosU)) : Real(0.0);
         return VectorN<Real,3>{ u, v, z };
     }
 
@@ -166,11 +166,11 @@ namespace MML::TestBeds
     // Twisted pseudosphere - surface of constant negative curvature
     // x = a*cos(u)*sin(v), y = a*sin(u)*sin(v), z = a*(cos(v) + ln(tan(v/2))) + b*u
     static VectorN<Real,3> DiniSurface(Real u, Real v) {
-        const Real a = REAL(1.0), b = REAL(0.2);
+        const Real a = Real(1.0), b = Real(0.2);
         Real sinV = std::sin(v);
         Real cosV = std::cos(v);
-        Real tanHalfV = std::tan(v / REAL(2.0));
-        Real logTerm = (tanHalfV > REAL(0.001)) ? std::log(tanHalfV) : REAL(-6.9);  // clamp for small v
+        Real tanHalfV = std::tan(v / Real(2.0));
+        Real logTerm = (tanHalfV > Real(0.001)) ? std::log(tanHalfV) : Real(-6.9);  // clamp for small v
         return VectorN<Real,3>{ a * std::cos(u) * sinV,
                                 a * std::sin(u) * sinV,
                                 a * (cosV + logTerm) + b * u };
@@ -188,9 +188,9 @@ namespace MML::TestBeds
         
         // Bryant-Kusner parameterization (simplified)
         return VectorN<Real,3>{ 
-            (x2 - y2) / REAL(2.0) + xyz,
-            xyz + (y2 - z2) / REAL(2.0),
-            (z2 - x2) / REAL(2.0) + xyz
+            (x2 - y2) / Real(2.0) + xyz,
+            xyz + (y2 - z2) / Real(2.0),
+            (z2 - x2) / Real(2.0) + xyz
         };
     }
 
@@ -199,7 +199,7 @@ namespace MML::TestBeds
     static VectorN<Real,3> RomanSurface(Real u, Real v) {
         Real sinU = std::sin(u), cosU = std::cos(u);
         Real sinV = std::sin(v), cosV = std::cos(v);
-        Real sin2V = std::sin(REAL(2.0) * v);
+        Real sin2V = std::sin(Real(2.0) * v);
         
         return VectorN<Real,3>{ 
             sin2V * cosU * cosU,
@@ -213,10 +213,10 @@ namespace MML::TestBeds
     static VectorN<Real,3> CrossCap(Real u, Real v) {
         Real sinU = std::sin(u), cosU = std::cos(u);
         Real sinV = std::sin(v), cosV = std::cos(v);
-        Real sin2U = std::sin(REAL(2.0) * u);
+        Real sin2U = std::sin(Real(2.0) * u);
         
         return VectorN<Real,3>{ 
-            sinU * sin2U / REAL(2.0),
+            sinU * sin2U / Real(2.0),
             sinU * cosU,
             cosU * cosV
         };
@@ -227,13 +227,13 @@ namespace MML::TestBeds
     static VectorN<Real,3> HennebergSurface(Real u, Real v) {
         Real sinhU = std::sinh(u), coshU = std::cosh(u);
         Real cosV = std::cos(v), sinV = std::sin(v);
-        Real cos2V = std::cos(REAL(2.0) * v), sin2V = std::sin(REAL(2.0) * v);
-        Real cos3V = std::cos(REAL(3.0) * v), sin3V = std::sin(REAL(3.0) * v);
+        Real cos2V = std::cos(Real(2.0) * v), sin2V = std::sin(Real(2.0) * v);
+        Real cos3V = std::cos(Real(3.0) * v), sin3V = std::sin(Real(3.0) * v);
         
         return VectorN<Real,3>{ 
-            REAL(2.0) * sinhU * cosV - (REAL(2.0)/REAL(3.0)) * std::sinh(REAL(3.0)*u) * cos3V,
-            REAL(2.0) * sinhU * sinV - (REAL(2.0)/REAL(3.0)) * std::sinh(REAL(3.0)*u) * sin3V,
-            REAL(2.0) * coshU * cos2V
+            Real(2.0) * sinhU * cosV - (Real(2.0)/Real(3.0)) * std::sinh(Real(3.0)*u) * cos3V,
+            Real(2.0) * sinhU * sinV - (Real(2.0)/Real(3.0)) * std::sinh(Real(3.0)*u) * sin3V,
+            Real(2.0) * coshU * cos2V
         };
     }
 

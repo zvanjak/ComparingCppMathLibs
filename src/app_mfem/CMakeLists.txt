@@ -47,6 +47,10 @@ set(BUILD_SHARED_LIBS OFF CACHE BOOL "Build static library" FORCE)
 # Add MFEM as subdirectory
 add_subdirectory(${CMAKE_SOURCE_DIR}/libs/mfem ${CMAKE_BINARY_DIR}/mfem_build)
 
+if(MSVC)
+    target_compile_options(mfem PRIVATE /MP)  # one very large target, so compile files in parallel
+endif()
+
 # ==========================================================================
 # Demo Application
 # ==========================================================================

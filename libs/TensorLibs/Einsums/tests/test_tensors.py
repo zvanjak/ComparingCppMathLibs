@@ -1,3 +1,6 @@
+# Copyright (c) The Einsums Developers. All rights reserved.
+# Licensed under the MIT License. See LICENSE.txt in the project root for license information.
+
 import einsums as ein
 import pytest
 import numpy as np
@@ -80,7 +83,7 @@ def test_creation(tensor_type):
         np.int8,
         np.int16,
         np.int32,
-        np.int64
+        np.int64,
     ]:
         C = tensor_type(np.array([[1, 2, 3], [4, 5, 6], [7, 8, 9]], dtype=dtype))
 
@@ -101,7 +104,7 @@ def test_creation(tensor_type):
         np.int8,
         np.int16,
         np.int32,
-        np.int64
+        np.int64,
     ]:
         x = np.array(
             [[1, 2, 3, 4], [5, 6, 7, 8], [9, 10, 11, 12], [13, 14, 15, 16]], dtype=dtype
@@ -116,16 +119,10 @@ def test_creation(tensor_type):
 
     # Test errors
     for dtype in ["X", "ZX", "T{}"]:
-        try:
+        with pytest.raises((ValueError, TypeError)):
             x = ein.core.BadBuffer(np.array([[1, 2, 3], [4, 5, 6], [7, 8, 9]]))
             x.set_format(dtype)
             C = tensor_type(x)
-            assert False
-        except ein.core.CoreEinsumsException as exc:
-            if dtype in ["X", "ZX"]:
-                assert "convert" in exc.args[0]
-            else:
-                assert "handle" in exc.args[0]
 
 
 @pytest.mark.parametrize(
@@ -190,35 +187,39 @@ def test_ops(dtype, etype):
     F = ein.core.BadBuffer(ein.utils.create_random_tensor("F", [3, 3], dtype))
     F.set_format("X")
 
+    rel = 1e-6
+    if dtype in ein.utils.__singles or dtype in ein.utils.__complex_singles or etype in ein.utils.__singles or etype in ein.utils.__complex_singles :
+        rel = 1e-3
+
     # Multiplication
     A_res = A.copy()
 
     A_res *= 2
 
     for x, y in zip(A_res, A):
-        assert x == pytest.approx(2 * y)
+        assert x == pytest.approx(2 * y, rel = rel)
 
     A_res *= B
 
     for x, y, z in zip(A_res, A, B):
-        assert x == pytest.approx(2 * y * z)
+        assert x == pytest.approx(2 * y * z, rel = rel)
 
     A_res *= C[0:3, 0:3]
 
     for x, y, z, w in zip(A_res, A, B, C):
-        assert x == pytest.approx(2 * y * z * w)
+        assert x == pytest.approx(2 * y * z * w, rel = rel)
 
     A_res *= D
 
     for x, y, z, w, u in zip(A_res, A, B, C, D_test.flat):
-        assert x == pytest.approx(2 * y * z * w * u)
+        assert x == pytest.approx(2 * y * z * w * u, rel = rel)
 
     A_res *= E
 
     for x, y, z, w, u, v in zip(A_res, A, B, C, D_test.flat, E_test.flat):
-        assert x == pytest.approx(2 * y * z * w * u * v)
+        assert x == pytest.approx(2 * y * z * w * u * v, rel = rel)
 
-    with pytest.raises(ein.core.CoreEinsumsException):
+    with pytest.raises(ValueError):
         A_res *= F
 
     # Addition
@@ -227,29 +228,29 @@ def test_ops(dtype, etype):
     A_res += 2
 
     for x, y in zip(A_res, A):
-        assert x == pytest.approx(2 + y)
+        assert x == pytest.approx(2 + y, rel = rel)
 
     A_res += B
 
     for x, y, z in zip(A_res, A, B):
-        assert x == pytest.approx(2 + y + z)
+        assert x == pytest.approx(2 + y + z, rel = rel)
 
     A_res += C[0:3, 0:3]
 
     for x, y, z, w in zip(A_res, A, B, C):
-        assert x == pytest.approx(2 + y + z + w)
+        assert x == pytest.approx(2 + y + z + w, rel = rel)
 
     A_res += D
 
     for x, y, z, w, u in zip(A_res, A, B, C, D_test.flat):
-        assert x == pytest.approx(2 + y + z + w + u)
+        assert x == pytest.approx(2 + y + z + w + u, rel = rel)
 
     A_res += E
 
     for x, y, z, w, u, v in zip(A_res, A, B, C, D_test.flat, E_test.flat):
-        assert x == pytest.approx(2 + y + z + w + u + v)
+        assert x == pytest.approx(2 + y + z + w + u + v, rel = rel)
 
-    with pytest.raises(ein.core.CoreEinsumsException):
+    with pytest.raises(ValueError):
         A_res += F
 
     # Division
@@ -258,29 +259,29 @@ def test_ops(dtype, etype):
     A_res /= 2
 
     for x, y in zip(A_res, A):
-        assert x == pytest.approx(y / 2)
+        assert x == pytest.approx(y / 2, rel = rel)
 
     A_res /= B
 
     for x, y, z in zip(A_res, A, B):
-        assert x == pytest.approx(y / 2 / z)
+        assert x == pytest.approx(y / 2 / z, rel = rel)
 
     A_res /= C[0:3, 0:3]
 
     for x, y, z, w in zip(A_res, A, B, C):
-        assert x == pytest.approx(y / 2 / z / w)
+        assert x == pytest.approx(y / 2 / z / w, rel = rel)
 
     A_res /= D
 
     for x, y, z, w, u in zip(A_res, A, B, C, D_test.flat):
-        assert x == pytest.approx(y / 2 / z / w / u)
+        assert x == pytest.approx(y / 2 / z / w / u, rel = rel)
 
     A_res /= E
 
     for x, y, z, w, u, v in zip(A_res, A, B, C, D_test.flat, E_test.flat):
-        assert x == pytest.approx(y / 2 / z / w / u / v)
+        assert x == pytest.approx(y / 2 / z / w / u / v, rel = rel)
 
-    with pytest.raises(ein.core.CoreEinsumsException):
+    with pytest.raises(ValueError):
         A_res /= F
 
     # Subtraction
@@ -289,29 +290,29 @@ def test_ops(dtype, etype):
     A_res -= 2
 
     for x, y in zip(A_res, A):
-        assert x == pytest.approx(y - 2)
+        assert x == pytest.approx(y - 2, rel = rel)
 
     A_res -= B
 
     for x, y, z in zip(A_res, A, B):
-        assert x == pytest.approx(y - 2 - z)
+        assert x == pytest.approx(y - 2 - z, rel = rel)
 
     A_res -= C[0:3, 0:3]
 
     for x, y, z, w in zip(A_res, A, B, C):
-        assert x == pytest.approx(y - 2 - z - w)
+        assert x == pytest.approx(y - 2 - z - w, rel = rel)
 
     A_res -= D
 
     for x, y, z, w, u in zip(A_res, A, B, C, D_test.flat):
-        assert x == pytest.approx(y - 2 - z - w - u)
+        assert x == pytest.approx(y - 2 - z - w - u, rel = rel)
 
     A_res -= E
 
     for x, y, z, w, u, v in zip(A_res, A, B, C, D_test.flat, E_test.flat):
-        assert x == pytest.approx(y - 2 - z - w - u - v)
+        assert x == pytest.approx(y - 2 - z - w - u - v, rel = rel)
 
-    with pytest.raises(ein.core.CoreEinsumsException):
+    with pytest.raises(ValueError):
         A_res -= F
 
 
@@ -441,6 +442,10 @@ def test_view_ops(dtype, etype):
     F = ein.core.BadBuffer(ein.utils.create_random_tensor("F", [3, 3], dtype))
     F.set_format("X")
 
+    rel = 1e-6
+    if dtype in ein.utils.__singles or dtype in ein.utils.__complex_singles or etype in ein.utils.__singles or etype in ein.utils.__complex_singles :
+        rel = 1e-3
+
     # Multiplication
     A_res = A.copy()
     A_view = A_res[0:3, 0:3]
@@ -449,7 +454,7 @@ def test_view_ops(dtype, etype):
 
     for index in ein.utils.TensorIndices(A):
         if index[0] < 3 and index[1] < 3:
-            assert A_res[index] == pytest.approx(A[index] * 2)
+            assert A_res[index] == pytest.approx(A[index] * 2, rel = rel)
         else:
             assert A_res[index] == A[index]
 
@@ -458,7 +463,7 @@ def test_view_ops(dtype, etype):
     for index in ein.utils.TensorIndices(A):
         if index[0] < 3 and index[1] < 3:
             try:
-                assert A_res[index] == pytest.approx(A[index] * 2 * B[index])
+                assert A_res[index] == pytest.approx(A[index] * 2 * B[index], rel = rel)
             except Exception as e:
                 raise RuntimeError(f"Index is {index}.") from e
         else:
@@ -468,7 +473,7 @@ def test_view_ops(dtype, etype):
 
     for index in ein.utils.TensorIndices(A):
         if index[0] < 3 and index[1] < 3:
-            assert A_res[index] == pytest.approx(A[index] * 2 * B[index] * C[index])
+            assert A_res[index] == pytest.approx(A[index] * 2 * B[index] * C[index], rel = rel)
         else:
             assert A_res[index] == A[index]
 
@@ -477,7 +482,7 @@ def test_view_ops(dtype, etype):
     for index in ein.utils.TensorIndices(A):
         if index[0] < 3 and index[1] < 3:
             assert A_res[index] == pytest.approx(
-                A[index] * 2 * B[index] * C[index] * D_test[index]
+                A[index] * 2 * B[index] * C[index] * D_test[index], rel = rel
             )
         else:
             assert A_res[index] == A[index]
@@ -487,12 +492,12 @@ def test_view_ops(dtype, etype):
     for index in ein.utils.TensorIndices(A):
         if index[0] < 3 and index[1] < 3:
             assert A_res[index] == pytest.approx(
-                A[index] * 2 * B[index] * C[index] * D_test[index] * E_test[index]
+                A[index] * 2 * B[index] * C[index] * D_test[index] * E_test[index], rel = rel
             )
         else:
             assert A_res[index] == A[index]
 
-    with pytest.raises(ein.core.CoreEinsumsException):
+    with pytest.raises(ValueError):
         A_view *= F
 
     # Addition
@@ -503,7 +508,7 @@ def test_view_ops(dtype, etype):
 
     for index in ein.utils.TensorIndices(A):
         if index[0] < 3 and index[1] < 3:
-            assert A_res[index] == pytest.approx(A[index] + 2)
+            assert A_res[index] == pytest.approx(A[index] + 2, rel = rel)
         else:
             assert A_res[index] == A[index]
 
@@ -511,7 +516,7 @@ def test_view_ops(dtype, etype):
 
     for index in ein.utils.TensorIndices(A):
         if index[0] < 3 and index[1] < 3:
-            assert A_res[index] == pytest.approx(A[index] + 2 + B[index])
+            assert A_res[index] == pytest.approx(A[index] + 2 + B[index], rel = rel)
         else:
             assert A_res[index] == A[index]
 
@@ -519,7 +524,7 @@ def test_view_ops(dtype, etype):
 
     for index in ein.utils.TensorIndices(A):
         if index[0] < 3 and index[1] < 3:
-            assert A_res[index] == pytest.approx(A[index] + 2 + B[index] + C[index])
+            assert A_res[index] == pytest.approx(A[index] + 2 + B[index] + C[index], rel = rel)
         else:
             assert A_res[index] == A[index]
 
@@ -528,7 +533,7 @@ def test_view_ops(dtype, etype):
     for index in ein.utils.TensorIndices(A):
         if index[0] < 3 and index[1] < 3:
             assert A_res[index] == pytest.approx(
-                A[index] + 2 + B[index] + C[index] + D_test[index]
+                A[index] + 2 + B[index] + C[index] + D_test[index], rel = rel
             )
         else:
             assert A_res[index] == A[index]
@@ -538,12 +543,12 @@ def test_view_ops(dtype, etype):
     for index in ein.utils.TensorIndices(A):
         if index[0] < 3 and index[1] < 3:
             assert A_res[index] == pytest.approx(
-                A[index] + 2 + B[index] + C[index] + D_test[index] + E_test[index]
+                A[index] + 2 + B[index] + C[index] + D_test[index] + E_test[index], rel = rel
             )
         else:
             assert A_res[index] == A[index]
 
-    with pytest.raises(ein.core.CoreEinsumsException):
+    with pytest.raises(ValueError):
         A_view += F
 
     # Subtraction
@@ -554,7 +559,7 @@ def test_view_ops(dtype, etype):
 
     for index in ein.utils.TensorIndices(A):
         if index[0] < 3 and index[1] < 3:
-            assert A_res[index] == pytest.approx(A[index] - 2)
+            assert A_res[index] == pytest.approx(A[index] - 2, rel = rel)
         else:
             assert A_res[index] == A[index]
 
@@ -562,7 +567,7 @@ def test_view_ops(dtype, etype):
 
     for index in ein.utils.TensorIndices(A):
         if index[0] < 3 and index[1] < 3:
-            assert A_res[index] == pytest.approx(A[index] - 2 - B[index])
+            assert A_res[index] == pytest.approx(A[index] - 2 - B[index], rel = rel)
         else:
             assert A_res[index] == A[index]
 
@@ -570,7 +575,7 @@ def test_view_ops(dtype, etype):
 
     for index in ein.utils.TensorIndices(A):
         if index[0] < 3 and index[1] < 3:
-            assert A_res[index] == pytest.approx(A[index] - 2 - B[index] - C[index])
+            assert A_res[index] == pytest.approx(A[index] - 2 - B[index] - C[index], rel = rel)
         else:
             assert A_res[index] == A[index]
 
@@ -579,7 +584,7 @@ def test_view_ops(dtype, etype):
     for index in ein.utils.TensorIndices(A):
         if index[0] < 3 and index[1] < 3:
             assert A_res[index] == pytest.approx(
-                A[index] - 2 - B[index] - C[index] - D_test[index]
+                A[index] - 2 - B[index] - C[index] - D_test[index], rel = rel
             )
         else:
             assert A_res[index] == A[index]
@@ -589,12 +594,12 @@ def test_view_ops(dtype, etype):
     for index in ein.utils.TensorIndices(A):
         if index[0] < 3 and index[1] < 3:
             assert A_res[index] == pytest.approx(
-                A[index] - 2 - B[index] - C[index] - D_test[index] - E_test[index]
+                A[index] - 2 - B[index] - C[index] - D_test[index] - E_test[index], rel = rel
             )
         else:
             assert A_res[index] == A[index]
 
-    with pytest.raises(ein.core.CoreEinsumsException):
+    with pytest.raises(ValueError):
         A_view -= F
 
     # Division
@@ -605,7 +610,7 @@ def test_view_ops(dtype, etype):
 
     for index in ein.utils.TensorIndices(A):
         if index[0] < 3 and index[1] < 3:
-            assert A_res[index] == pytest.approx(A[index] / 2)
+            assert A_res[index] == pytest.approx(A[index] / 2, rel = rel)
         else:
             assert A_res[index] == A[index]
 
@@ -613,7 +618,7 @@ def test_view_ops(dtype, etype):
 
     for index in ein.utils.TensorIndices(A):
         if index[0] < 3 and index[1] < 3:
-            assert A_res[index] == pytest.approx(A[index] / 2 / B[index])
+            assert A_res[index] == pytest.approx(A[index] / 2 / B[index], rel = rel)
         else:
             assert A_res[index] == A[index]
 
@@ -621,7 +626,7 @@ def test_view_ops(dtype, etype):
 
     for index in ein.utils.TensorIndices(A):
         if index[0] < 3 and index[1] < 3:
-            assert A_res[index] == pytest.approx(A[index] / 2 / B[index] / C[index])
+            assert A_res[index] == pytest.approx(A[index] / 2 / B[index] / C[index], rel = rel)
         else:
             assert A_res[index] == A[index]
 
@@ -630,7 +635,7 @@ def test_view_ops(dtype, etype):
     for index in ein.utils.TensorIndices(A):
         if index[0] < 3 and index[1] < 3:
             assert A_res[index] == pytest.approx(
-                A[index] / 2 / B[index] / C[index] / D_test[index]
+                A[index] / 2 / B[index] / C[index] / D_test[index], rel = rel
             )
         else:
             assert A_res[index] == A[index]
@@ -640,12 +645,12 @@ def test_view_ops(dtype, etype):
     for index in ein.utils.TensorIndices(A):
         if index[0] < 3 and index[1] < 3:
             assert A_res[index] == pytest.approx(
-                A[index] / 2 / B[index] / C[index] / D_test[index] / E_test[index]
+                A[index] / 2 / B[index] / C[index] / D_test[index] / E_test[index], rel = rel
             )
         else:
             assert A_res[index] == A[index]
 
-    with pytest.raises(ein.core.CoreEinsumsException):
+    with pytest.raises(ValueError):
         A_view /= F
 
 
@@ -664,12 +669,12 @@ def test_iterators():
     B_view = B[0:5, 0:5]
 
     for x, y in zip(A_view, B_view):
-        assert 2 * x == y
+        assert 2 * x == pytest.approx(y)
 
     # Test reverse tensor iterators.
     for x, y in zip(reversed(A), reversed(B)):
-        assert 2 * x == y
+        assert 2 * x == pytest.approx(y)
 
     # Test reverse tensor view iterators.
     for x, y in zip(reversed(A_view), reversed(B_view)):
-        assert 2 * x == y
+        assert 2 * x == pytest.approx(y)

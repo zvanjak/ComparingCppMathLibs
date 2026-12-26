@@ -1,0 +1,24 @@
+[submodule "libs/xtensor"]
+	path = libs/xtensor
+	url = https://github.com/xtensor-stack/xtensor
+[submodule "libs/symengine"]
+	path = libs/symengine
+	url = https://github.com/symengine/symengine
+[submodule "libs/nlopt"]
+	path = libs/nlopt
+	url = https://github.com/stevengj/nlopt
+[submodule "libs/fftw3"]
+	path = libs/fftw3
+	url = https://github.com/FFTW/fftw3
+[submodule "libs/dlib"]
+	path = libs/dlib
+	url = https://github.com/davisking/dlib
+[submodule "libs/ceres-solver"]
+	path = libs/ceres-solver
+	url = https://github.com/ceres-solver/ceres-solver
+[submodule "libs/autodiff"]
+	path = libs/autodiff
+	url = https://github.com/autodiff/autodiff
+[submodule "libs/mpfr"]
+	path = libs/mpfr
+	url = https://gitlab.inria.fr/mpfr/mpfr.git

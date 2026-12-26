@@ -41,5 +41,6 @@
 #include <mml/core/Derivation/DerivationComplexStep.h>
 #include <mml/core/Derivation/DerivationComplex.h>
 #include <mml/core/Derivation/Jacobians.h>
+#include <mml/core/Derivation/Hessians.h>
 
 #endif // MML_DERIVATION_H

@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 // 
-// Copyright 2008-2016 Conrad Sanderson (http://conradsanderson.id.au)
+// Copyright 2008-2016 Conrad Sanderson (https://conradsanderson.id.au)
 // Copyright 2008-2016 National ICT Australia (NICTA)
 // 
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
 // You may obtain a copy of the License at
-// http://www.apache.org/licenses/LICENSE-2.0
+// https://www.apache.org/licenses/LICENSE-2.0
 // 
 // Unless required by applicable law or agreed to in writing, software
 // distributed under the License is distributed on an "AS IS" BASIS,
@@ -100,6 +100,7 @@ glue_solve_gen_full::apply(Mat<eT>& actual_out, const Base<eT,T1>& A_expr, const
   const bool no_trimat    = has_user_flags && bool(flags & solve_opts::flag_no_trimat   );
   const bool force_approx = has_user_flags && bool(flags & solve_opts::flag_force_approx);
   const bool force_sym    = has_user_flags && bool(flags & solve_opts::flag_force_sym   );
+  const bool scale_thresh = has_user_flags && bool(flags & solve_opts::flag_scale_thresh);
   
   if(has_user_flags)
     {
@@ -116,6 +117,7 @@ glue_solve_gen_full::apply(Mat<eT>& actual_out, const Base<eT,T1>& A_expr, const
     if(no_trimat   )  { arma_debug_print("no_trimat");    }
     if(force_approx)  { arma_debug_print("force_approx"); }
     if(force_sym   )  { arma_debug_print("force_sym");    }
+    if(scale_thresh)  { arma_debug_print("scale_thresh"); }
     
     arma_conform_check( (fast      && equilibrate ), "solve(): options 'fast' and 'equilibrate' are mutually exclusive"      );
     arma_conform_check( (fast      && refine      ), "solve(): options 'fast' and 'refine' are mutually exclusive"           );
@@ -135,6 +137,7 @@ glue_solve_gen_full::apply(Mat<eT>& actual_out, const Base<eT,T1>& A_expr, const
     if(refine)        { arma_warn(2, "solve(): option 'refine' ignored for forced approximate solution"       ); }
     if(likely_sympd)  { arma_warn(2, "solve(): option 'likely_sympd' ignored for forced approximate solution" ); }
     if(force_sym)     { arma_warn(2, "solve(): option 'force_sym' ignored for forced approximate solution"    ); }
+    if(scale_thresh)  { arma_warn(2, "solve(): option 'scale_thresh' ignored for forced approximate solution" ); }
     
     return auxlib::solve_approx_svd(actual_out, A, B_expr.get_ref());  // A is overwritten
     }
@@ -162,6 +165,10 @@ glue_solve_gen_full::apply(Mat<eT>& actual_out, const Base<eT,T1>& A_expr, const
   Mat<eT>  tmp;
   Mat<eT>& out = (is_alias) ? tmp : actual_out;
   
+  const T rcond_threshold = (scale_thresh) ? T(std::numeric_limits<T>::epsilon() * (std::max)(uword(1), (std::max)(A.n_rows, A.n_cols))) : T(std::numeric_limits<T>::epsilon());
+  
+  arma_debug_print("glue_solve_gen_full::apply(): rcond_threshold: ", rcond_threshold);
+  
   T    rcond  = T(0);
   bool status = false;
   
@@ -172,13 +179,20 @@ glue_solve_gen_full::apply(Mat<eT>& actual_out, const Base<eT,T1>& A_expr, const
     uword KL = 0;
     uword KU = 0;
     
-    const bool is_band = arma_config::optimise_band && ( (no_band || force_sym || auxlib::crippled_lapack(A)) ? false : band_helper::is_band(KL, KU, A, uword(32)) );
+    const bool is_band = arma_config::optimise_band && ( (no_band || force_sym) ? false : band_helper::is_band(KL, KU, A, uword(32)) );
     
     const bool is_triu = (no_trimat || refine || equilibrate || likely_sympd || force_sym || is_band           ) ? false : trimat_helper::is_triu(A);
     const bool is_tril = (no_trimat || refine || equilibrate || likely_sympd || force_sym || is_band || is_triu) ? false : trimat_helper::is_tril(A);
     
-    const bool is_sym    = arma_config::optimise_sym && ( (refine || equilibrate || likely_sympd || force_sym || is_band || is_triu || is_tril || auxlib::crippled_lapack(A)) ? false : is_sym_expr<T1>::eval(A_expr.get_ref()) );
-    const bool try_sympd = arma_config::optimise_sym && ( (          no_sympd    || is_sym       || force_sym || is_band || is_triu || is_tril || auxlib::crippled_lapack(A)) ? false : (likely_sympd ? true : sym_helper::guess_sympd(A, uword(16))) );
+    const bool is_sym    = arma_config::optimise_sym && ( (refine || equilibrate || likely_sympd || force_sym || is_band || is_triu || is_tril) ? false : is_sym_expr<T1>::eval(A_expr.get_ref()) );
+    const bool try_sympd = arma_config::optimise_sym && ( (          no_sympd    || is_sym       || force_sym || is_band || is_triu || is_tril) ? false : (likely_sympd ? true : sym_helper::guess_sympd(A, uword(16))) );
+    
+    arma_debug_print("glue_solve_gen_full::apply(): internal flags:");
+    arma_debug_print("is_band:   ", is_band  );
+    arma_debug_print("is_triu:   ", is_triu  );
+    arma_debug_print("is_tril:   ", is_tril  );
+    arma_debug_print("is_sym:    ", is_sym   );
+    arma_debug_print("try_sympd: ", try_sympd);
     
     if(fast)
       {
@@ -357,7 +371,7 @@ glue_solve_gen_full::apply(Mat<eT>& actual_out, const Base<eT,T1>& A_expr, const
     }
   
   
-  if( (status == true) && (fast == false) && (allow_ugly == false) && ((rcond < std::numeric_limits<T>::epsilon()) || arma_isnan(rcond)) )
+  if( (status == true) && (fast == false) && (allow_ugly == false) && ((rcond < rcond_threshold) || arma_isnan(rcond)) )
     {
     status = false;
     }
@@ -373,7 +387,7 @@ glue_solve_gen_full::apply(Mat<eT>& actual_out, const Base<eT,T1>& A_expr, const
       }
     else
       {
-      arma_warn(2, "solve(): system is singular (rcond: ", rcond, "); attempting approx solution");
+      arma_warn(2, "solve(): system is close to singular; rcond: ", rcond, "; attempting approx solution");
       }
     
     // TODO: conditionally recreate A: have a separate state flag which indicates whether A was previously overwritten
@@ -465,7 +479,7 @@ glue_solve_tri_default::apply(Mat<eT>& actual_out, const Base<eT,T1>& A_expr, co
       }
     else
       {
-      arma_warn(2, "solve(): system is singular (rcond: ", rcond, "); attempting approx solution");
+      arma_warn(2, "solve(): system is close to singular; rcond: ", rcond, "; attempting approx solution");
       }
     
     Mat<eT> triA = (triu) ? trimatu(A) : trimatl(A);  // trimatu() and trimatl() return the same type
@@ -523,6 +537,7 @@ glue_solve_tri_full::apply(Mat<eT>& actual_out, const Base<eT,T1>& A_expr, const
   const bool no_trimat    = bool(flags & solve_opts::flag_no_trimat   );
   const bool force_approx = bool(flags & solve_opts::flag_force_approx);
   const bool force_sym    = bool(flags & solve_opts::flag_force_sym   );
+  const bool scale_thresh = bool(flags & solve_opts::flag_scale_thresh);
   
   arma_debug_print("glue_solve_tri_full::apply(): enabled flags:");
   
@@ -537,6 +552,7 @@ glue_solve_tri_full::apply(Mat<eT>& actual_out, const Base<eT,T1>& A_expr, const
   if(no_trimat   )  { arma_debug_print("no_trimat");    }
   if(force_approx)  { arma_debug_print("force_approx"); }
   if(force_sym   )  { arma_debug_print("force_sym");    }
+  if(scale_thresh)  { arma_debug_print("scale_thresh"); }
   
   arma_conform_check( (likely_sympd), "solve(): option 'likely_sympd' not applicable to triangular matrix" );
   arma_conform_check( (force_sym   ), "solve(): option 'force_sym' not applicable to triangular matrix"    );
@@ -559,6 +575,10 @@ glue_solve_tri_full::apply(Mat<eT>& actual_out, const Base<eT,T1>& A_expr, const
   
   if(is_alias)  { arma_debug_print("glue_solve_tri_full::apply(): aliasing detected"); }
   
+  const T rcond_threshold = (scale_thresh) ? T(std::numeric_limits<T>::epsilon() * (std::max)(uword(1), (std::max)(A.n_rows, A.n_cols))) : T(std::numeric_limits<T>::epsilon());
+  
+  arma_debug_print("glue_solve_tri_full::apply(): rcond_threshold: ", rcond_threshold);
+  
   T    rcond  = T(0);
   bool status = false;
   
@@ -575,7 +595,7 @@ glue_solve_tri_full::apply(Mat<eT>& actual_out, const Base<eT,T1>& A_expr, const
     }
   
   
-  if( (status == true) && (fast == false) && (allow_ugly == false) && ((rcond < std::numeric_limits<T>::epsilon()) || arma_isnan(rcond)) )
+  if( (status == true) && (fast == false) && (allow_ugly == false) && ((rcond < rcond_threshold) || arma_isnan(rcond)) )
     {
     status = false;
     }
@@ -591,7 +611,7 @@ glue_solve_tri_full::apply(Mat<eT>& actual_out, const Base<eT,T1>& A_expr, const
       }
     else
       {
-      arma_warn(2, "solve(): system is singular (rcond: ", rcond, "); attempting approx solution");
+      arma_warn(2, "solve(): system is close to singular; rcond: ", rcond, "; attempting approx solution");
       }
     
     Mat<eT> triA = (triu) ? trimatu(A) : trimatl(A);  // trimatu() and trimatl() return the same type

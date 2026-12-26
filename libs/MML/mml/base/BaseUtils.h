@@ -21,7 +21,7 @@
 /// - Cartesian, polar, spherical, and cylindrical coordinate conversions
 /// - AreEqual and AreEqualAbs overloads for Complex, Vector<Real>, and Vector<Complex>
 /// - ScalarProduct, VectorsAngle, projections, and OuterProduct
-/// - Matrix construction helpers, commutators, matrix decomposition, and matrix functions
+/// - Matrix construction, comparison, transformation, orthogonalization, and matrix functions
 /// - Mixed Real/Complex vector and matrix arithmetic helpers
 ///
 /// For more focused includes, use the individual headers under BaseUtils/.

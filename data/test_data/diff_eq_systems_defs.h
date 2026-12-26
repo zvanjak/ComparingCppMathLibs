@@ -653,7 +653,13 @@ namespace MML::TestBeds
             stiff_sys1_derivs(t, x, dydx);
         }
 
-        void jacobian(const Real t, const Vector<Real>& x, Vector<Real>& dxdt, Matrix<Real>& dydx) const override
+        void jacobian(const Real t, const Vector<Real>& x, Matrix<Real>& dydx) const override
+        {
+            Vector<Real> dxdt(getDim());
+            derivsAndJacobian(t, x, dxdt, dydx);
+        }
+
+        void derivsAndJacobian(const Real t, const Vector<Real>& x, Vector<Real>& dxdt, Matrix<Real>& dydx) const override
         {
             stiff_sys1_jac(t, x, dxdt, dydx);
         }

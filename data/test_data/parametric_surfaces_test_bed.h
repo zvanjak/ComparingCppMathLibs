@@ -310,7 +310,7 @@ namespace MML::TestBeds
               -0.99, 0.99, 
               [](Real x, Real y) { 
                   Real r2 = x*x + y*y;
-                  return VectorN<Real,3>{ x, y, r2 < REAL(1.0) ? std::sqrt(REAL(1.0) - r2) : REAL(0.0) }; 
+                  return VectorN<Real,3>{ x, y, r2 < Real(1.0) ? std::sqrt(Real(1.0) - r2) : Real(0.0) }; 
               },
               Constants::PI,              // Area of hemisphere = 2πR² = 2π for R=1 (but domain is square)
               1.0,                         // K = 1
