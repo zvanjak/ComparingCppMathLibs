@@ -1,5 +1,7 @@
 # Library Selection Guide: Choosing the Right C++ Math Library
 
+> **Superseded (2026-12-26):** the linear algebra numbers here come from the old shared benchmark program, where some libraries ran another library's BLAS or LAPACK. See `results/2026-12-26_benchmark.txt`.
+
 **Purpose:** Practical decision framework for selecting a math library based on your project requirements, constraints, and priorities
 
 ---

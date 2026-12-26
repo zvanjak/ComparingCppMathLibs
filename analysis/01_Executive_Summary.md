@@ -1,5 +1,7 @@
 # C++ Math Library Performance Analysis - Executive Summary
 
+> **Superseded (2026-12-26):** the linear algebra numbers here come from the old shared benchmark program, where some libraries ran another library's BLAS or LAPACK. See `results/2026-12-26_benchmark.txt`.
+
 **Date:** January 25, 2026  
 **Benchmark Version:** v4 (with Numerical Analysis categories)  
 **Libraries Tested:** 7 (MML, Eigen, GSL, Boost, Armadillo, Blaze, Intel MKL)

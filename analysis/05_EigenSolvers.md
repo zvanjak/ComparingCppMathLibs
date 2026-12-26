@@ -1,5 +1,7 @@
 # Eigenvalue Solvers Performance Analysis
 
+> **Superseded (2026-12-26):** the linear algebra numbers here come from the old shared benchmark program, where some libraries ran another library's BLAS or LAPACK. See `results/2026-12-26_benchmark.txt`.
+
 **Category:** Eigenvalue/Eigenvector Computation  
 **Operations:** EigenGen (General), EigenSym (Symmetric)  
 **Focus:** Critical for PCA, modal analysis, quantum mechanics, stability analysis

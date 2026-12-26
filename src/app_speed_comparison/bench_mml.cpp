@@ -63,7 +63,7 @@ namespace {
 	}
 } // namespace
 
-void run_mml_benchmarks(BenchmarkSuite& suite) {
+static void run_mml_benchmarks(BenchmarkSuite& suite) {
 	const int N = BenchmarkConfig::CHAIN_SIZE;
 	const int SOLVE_N = BenchmarkConfig::SOLVE_SIZE;
 	const int GRAM_ROWS = BenchmarkConfig::GRAM_ROWS;
@@ -661,7 +661,7 @@ namespace MmlOdeSystems {
 
 } // namespace MmlOdeSystems
 
-void run_mml_ode_benchmarks(BenchmarkSuite& suite) {
+static void run_mml_ode_benchmarks(BenchmarkSuite& suite) {
 	std::cout << "Running MML ODE benchmarks..." << std::endl;
 
 	using namespace MmlOdeSystems;
@@ -791,7 +791,7 @@ void run_mml_ode_benchmarks(BenchmarkSuite& suite) {
 // MML INTERPOLATION BENCHMARKS
 // ===================================================================================
 
-void run_mml_interp_benchmarks(BenchmarkSuite& suite) {
+static void run_mml_interp_benchmarks(BenchmarkSuite& suite) {
 	std::cout << "Running MML Interpolation benchmarks..." << std::endl;
 
 	const int N = BenchmarkConfig::INTERP_DATA_POINTS;
@@ -912,4 +912,13 @@ void run_mml_interp_benchmarks(BenchmarkSuite& suite) {
 	}
 
 	std::cout << "  MML Interpolation: Done" << std::endl;
+}
+
+// Entry points for bench_main.cpp
+std::string bench_library() { return "MML"; }
+std::string bench_backend() { return "own C++ code"; }
+void bench_run(BenchmarkSuite& suite) {
+    run_mml_benchmarks(suite);
+    run_mml_ode_benchmarks(suite);
+    run_mml_interp_benchmarks(suite);
 }

@@ -106,7 +106,9 @@ Algorithms:
 
 ## Speed Comparison Benchmarks
 
-The `SpeedComparison` application provides comprehensive performance benchmarks across 9 categories:
+`SpeedComparison` benchmarks the libraries across 9 categories. Each library has its own program (`Bench_MML`, `Bench_Eigen`, ...), because GSL, OpenBLAS, LAPACK and MKL export the same function names and one shared program silently mixes them. `SpeedComparison` runs them all and merges the results.
+
+> **The winners and speedups below, and the `analysis/` documents, date from January 2026 and the old shared program.** Its linear algebra rows are not reliable: MKL's dot product and matrix multiply ran GSL's code, Armadillo's and Blaze's solvers ran MKL's, and OpenBLAS had no optimised kernels. See `results/2026-12-26_benchmark.txt` for a run with those problems fixed.
 
 ### Benchmark Categories
 
@@ -139,8 +141,11 @@ The `SpeedComparison` application provides comprehensive performance benchmarks 
 
 ```bash
 cd build/src/app_speed_comparison/Release
-./SpeedComparison
+./SpeedComparison              # all libraries
+./SpeedComparison Eigen MKL    # only these
 ```
+
+Every program prints the BLAS/LAPACK it uses. All of them run on one thread. Expect up to 2x variation between runs on a laptop, so repeat before comparing. On Windows, OpenBLAS is built with clang-cl: Visual Studio needs the "C++ Clang Compiler for Windows" component.
 
 ### Analysis Documents
 

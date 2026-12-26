@@ -1,12 +1,14 @@
 // Speed Comparison App - Main Entry Point
-// Benchmarks all 6 math libraries and produces comparison tables
+// Runs one benchmark program per library and produces the comparison tables
 
-#include <cmath>
+#include <algorithm>
+#include <cstdlib>
+#include <filesystem>
 #include <iostream>
 #include <string>
+#include <vector>
 
 #include "benchmark_framework.h"
-#include "bench_interface.h"
 
 void print_header() {
     std::cout << R"(
@@ -45,45 +47,44 @@ void print_config() {
     std::cout << std::endl;
 }
 
+// Runs one Bench_<Library> program and adds its results to the suite
+bool run_library(const std::filesystem::path& folder, const std::string& library, BenchmarkSuite& suite) {
+    const std::filesystem::path csv = folder / ("bench_" + library + ".csv");
+    std::error_code ignored;
+    std::filesystem::remove(csv, ignored);  // never read the results of an earlier run
+
+    std::string command = "\"" + (folder / ("Bench_" + library)).string() + "\" \"" + csv.string() + "\"";
+#ifdef _WIN32
+    command = "\"" + command + "\"";  // cmd.exe strips the outer quotes
+#endif
+    return std::system(command.c_str()) == 0 && suite.read_csv(csv.string());
+}
+
+// SpeedComparison [library...] runs all libraries, or only the named ones
 int main(int argc, char* argv[]) {
     print_header();
     print_config();
     
+    std::vector<std::string> libraries = {"MML", "Eigen", "GSL", "Boost", "Armadillo", "Blaze", "MKL"};
+    if (argc > 1) {
+        const std::vector<std::string> requested(argv + 1, argv + argc);
+        for (const auto& name : requested) {
+            if (std::find(libraries.begin(), libraries.end(), name) == libraries.end()) {
+                std::cerr << "Unknown library: " << name << std::endl;
+                return 2;
+            }
+        }
+        libraries = requested;
+    }
+    
+    const std::filesystem::path folder = std::filesystem::absolute(argv[0]).parent_path();
     BenchmarkSuite suite;
+    std::vector<std::string> failed;
     
-    std::cout << "\n[1/7] Running MML benchmarks..." << std::endl;
-    run_mml_benchmarks(suite);
-    
-    std::cout << "[2/7] Running Eigen benchmarks..." << std::endl;
-    run_eigen_benchmarks(suite);
-    
-    std::cout << "[3/7] Running GSL benchmarks..." << std::endl;
-    run_gsl_benchmarks(suite);
-    
-    std::cout << "[4/7] Running Boost uBLAS benchmarks..." << std::endl;
-    run_boost_benchmarks(suite);
-    
-    std::cout << "[5/7] Running Armadillo benchmarks..." << std::endl;
-    run_armadillo_benchmarks(suite);
-    
-    std::cout << "[6/7] Running Blaze benchmarks..." << std::endl;
-    run_blaze_benchmarks(suite);
-    
-    std::cout << "[7/7] Running Intel MKL benchmarks..." << std::endl;
-    run_mkl_benchmarks(suite);
-    
-    // ODE Benchmarks (MML, GSL, Boost only)
-    std::cout << "\n[ODE] Running ODE Solver benchmarks..." << std::endl;
-    run_mml_ode_benchmarks(suite);
-    run_gsl_ode_benchmarks(suite);
-    run_boost_ode_benchmarks(suite);
-    
-    // Interpolation Benchmarks (MML, GSL)
-    std::cout << "\n[INTERP] Running Interpolation benchmarks..." << std::endl;
-    run_mml_interp_benchmarks(suite);
-    run_gsl_interp_benchmarks(suite);
-    
-    std::cout << "\nAll benchmarks complete!" << std::endl;
+    for (size_t i = 0; i < libraries.size(); ++i) {
+        std::cout << "[" << i + 1 << "/" << libraries.size() << "] Running " << libraries[i] << " benchmarks..." << std::endl;
+        if (!run_library(folder, libraries[i], suite)) failed.push_back(libraries[i]);
+    }
     
     // Print detailed results grouped by category
     suite.print_results();
@@ -91,5 +92,7 @@ int main(int argc, char* argv[]) {
     // Print summary tables for each category
     suite.print_summary_tables();
     
-    return 0;
+    for (const auto& name : failed)
+        std::cerr << "FAILED: no results from Bench_" << name << std::endl;
+    return failed.empty() ? 0 : 1;
 }

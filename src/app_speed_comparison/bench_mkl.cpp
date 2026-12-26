@@ -54,7 +54,7 @@ namespace {
 	}
 } // namespace
 
-void run_mkl_benchmarks(BenchmarkSuite& suite) {
+static void run_mkl_benchmarks(BenchmarkSuite& suite) {
 	const int N = BenchmarkConfig::CHAIN_SIZE;
 	const int SOLVE_N = BenchmarkConfig::SOLVE_SIZE;
 	const int GRAM_ROWS = BenchmarkConfig::GRAM_ROWS;
@@ -588,4 +588,17 @@ void run_mkl_benchmarks(BenchmarkSuite& suite) {
 
 		suite.add_result(BenchCategory::EIGEN, "MKL", "EigenGen", time);
 	}
+}
+
+static std::string mkl_backend() {
+    char version[256] = {};
+    mkl_get_version_string(version, static_cast<int>(sizeof(version)) - 1);
+    return std::string(version) + ", " + std::to_string(mkl_get_max_threads()) + " thread(s)";
+}
+
+// Entry points for bench_main.cpp
+std::string bench_library() { return "MKL"; }
+std::string bench_backend() { return mkl_backend(); }
+void bench_run(BenchmarkSuite& suite) {
+    run_mkl_benchmarks(suite);
 }

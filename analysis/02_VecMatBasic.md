@@ -1,5 +1,7 @@
 # VecMatBasic Performance Analysis
 
+> **Superseded (2026-12-26):** the linear algebra numbers here come from the old shared benchmark program, where some libraries ran another library's BLAS or LAPACK. See `results/2026-12-26_benchmark.txt`.
+
 **Category:** Basic Vector and Matrix Operations  
 **Operations:** Add, DotProd, Transpose, VecNorm  
 **Test Size:** 1,000,000 element vectors, 500×500 matrices

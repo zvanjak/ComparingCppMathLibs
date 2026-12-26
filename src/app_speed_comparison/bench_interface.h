@@ -1,58 +1,17 @@
-// Benchmark Interface - All library benchmarks implement these functions
+// Benchmark interface
+// Every library has its own program (Bench_<Library>), built from bench_main.cpp and one
+// bench_<library>.cpp. The libraries must not share a program: GSL, OpenBLAS and MKL export
+// the same BLAS and LAPACK names, and the linker would give all of them the same code.
 #ifndef BENCH_INTERFACE_H
 #define BENCH_INTERFACE_H
 
+#include <string>
+
 #include "benchmark_framework.h"
 
-// Each library implements these benchmark functions
-// Returns time in milliseconds for each operation
-
-// =========================================================================
-// MML Benchmarks
-// =========================================================================
-void run_mml_benchmarks(BenchmarkSuite& suite);
-
-// =========================================================================
-// Eigen Benchmarks  
-// =========================================================================
-void run_eigen_benchmarks(BenchmarkSuite& suite);
-
-// =========================================================================
-// GSL Benchmarks
-// =========================================================================
-void run_gsl_benchmarks(BenchmarkSuite& suite);
-
-// =========================================================================
-// Boost uBLAS Benchmarks
-// =========================================================================
-void run_boost_benchmarks(BenchmarkSuite& suite);
-
-// =========================================================================
-// Armadillo Benchmarks
-// =========================================================================
-void run_armadillo_benchmarks(BenchmarkSuite& suite);
-
-// =========================================================================
-// Blaze Benchmarks
-// =========================================================================
-void run_blaze_benchmarks(BenchmarkSuite& suite);
-
-// =========================================================================
-// Intel MKL Benchmarks
-// =========================================================================
-void run_mkl_benchmarks(BenchmarkSuite& suite);
-
-// =========================================================================
-// Category-Specific Benchmark Functions (ODE)
-// =========================================================================
-void run_mml_ode_benchmarks(BenchmarkSuite& suite);
-void run_gsl_ode_benchmarks(BenchmarkSuite& suite);
-void run_boost_ode_benchmarks(BenchmarkSuite& suite);
-
-// =========================================================================
-// Category-Specific Benchmark Functions (Interpolation)
-// =========================================================================
-void run_mml_interp_benchmarks(BenchmarkSuite& suite);
-void run_gsl_interp_benchmarks(BenchmarkSuite& suite);
+// Implemented by each bench_<library>.cpp
+std::string bench_library();              // name used in the result tables
+std::string bench_backend();              // code that does the BLAS and LAPACK work
+void bench_run(BenchmarkSuite& suite);    // runs every benchmark of the library
 
 #endif // BENCH_INTERFACE_H

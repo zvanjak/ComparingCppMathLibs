@@ -4,6 +4,7 @@
 #include <memory>
 
 #include "bench_interface.h"
+#include <gsl/gsl_version.h>
 #include <gsl/gsl_matrix.h>
 #include <gsl/gsl_vector.h>
 #include <gsl/gsl_blas.h>
@@ -92,7 +93,7 @@ namespace {
     }
 }
 
-void run_gsl_benchmarks(BenchmarkSuite& suite) {
+static void run_gsl_benchmarks(BenchmarkSuite& suite) {
     const int N = BenchmarkConfig::CHAIN_SIZE;
     const int SOLVE_N = BenchmarkConfig::SOLVE_SIZE;
     const int GRAM_ROWS = BenchmarkConfig::GRAM_ROWS;
@@ -872,7 +873,7 @@ int pendulum(double t, const double y[], double f[], void *params) {
 
 } // namespace GslOdeSystems
 
-void run_gsl_ode_benchmarks(BenchmarkSuite& suite) {
+static void run_gsl_ode_benchmarks(BenchmarkSuite& suite) {
     std::cout << "Running GSL ODE benchmarks..." << std::endl;
     
     const int STEPS = BenchmarkConfig::ODE_STEPS;
@@ -1032,7 +1033,7 @@ void run_gsl_ode_benchmarks(BenchmarkSuite& suite) {
 // GSL INTERPOLATION BENCHMARKS
 // ===================================================================================
 
-void run_gsl_interp_benchmarks(BenchmarkSuite& suite) {
+static void run_gsl_interp_benchmarks(BenchmarkSuite& suite) {
     std::cout << "Running GSL Interpolation benchmarks..." << std::endl;
     
     const int N = BenchmarkConfig::INTERP_DATA_POINTS;
@@ -1176,4 +1177,13 @@ void run_gsl_interp_benchmarks(BenchmarkSuite& suite) {
     }
     
     std::cout << "  GSL Interpolation: Done" << std::endl;
+}
+
+// Entry points for bench_main.cpp
+std::string bench_library() { return "GSL"; }
+std::string bench_backend() { return std::string("GSL ") + gsl_version + " with its own gslcblas"; }
+void bench_run(BenchmarkSuite& suite) {
+    run_gsl_benchmarks(suite);
+    run_gsl_ode_benchmarks(suite);
+    run_gsl_interp_benchmarks(suite);
 }

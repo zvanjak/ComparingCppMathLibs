@@ -1,145 +1,90 @@
-# Speed Comparison App - Links ALL math libraries
-cmake_minimum_required(VERSION 3.15)
-
+# Speed comparison: one benchmark program per library, plus SpeedComparison, which runs
+# them all and merges their results.
+#
+# Never link two of GSL, OpenBLAS, LAPACK and MKL providers into one program. They export the
+# same BLAS and LAPACK names, so the linker would silently give several libraries the same code.
 project(SpeedComparison)
 
-# ==========================================================================
-# Executable
-# ==========================================================================
-
-add_executable(SpeedComparison
-    main_speed_comparison.cpp
-    bench_mml.cpp
-    bench_eigen.cpp
-    bench_gsl.cpp
-    bench_boost.cpp
-    bench_armadillo.cpp
-    bench_blaze.cpp
-    bench_mkl.cpp
-)
-
-# C++17 standard
-target_compile_features(SpeedComparison PRIVATE cxx_std_17)
-
-# MSVC big objects flag
-if(MSVC)
-    target_compile_options(SpeedComparison PRIVATE /bigobj)
-endif()
-
-# Windows-specific defines
-if(WIN32)
-    target_compile_definitions(SpeedComparison PRIVATE 
-        _USE_MATH_DEFINES
-        NOMINMAX
-    )
-endif()
-
-# ==========================================================================
-# MML - Header-only custom library (v2.0, mml/ prefixed includes)
-# ==========================================================================
-target_include_directories(SpeedComparison PRIVATE
-    ${CMAKE_CURRENT_SOURCE_DIR}
-    ${CMAKE_SOURCE_DIR}/libs/MML
-)
-
-# ==========================================================================
-# Eigen3 - Header-only library with BLAS/LAPACK backend
-# ==========================================================================
-find_package(Eigen3 QUIET)
-if(TARGET Eigen3::Eigen)
-    target_link_libraries(SpeedComparison PRIVATE Eigen3::Eigen)
-else()
-    if(DEFINED EIGEN3_INCLUDE_DIR)
-        target_include_directories(SpeedComparison PRIVATE ${EIGEN3_INCLUDE_DIR})
-    else()
-        message(FATAL_ERROR "Eigen3 not found. Please set EIGEN3_INCLUDE_DIR.")
+function(add_benchmark library source)
+    add_executable(Bench_${library} bench_main.cpp ${source})
+    if(MSVC)
+        target_compile_options(Bench_${library} PRIVATE /bigobj)
     endif()
+    if(WIN32)
+        target_compile_definitions(Bench_${library} PRIVATE _USE_MATH_DEFINES NOMINMAX)
+    endif()
+    add_dependencies(SpeedComparison Bench_${library})
+endfunction()
+
+# Runner. Uses no math library; expects the Bench_ programs in its own folder.
+add_executable(SpeedComparison main_speed_comparison.cpp)
+
+# OpenBLAS (Eigen, Armadillo, Blaze) and reference LAPACK on top of it (Armadillo, Blaze)
+find_package(LAPACK REQUIRED)
+if(WIN32)
+    find_package(OpenBLAS CONFIG REQUIRED)
+    set(BENCH_BLAS OpenBLAS::OpenBLAS)
+    set(BENCH_LAPACK LAPACK::LAPACK OpenBLAS::OpenBLAS)
+else()
+    set(BLA_VENDOR OpenBLAS)
+    find_package(BLAS REQUIRED)
+    set(BENCH_BLAS ${BLAS_LIBRARIES})
+    set(BENCH_LAPACK ${LAPACK_LIBRARIES} ${BLAS_LIBRARIES})
 endif()
 
-# Enable Eigen to use BLAS/LAPACK for better performance
-target_compile_definitions(SpeedComparison PRIVATE
-    EIGEN_USE_BLAS
-    EIGEN_USE_LAPACK
-)
+# MML and Boost use no BLAS
+add_benchmark(MML bench_mml.cpp)
+target_include_directories(Bench_MML PRIVATE ${CMAKE_SOURCE_DIR}/libs/MML)
 
-# ==========================================================================
-# GSL - GNU Scientific Library
-# ==========================================================================
-find_package(GSL REQUIRED)
-target_link_libraries(SpeedComparison PRIVATE GSL::gsl GSL::gslcblas)
-
-# ==========================================================================
-# Boost - uBLAS (header-only)
-# ==========================================================================
+add_benchmark(Boost bench_boost.cpp)
 if(NOT TARGET Boost::boost)
     find_package(Boost REQUIRED)
 endif()
-target_link_libraries(SpeedComparison PRIVATE Boost::boost)
+target_link_libraries(Bench_Boost PRIVATE Boost::boost)
 
-# ==========================================================================
-# Armadillo + BLAS/LAPACK - Platform specific
-# ==========================================================================
+# Eigen, with large products delegated to OpenBLAS
+add_benchmark(Eigen bench_eigen.cpp)
+find_package(Eigen3 CONFIG REQUIRED)
+target_link_libraries(Bench_Eigen PRIVATE Eigen3::Eigen ${BENCH_BLAS})
+target_compile_definitions(Bench_Eigen PRIVATE EIGEN_USE_BLAS)
+
+# GSL, with its own CBLAS
+add_benchmark(GSL bench_gsl.cpp)
+find_package(GSL REQUIRED)
+target_link_libraries(Bench_GSL PRIVATE GSL::gsl GSL::gslcblas)
+
+# Armadillo
+add_benchmark(Armadillo bench_armadillo.cpp)
+target_compile_definitions(Bench_Armadillo PRIVATE ARMA_USE_LAPACK ARMA_USE_BLAS)
 if(WIN32)
-    # Windows: Use local headers + vcpkg OpenBLAS/LAPACK
-    target_include_directories(SpeedComparison PRIVATE 
-        ${CMAKE_SOURCE_DIR}/libs/armadillo-code/include
-    )
-    find_package(OpenBLAS CONFIG REQUIRED)
-    find_package(LAPACK REQUIRED)
-    target_link_libraries(SpeedComparison PRIVATE 
-        OpenBLAS::OpenBLAS 
-        LAPACK::LAPACK
-    )
-    target_compile_definitions(SpeedComparison PRIVATE 
-        ARMA_USE_LAPACK
-        ARMA_USE_BLAS
-        ARMA_DONT_USE_WRAPPER
-        ARMA_BLAS_UNDERSCORE
-    )
+    target_include_directories(Bench_Armadillo PRIVATE ${CMAKE_SOURCE_DIR}/libs/armadillo-code/include)
+    target_compile_definitions(Bench_Armadillo PRIVATE ARMA_DONT_USE_WRAPPER ARMA_BLAS_UNDERSCORE)
 else()
-    # Linux: Use system-installed Armadillo with its wrapper library
     find_package(Armadillo REQUIRED)
-    target_include_directories(SpeedComparison PRIVATE ${ARMADILLO_INCLUDE_DIRS})
-    target_link_libraries(SpeedComparison PRIVATE ${ARMADILLO_LIBRARIES})
-    find_package(LAPACK REQUIRED)
-    find_package(BLAS REQUIRED)
-    target_link_libraries(SpeedComparison PRIVATE ${LAPACK_LIBRARIES} ${BLAS_LIBRARIES})
-    target_compile_definitions(SpeedComparison PRIVATE 
-        ARMA_USE_LAPACK
-        ARMA_USE_BLAS
-    )
+    target_include_directories(Bench_Armadillo PRIVATE ${ARMADILLO_INCLUDE_DIRS})
+    target_link_libraries(Bench_Armadillo PRIVATE ${ARMADILLO_LIBRARIES})
 endif()
+target_link_libraries(Bench_Armadillo PRIVATE ${BENCH_LAPACK})
 
-# ==========================================================================
-# Blaze - Header-only with BLAS backend
-# ==========================================================================
-target_include_directories(SpeedComparison PRIVATE 
-    ${CMAKE_SOURCE_DIR}/libs/blaze
-)
-target_compile_definitions(SpeedComparison PRIVATE BLAZE_BLAS_MODE=1)
+# Blaze
+add_benchmark(Blaze bench_blaze.cpp)
+target_include_directories(Bench_Blaze PRIVATE ${CMAKE_SOURCE_DIR}/libs/blaze)
+target_compile_definitions(Bench_Blaze PRIVATE BLAZE_BLAS_MODE=1)
+target_link_libraries(Bench_Blaze PRIVATE ${BENCH_LAPACK})
 
-# ==========================================================================
-# Intel MKL - Platform specific
-# ==========================================================================
+# Intel MKL (LP64, sequential)
+add_benchmark(MKL bench_mkl.cpp)
 if(WIN32)
     set(MKL_ROOT "C:/Program Files (x86)/Intel/oneAPI/mkl/latest")
-    set(MKL_INCLUDE_DIR "${MKL_ROOT}/include")
-    set(MKL_LIB_DIR "${MKL_ROOT}/lib")
-    
-    target_include_directories(SpeedComparison PRIVATE ${MKL_INCLUDE_DIR})
-    target_link_libraries(SpeedComparison PRIVATE 
-        "${MKL_LIB_DIR}/mkl_intel_lp64.lib"
-        "${MKL_LIB_DIR}/mkl_sequential.lib"
-        "${MKL_LIB_DIR}/mkl_core.lib"
+    target_link_libraries(Bench_MKL PRIVATE
+        "${MKL_ROOT}/lib/mkl_intel_lp64.lib"
+        "${MKL_ROOT}/lib/mkl_sequential.lib"
+        "${MKL_ROOT}/lib/mkl_core.lib"
     )
 else()
-    # Linux: Intel oneAPI installed to /opt/intel
     set(MKL_ROOT "/opt/intel/oneapi/mkl/latest")
-    set(MKL_INCLUDE_DIR "${MKL_ROOT}/include")
     set(MKL_LIB_DIR "${MKL_ROOT}/lib/intel64")
-    
-    target_include_directories(SpeedComparison PRIVATE ${MKL_INCLUDE_DIR})
-    target_link_libraries(SpeedComparison PRIVATE 
+    target_link_libraries(Bench_MKL PRIVATE
         "${MKL_LIB_DIR}/libmkl_intel_lp64.so"
         "${MKL_LIB_DIR}/libmkl_sequential.so"
         "${MKL_LIB_DIR}/libmkl_core.so"
@@ -147,10 +92,6 @@ else()
         m
         dl
     )
-    
-    # Set rpath for runtime library discovery
-    set_target_properties(SpeedComparison PROPERTIES
-        BUILD_RPATH "${MKL_LIB_DIR}"
-        INSTALL_RPATH "${MKL_LIB_DIR}"
-    )
+    set_target_properties(Bench_MKL PROPERTIES BUILD_RPATH "${MKL_LIB_DIR}" INSTALL_RPATH "${MKL_LIB_DIR}")
 endif()
+target_include_directories(Bench_MKL PRIVATE "${MKL_ROOT}/include")

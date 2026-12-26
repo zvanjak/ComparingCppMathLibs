@@ -1,5 +1,7 @@
 # VecMatAdvanced Performance Analysis
 
+> **Superseded (2026-12-26):** the linear algebra numbers here come from the old shared benchmark program, where some libraries ran another library's BLAS or LAPACK. See `results/2026-12-26_benchmark.txt`.
+
 **Category:** Advanced Vector/Matrix Operations & Algorithms  
 **Operations:** MatChain, MatExp, NBody, KMeans, RayTri  
 **Focus:** Algorithm-heavy, real-world computational tasks

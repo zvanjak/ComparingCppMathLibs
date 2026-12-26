@@ -3,6 +3,7 @@
 #include <random>
 
 #include "bench_interface.h"
+#include "openblas_info.h"
 #include <Eigen/Dense>
 #include <Eigen/Eigenvalues>
 
@@ -33,7 +34,7 @@ namespace {
     }
 }
 
-void run_eigen_benchmarks(BenchmarkSuite& suite) {
+static void run_eigen_benchmarks(BenchmarkSuite& suite) {
     const int N = BenchmarkConfig::CHAIN_SIZE;
     const int SOLVE_N = BenchmarkConfig::SOLVE_SIZE;
     const int GRAM_ROWS = BenchmarkConfig::GRAM_ROWS;
@@ -432,4 +433,11 @@ void run_eigen_benchmarks(BenchmarkSuite& suite) {
     }
     
     std::cout << "  Eigen: Done" << std::endl;
+}
+
+// Entry points for bench_main.cpp
+std::string bench_library() { return "Eigen"; }
+std::string bench_backend() { return openblas_backend(); }
+void bench_run(BenchmarkSuite& suite) {
+    run_eigen_benchmarks(suite);
 }

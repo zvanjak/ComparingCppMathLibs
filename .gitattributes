@@ -1,3 +1,6 @@
 
 # Use bd merge for beads JSONL files
 .beads/issues.jsonl merge=beads
+
+# vcpkg applies these patches as is; keep LF
+cmake/vcpkg-overlay-ports/** text eol=lf

@@ -4,7 +4,10 @@
 #ifndef BENCHMARK_FRAMEWORK_H
 #define BENCHMARK_FRAMEWORK_H
 
+#include <fstream>
 #include <iostream>
+#include <limits>
+#include <sstream>
 #include <iomanip>
 #include <string>
 #include <vector>
@@ -108,6 +111,36 @@ public:
                     const std::string& test, double time_ms, 
                     bool success = true, const std::string& notes = "") {
         results.push_back({category, library, test, time_ms, success, notes});
+    }
+    
+    // Exchange results between the per-library programs and SpeedComparison
+    bool write_csv(const std::string& path) const {
+        std::ofstream out(path);
+        out.precision(std::numeric_limits<double>::max_digits10);
+        for (const auto& r : results)
+            out << r.category << ',' << r.library_name << ',' << r.test_name << ','
+                << r.time_ms << ',' << r.success << '\n';
+        out.close();
+        return !out.fail();
+    }
+    
+    // Appends the results in the file; false if it is missing, empty or malformed
+    bool read_csv(const std::string& path) {
+        std::ifstream in(path);
+        std::vector<BenchmarkResult> read;
+        std::string line;
+        while (std::getline(in, line)) {
+            std::istringstream fields(line);
+            BenchmarkResult r;
+            char comma = 0;
+            std::getline(fields, r.category, ',');
+            std::getline(fields, r.library_name, ',');
+            std::getline(fields, r.test_name, ',');
+            if (!(fields >> r.time_ms >> comma >> r.success)) return false;
+            read.push_back(r);
+        }
+        results.insert(results.end(), read.begin(), read.end());
+        return !read.empty();
     }
     
     // Print results grouped by category
@@ -234,7 +267,7 @@ private:
                 tests.push_back(r.test_name);
         }
         
-        std::vector<std::string> libraries = {"MML", "Eigen", "GSL", "Boost", "Armadillo", "Blaze"};
+        std::vector<std::string> libraries = {"MML", "Eigen", "GSL", "Boost", "Armadillo", "Blaze", "MKL"};
         
         const int lib_width = 12;
         const int col_width = 12;

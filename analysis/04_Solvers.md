@@ -1,5 +1,7 @@
 # Linear Algebra Solvers Performance Analysis
 
+> **Superseded (2026-12-26):** the linear algebra numbers here come from the old shared benchmark program, where some libraries ran another library's BLAS or LAPACK. See `results/2026-12-26_benchmark.txt`.
+
 **Category:** Matrix Decompositions & Linear System Solvers  
 **Operations:** LinSolve, Gram, Inverse, Cholesky, QR, SVD, LstSq  
 **Focus:** Core numerical linear algebra for scientific computing

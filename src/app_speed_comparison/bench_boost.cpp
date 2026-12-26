@@ -62,7 +62,7 @@ namespace {
     }
 }
 
-void run_boost_benchmarks(BenchmarkSuite& suite) {
+static void run_boost_benchmarks(BenchmarkSuite& suite) {
     const int N = BenchmarkConfig::CHAIN_SIZE;
     const int SOLVE_N = BenchmarkConfig::SOLVE_SIZE;
     const int GRAM_ROWS = BenchmarkConfig::GRAM_ROWS;
@@ -649,7 +649,7 @@ void run_boost_benchmarks(BenchmarkSuite& suite) {
 // BOOST ODE BENCHMARKS
 // ===================================================================================
 
-void run_boost_ode_benchmarks(BenchmarkSuite& suite) {
+static void run_boost_ode_benchmarks(BenchmarkSuite& suite) {
     std::cout << "Running Boost ODE benchmarks..." << std::endl;
     
     using namespace boost::numeric::odeint;
@@ -770,4 +770,12 @@ void run_boost_ode_benchmarks(BenchmarkSuite& suite) {
     }
     
     std::cout << "  Boost ODE: Done" << std::endl;
+}
+
+// Entry points for bench_main.cpp
+std::string bench_library() { return "Boost"; }
+std::string bench_backend() { return "own C++ code"; }
+void bench_run(BenchmarkSuite& suite) {
+    run_boost_benchmarks(suite);
+    run_boost_ode_benchmarks(suite);
 }
