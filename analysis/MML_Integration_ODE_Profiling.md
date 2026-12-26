@@ -4,6 +4,10 @@
 **MML:** 2.1 pre-release (`e9a6f46bb`). The files involved are the same in current master (`47d7a9ac4`).
 **Patch:** [patches/mml-integration-ode-speed.patch](patches/mml-integration-ode-speed.patch), tried on a scratch copy only. MML itself is unchanged.
 
+**Update, same day:** the fixes are on branch `claude/integration-ode-speed` of MinimalMathLibrary, extended to all
+fixed-step methods. MML's full test suite passes there. The branch replaces the patch file, which is kept as
+the record of this experiment.
+
 ## Result
 
 Medians of three runs of this project's benchmark, in milliseconds:
@@ -32,7 +36,7 @@ Boost's test does not do, costs nothing measurable.
 **Fix:** the solver keeps the work vectors and passes them to each step. Allocations drop from 3007 to 10,
 the results are bit-identical, and MML ends up level with Boost and within 14% of a hand-written loop.
 
-The patch covers RK4 only. The other step calculators used with the fixed-step solver (Euler-Cromer,
+The patch covers RK4 only; the branch covers all of them. In unmodified MML the other step calculators used with the fixed-step solver (Euler-Cromer,
 Verlet, midpoint, Cash-Karp, Dormand-Prince 5 and 8) allocate the same way. The adaptive steppers in
 `ODESteppers.h` already keep their work vectors.
 
@@ -57,5 +61,5 @@ first estimate before setting up the queue would be the next step; it has not be
 - The benchmark's answers are correct with the patch, and MML's other benchmark rows do not change beyond noise.
 - ODE and singular integral results are bit-identical. The Gauss-Kronrod results differ at most in the last digits.
 - 13 hard integrands were compared before and after, including overflow, underflow, NaN and very wide ranges. All succeed or fail as before.
-- **MML's own test suite has not been run with the patch.** Do that before merging it.
+- MML's own test suite was run on the branch, not on this patch.
 - Only the 15-point rule is rewritten. The 21 and 31-point rules gain from the cheaper products only.
