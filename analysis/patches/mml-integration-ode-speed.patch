@@ -1,0 +1,231 @@
+--- mml/algorithms/ODESolvers/ODESolverFixedStep.h
++++ mml/algorithms/ODESolvers/ODESolverFixedStep.h
+@@ -61,12 +61,13 @@
+ 			Real t = t1;
+ 			Real h = (t2 - t1) / numSteps;
+ 
++			std::array<Vector<Real>, 3> work;
+ 			for (int k = 1; k <= numSteps; k++) {
+ 				_odeSys.derivs(t, x, dxdt);
+-				_stepCalc.calcStep(_odeSys, t, x, dxdt, h, x_out, x_err);
++				_stepCalc.calcStepWork(_odeSys, t, x, dxdt, h, x_out, x_err, work);
+ 				t += h;
+-				x = x_out;
+-				sol.fillValues(k, t, x);
++				sol.fillValues(k, t, x_out);
++				std::swap(x, x_out);
+ 			}
+ 
+ 			return sol;
+--- mml/algorithms/ODESolvers/ODEStepCalculators.h
++++ mml/algorithms/ODESolvers/ODEStepCalculators.h
+@@ -181,8 +181,14 @@
+ 	public:
+ 		void calcStep(const IODESystem& odeSystem, const Real t, const Vector<Real>& x_start, const Vector<Real>& dxdt, const Real h,
+ 					  Vector<Real>& x_out, Vector<Real>& x_err_out) const override {
++			std::array<Vector<Real>, 3> work;
++			calcStepWork(odeSystem, t, x_start, dxdt, h, x_out, x_err_out, work);
++		}
++		void calcStepWork(const IODESystem& odeSystem, const Real t, const Vector<Real>& x_start, const Vector<Real>& dxdt, const Real h,
++					  Vector<Real>& x_out, Vector<Real>& x_err_out, std::array<Vector<Real>, 3>& work) const override {
+ 			int i, n = odeSystem.getDim();
+-			Vector<Real> dx_mid(n), dx_temp(n), x_temp(n);
++			for (auto& w : work) if (w.size() != n) w.resize(n);
++			auto& [dx_mid, dx_temp, x_temp] = work;
+ 
+ 			Real xh, hh, h6;
+ 			hh = h * MML::Real(0.5);
+--- mml/core/Integration/GaussKronrod.h
++++ mml/core/Integration/GaussKronrod.h
+@@ -118,8 +118,31 @@
+ 			auto sample = [&](Real x) { return IntegrationDetail::Sample(counted, evaluations, checkFinite, x); };
+ 			auto weighted = [&](Real weight, Real value) { return IntegrationDetail::Product({half_length, weight, value}); };
+ 
+-			// Function value at center (used by both Gauss and Kronrod)
+-			Real f_center = sample(center);
++			// Sample first, sum unscaled, scale once. Fall back to the scaled products on overflow or underflow.
++			std::array<Real, GK15_N> plus, minus;
++			plus[0] = sample(center);
++			for (int i = 1; i < GK15_N; i++) {
++				const Real dx = half_length * xGK15[i];
++				plus[i] = sample(center + dx);
++				minus[i] = sample(center - dx);
++			}
++			{
++				Real k = wGK15[0] * plus[0], g = wG7[0] * plus[0], m = std::abs(k);
++				for (int i = 1; i < GK15_N; i++) {
++					k += wGK15[i] * (plus[i] + minus[i]);
++					m += wGK15[i] * (std::abs(plus[i]) + std::abs(minus[i]));
++				}
++				for (int i = 1; i < G7_N; i++) g += wG7[i] * (plus[2 * i] + minus[2 * i]);
++				const Real size = m * std::abs(half_length);
++				constexpr Real tiny = std::numeric_limits<Real>::min() / std::numeric_limits<Real>::epsilon();
++				if ((m == 0 || (m >= tiny && size >= tiny)) && size <= std::numeric_limits<Real>::max()) {
++					auto result = GKResult::Fixed(k * half_length, std::abs((k - g) * half_length), evaluations);
++					result.roundoff_floor = Precision::IntegrationRoundoffFloorScale * size;
++					return result;
++				}
++			}
++			auto stored = [&](int i, bool upper) { return upper ? plus[i] : minus[i]; };
++			Real f_center = plus[0];
+ 
+ 			// Compute sums
+ 			Real result_gauss = weighted(wG7[0], f_center);
+@@ -128,9 +151,7 @@
+ 
+ 			// Symmetric pairs
+ 			for (int i = 1; i < GK15_N; i++) {
+-				Real x_scaled = half_length * xGK15[i];
+-				Real f_plus = sample(center + x_scaled);
+-				Real f_minus = sample(center - x_scaled);
++				Real f_plus = stored(i, true), f_minus = stored(i, false);
+ 
+ 				// All points contribute to Kronrod
+ 				result_kronrod += weighted(wGK15[i], f_plus) + weighted(wGK15[i], f_minus);
+--- mml/core/Integration/Integration1D.h
++++ mml/core/Integration/Integration1D.h
+@@ -146,9 +146,11 @@
+ 		}
+ 
+ 		template<class Quadrature>
+-		IntegrationResult RefinementResult(Quadrature& quadrature, Real value, Real error, int iteration, bool converged) {
++		IntegrationResult RefinementResult(Quadrature& quadrature, Real value, Real error, int iteration, bool converged, [[maybe_unused]] bool discard = false) {
+ 			RequireFinite(value, "Integration refinement");
+ 			if (!std::isnan(error)) RequireFinite(error, "Integration error");
++			// Intermediate levels need the finite checks only; build the message when it is kept.
++			if (discard && !quadrature._progress) return {};
+ 			IntegrationResult result(value, error, iteration, converged, !std::isnan(error));
+ 			result.function_evaluations = quadrature._evaluations;
+ 			if (!converged) {
+@@ -182,7 +184,7 @@
+ 				}
+ 
+ 				last_error = j > 0 ? std::abs(currSum - oldSum) : NoEstimate;
+-				static_cast<void>(RefinementResult(t, currSum, last_error, j + 1, false));
++				static_cast<void>(RefinementResult(t, currSum, last_error, j + 1, false, true));
+ 				oldSum = currSum;
+ 			}
+ 			return RefinementResult(t, currSum, last_error, j, false);
+@@ -213,7 +215,7 @@
+ 				}
+ 
+ 				last_error = j > 0 ? std::abs(currSum - oldSum) : NoEstimate;
+-				static_cast<void>(RefinementResult(t, currSum, last_error, j + 1, false));
++				static_cast<void>(RefinementResult(t, currSum, last_error, j + 1, false, true));
+ 				oldSum = currSum;
+ 				ost = st;
+ 			}
+@@ -242,7 +244,7 @@
+ 			for (int j = 0; j < JMAX; j++)
+ 			{
+ 				s[j] = trap.next();
+-				static_cast<void>(RefinementResult(trap, s[j], NoEstimate, j + 1, false));
++				static_cast<void>(RefinementResult(trap, s[j], NoEstimate, j + 1, false, true));
+ 
+ 				if (j >= K - 1)
+ 				{
+@@ -296,7 +298,7 @@
+ 					{
+ 						return RefinementResult(trap, ss, std::abs(dss), j + 1, true);
+ 					}
+-					static_cast<void>(RefinementResult(trap, ss, std::abs(dss), j + 1, false));
++					static_cast<void>(RefinementResult(trap, ss, std::abs(dss), j + 1, false, true));
+ 				}
+ 
+ 				h[j + 1] = MML::Real(0.25) * h[j];
+--- mml/core/Integration/IntegrationBase.h
++++ mml/core/Integration/IntegrationBase.h
+@@ -143,6 +143,17 @@
+ 		};
+ 
+ 		inline Real Product(std::initializer_list<Real> factors, Real denominator = 1) {
++			if (denominator == 1) {
++				// Bit-identical to the scaled product while every partial product stays normal.
++				Real plain = 1;
++				bool normal = true;
++				for (Real factor : factors) {
++					plain *= factor;
++					const Real size = std::abs(plain);
++					normal = normal && size >= std::numeric_limits<Real>::min() && size <= std::numeric_limits<Real>::max();
++				}
++				if (normal) return plain;
++			}
+ 			int exponent = 0;
+ 			Real fraction = 1 / std::frexp(denominator, &exponent);
+ 			exponent = -exponent;
+@@ -160,7 +171,7 @@
+ 		}
+ 
+ 		inline void RequireFinite(Real value, const char* context) {
+-			if (!std::isfinite(value))
++			if (!(std::abs(value) <= std::numeric_limits<Real>::max()))
+ 				throw NumericalMethodError(std::string(context) + ": non-finite integral or error estimate");
+ 		}
+ 
+@@ -249,7 +260,10 @@
+ 			using ValueSum = std::conditional_t<std::is_same_v<Value, Complex>, ComplexSum, Sum>;
+ 			struct Cell {
+ 				Domain domain;
+-				BasicIntegrationResult<Value> estimate;
++				struct Estimate {
++					Value value; Real error_estimate;
++					Estimate(const BasicIntegrationResult<Value>& r) : value(r.value), error_estimate(r.error_estimate) {}
++				} estimate;
+ 				int depth;
+ 				bool operator<(const Cell& other) const { return estimate.error_estimate < other.estimate.error_estimate; }
+ 			};
+@@ -297,6 +311,13 @@
+ 			for (;;) {
+ 				Real target = std::max(absolute, relative * std::abs(result.value));
+ 				if (result.error_estimate <= target) {
++					// Nothing was subdivided, so no parent was subtracted and re-summing changes nothing.
++					if (subdivisions == 0 && domains.size() == 1) {
++						result.status = AlgorithmStatus::Success;
++						result.converged = true;
++						result.error_message.clear();
++						return;
++					}
+ 					// Re-sum the retained frontier before approval; removed parent errors must not cancel leaf uncertainty.
+ 					auto frontier = pending;
+ 					values = terminalValues;
+--- mml/core/Integration/IntegrationImproper.h
++++ mml/core/Integration/IntegrationImproper.h
+@@ -160,7 +160,7 @@
+ 		for (int j = 0; j < JMAX; j++)
+ 		{
+ 			s[j] = mid.next();
+-			static_cast<void>(IntegrationDetail::RefinementResult(mid, s[j], NoEstimate, j + 1, false));
++			static_cast<void>(IntegrationDetail::RefinementResult(mid, s[j], NoEstimate, j + 1, false, true));
+ 			
+ 			if (j >= K - 1)
+ 			{
+@@ -200,7 +200,7 @@
+ 				
+ 				if (std::abs(dss) <= eps * std::abs(ss) || (ss == 0.0 && dss == 0.0))
+ 					return IntegrationDetail::RefinementResult(mid, ss, std::abs(dss), j + 1, true);
+-				static_cast<void>(IntegrationDetail::RefinementResult(mid, ss, std::abs(dss), j + 1, false));
++				static_cast<void>(IntegrationDetail::RefinementResult(mid, ss, std::abs(dss), j + 1, false, true));
+ 			}
+ 			
+ 			// h → h/9 for midpoint rule (not h/4 as in trapezoidal)
+--- mml/interfaces/IODESystemStepCalculator.h
++++ mml/interfaces/IODESystemStepCalculator.h
+@@ -29,6 +29,7 @@
+ #if !defined MML_IODE_SYSTEM_STEP_CALC_H
+ #define MML_IODE_SYSTEM_STEP_CALC_H
+ 
++#include <array>
+ #include <mml/MMLBase.h>
+ 
+ #include <mml/interfaces/IODESystem.h>
+@@ -76,6 +77,10 @@
+ 		virtual void calcStep(const IODESystem& odeSystem, 
+ 													const Real t, const Vector<Real>& x_start, const Vector<Real>& dxdt,
+ 													const Real h, Vector<Real>& xout, Vector<Real>& xerr) const = 0;
++		virtual void calcStepWork(const IODESystem& odeSystem, const Real t, const Vector<Real>& x_start, const Vector<Real>& dxdt,
++			const Real h, Vector<Real>& xout, Vector<Real>& xerr, std::array<Vector<Real>, 3>&) const {
++			calcStep(odeSystem, t, x_start, dxdt, h, xout, xerr);
++		}
+ 	};
+ }
+ #endif

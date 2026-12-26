@@ -36,8 +36,9 @@ symmetric eigenvalues (2 to 4 times). Boost has only LU, at about MML's speed.
 | ODE solvers | 7 to 11 times slower | 1.5 to 2.6 times slower |
 | Interpolation | 1.8 to 23 times slower | 1.8 to 23 times slower |
 
-MML's integration and ODE rows are the ones worth profiling. On the simple integrals MML evaluates the
-function only 15 times, so most of the time is overhead around the evaluations.
+MML's integration and ODE times are mostly overhead around the function evaluations. The causes, and a
+patch that makes the ODE solver level with Boost, are in
+[MML_Integration_ODE_Profiling.md](MML_Integration_ODE_Profiling.md).
 
 ## How to read the tables
 
