@@ -3,6 +3,9 @@
 #include <random>
 
 #include "bench_interface.h"
+#include "numeric_problems.h"
+#include "mml/core/Integration.h"
+#include "mml/core/Derivation.h"
 #include <mml/MMLBase.h>
 #include <mml/base/Vector/Vector.h>
 #include <mml/base/Vector/VectorTypes2D.h>
@@ -366,7 +369,7 @@ static void run_mml_benchmarks(BenchmarkSuite& suite) {
 
 	// Test: Linear System Solve (Ax = b using LU)
 	{
-		Matrix<double> A = random_spd_matrix(SOLVE_N);
+		Matrix<double> A = random_matrix(SOLVE_N, SOLVE_N);
 		Vector<double> b = random_vector(SOLVE_N);
 		Vector<double> x(SOLVE_N);
 
@@ -397,7 +400,7 @@ static void run_mml_benchmarks(BenchmarkSuite& suite) {
 
 	// Test: Matrix Inverse
 	{
-		Matrix<double> A = random_spd_matrix(INV_N);
+		Matrix<double> A = random_matrix(INV_N, INV_N);
 		Matrix<double> inv;
 
 		double time = benchmark([&]() { inv = MatrixAlg::Inverse(A); }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
@@ -426,7 +429,10 @@ static void run_mml_benchmarks(BenchmarkSuite& suite) {
 		double time = benchmark(
 			[&]() {
 				QRSolver<double> solver(A);
-				(void)solver;
+				Matrix<double> Q = solver.GetQ();
+				Matrix<double> R = solver.GetR();
+				(void)Q;
+				(void)R;
 			},
 			BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
 
@@ -447,7 +453,7 @@ static void run_mml_benchmarks(BenchmarkSuite& suite) {
 		suite.add_result(BenchCategory::SOLVERS, "MML", "SVD", time);
 	}
 
-	// Test: Least Squares (via SVD)
+	// Test: Least Squares (via QR)
 	{
 		const int M = SOLVE_N;
 		const int NN = SOLVE_N / 2;
@@ -457,8 +463,8 @@ static void run_mml_benchmarks(BenchmarkSuite& suite) {
 
 		double time = benchmark(
 			[&]() {
-				SVDecompositionSolver solver(A);
-				x = solver.Solve(b);
+				QRSolver<double> solver(A);
+				x = solver.LeastSquaresSolve(b);
 			},
 			BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
 
@@ -487,13 +493,13 @@ static void run_mml_benchmarks(BenchmarkSuite& suite) {
 		suite.add_result(BenchCategory::EIGEN, "MML", "EigenGen", time);
 	}
 
-	// Test: Symmetric Eigenvalue Problem (Jacobi)
+	// Test: Symmetric Eigenvalue Problem (QR algorithm)
 	{
 		Matrix<double> A = random_symmetric_matrix(EIGEN_N);
 
 		double time = benchmark(
 			[&]() {
-				auto result = SymmMatEigenSolverJacobi::Solve(A, 1e-10);
+				auto result = SymmMatEigenSolverQR::Solve(A, 1e-10);
 				(void)result;
 			},
 			BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
@@ -521,7 +527,7 @@ static void run_mml_benchmarks(BenchmarkSuite& suite) {
 			},
 			BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
 
-		suite.add_result(BenchCategory::ROOTFINDING, "MML", "PolyRoot", time);
+		suite.add_checked_result(BenchCategory::ROOTFINDING, "MML", "PolyRoot", time, Problems::ROOT_POLY, Problems::ROOT_CHECK);
 	}
 
 	// Test: Transcendental root - cos(x) - x = 0  (root ≈ 0.7391)
@@ -540,7 +546,7 @@ static void run_mml_benchmarks(BenchmarkSuite& suite) {
 			},
 			BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
 
-		suite.add_result(BenchCategory::ROOTFINDING, "MML", "TransRoot", time);
+		suite.add_checked_result(BenchCategory::ROOTFINDING, "MML", "TransRoot", time, Problems::ROOT_TRANS, Problems::ROOT_CHECK);
 	}
 
 	// Test: Exponential root - exp(x) - 3x = 0  (root ≈ 0.6191 and 1.5121)
@@ -559,7 +565,7 @@ static void run_mml_benchmarks(BenchmarkSuite& suite) {
 			},
 			BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
 
-		suite.add_result(BenchCategory::ROOTFINDING, "MML", "ExpRoot", time);
+		suite.add_checked_result(BenchCategory::ROOTFINDING, "MML", "ExpRoot", time, Problems::ROOT_EXP, Problems::ROOT_CHECK);
 	}
 
 	// Test: Multiple root - (x-1)^2 * (x-2) = 0  (roots at 1 and 2)
@@ -572,33 +578,34 @@ static void run_mml_benchmarks(BenchmarkSuite& suite) {
 				double sum = 0.0;
 				for (int i = 0; i < BenchmarkConfig::ROOT_ITERATIONS; ++i) {
 					// Find root near x=2 (simple root, easier for Brent)
-					auto result = RootFinding::FindRootBrent(multroot, 1.5, 2.5, TOL);
+					auto result = RootFinding::FindRootBrent(multroot, 1.6, 2.5, TOL);
 					sum += result;
 				}
 				return sum;
 			},
 			BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
 
-		suite.add_result(BenchCategory::ROOTFINDING, "MML", "MultRoot", time);
+		suite.add_checked_result(BenchCategory::ROOTFINDING, "MML", "MultRoot", time, Problems::ROOT_MULT, Problems::ROOT_CHECK);
 	}
 
 	// Test: Newton-Raphson comparison - sin(x) = 0  (root at π)
 	{
 		RealFunctionFromStdFunc sinfn([](double x) { return std::sin(x); });
+		RealFunctionFromStdFunc cosfn([](double x) { return std::cos(x); });
 		const double TOL = BenchmarkConfig::ROOT_TOL;
 
 		double time = benchmark(
 			[&]() {
 				double sum = 0.0;
 				for (int i = 0; i < BenchmarkConfig::ROOT_ITERATIONS; ++i) {
-					auto result = RootFinding::FindRootNewton(sinfn, 2.5, 3.5, TOL);
+					auto result = RootFinding::FindRootNewton(sinfn, cosfn, 2.5, 3.5, TOL);
 					sum += result;
 				}
 				return sum;
 			},
 			BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
 
-		suite.add_result(BenchCategory::ROOTFINDING, "MML", "NewtonRoot", time);
+		suite.add_checked_result(BenchCategory::ROOTFINDING, "MML", "NewtonRoot", time, Problems::ROOT_PI, Problems::ROOT_CHECK);
 	}
 
 	std::cout << "  MML: Done" << std::endl;
@@ -687,7 +694,7 @@ static void run_mml_ode_benchmarks(BenchmarkSuite& suite) {
 			},
 			BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
 
-		suite.add_result(BenchCategory::ODE, "MML", "HarmonicOsc", time);
+		suite.add_checked_result(BenchCategory::ODE, "MML", "HarmonicOsc", time, Problems::ODE_HARMONICOSC, Problems::ODE_CHECK);
 	}
 
 	// 2. Van der Pol Oscillator
@@ -710,7 +717,7 @@ static void run_mml_ode_benchmarks(BenchmarkSuite& suite) {
 			},
 			BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
 
-		suite.add_result(BenchCategory::ODE, "MML", "VanDerPol", time);
+		suite.add_checked_result(BenchCategory::ODE, "MML", "VanDerPol", time, Problems::ODE_VANDERPOL, Problems::ODE_CHECK);
 	}
 
 	// 3. Lorenz System
@@ -734,7 +741,7 @@ static void run_mml_ode_benchmarks(BenchmarkSuite& suite) {
 			},
 			BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
 
-		suite.add_result(BenchCategory::ODE, "MML", "Lorenz", time);
+		suite.add_checked_result(BenchCategory::ODE, "MML", "Lorenz", time, Problems::ODE_LORENZ, Problems::ODE_CHECK);
 	}
 
 	// 4. SIR Epidemic Model
@@ -758,7 +765,7 @@ static void run_mml_ode_benchmarks(BenchmarkSuite& suite) {
 			},
 			BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
 
-		suite.add_result(BenchCategory::ODE, "MML", "SIR", time);
+		suite.add_checked_result(BenchCategory::ODE, "MML", "SIR", time, Problems::ODE_SIR, Problems::ODE_CHECK);
 	}
 
 	// 5. Nonlinear Pendulum
@@ -781,7 +788,7 @@ static void run_mml_ode_benchmarks(BenchmarkSuite& suite) {
 			},
 			BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
 
-		suite.add_result(BenchCategory::ODE, "MML", "Pendulum", time);
+		suite.add_checked_result(BenchCategory::ODE, "MML", "Pendulum", time, Problems::ODE_PENDULUM, Problems::ODE_CHECK);
 	}
 
 	std::cout << "  MML ODE: Done" << std::endl;
@@ -883,6 +890,22 @@ static void run_mml_interp_benchmarks(BenchmarkSuite& suite) {
 		suite.add_result(BenchCategory::INTERPOLATION, "MML", "Barycentric", time);
 	}
 
+	// Akima spline
+	{
+		double time = benchmark(
+			[&]() {
+				double sum = 0.0;
+				AkimaInterpRealFunc interp(x_data, y_data);
+				for (int i = 0; i < QUERIES; ++i) {
+					sum += interp(query_pts[i]);
+				}
+				return sum;
+			},
+			BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
+
+		suite.add_result(BenchCategory::INTERPOLATION, "MML", "Akima", time);
+	}
+
 	// 5. Runge Function Test: f(x) = 1/(1+25x^2) - notorious for oscillation
 	{
 		Vector<Real> x_runge(N), y_runge(N);
@@ -914,11 +937,96 @@ static void run_mml_interp_benchmarks(BenchmarkSuite& suite) {
 	std::cout << "  MML Interpolation: Done" << std::endl;
 }
 
+// ===================================================================================
+// MML INTEGRATION AND DERIVATION BENCHMARKS
+// ===================================================================================
+
+static void run_mml_calculus_benchmarks(BenchmarkSuite& suite) {
+    std::cout << "Running MML Integration and Derivation benchmarks..." << std::endl;
+    
+    // Adaptive Gauss-Kronrod; the open Romberg rule made for endpoint singularities
+    for (const auto& p : Problems::smooth_integrals) {
+        double time = benchmark([&]() {
+            double sum = 0.0;
+            for (int i = 0; i < BenchmarkConfig::INTEG_ITERATIONS; ++i)
+                sum += Integration::IntegrateGKAdaptive(p.f, p.a, p.b, BenchmarkConfig::INTEG_TOL, BenchmarkConfig::INTEG_TOL);
+            return sum;
+        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
+        suite.add_checked_result(BenchCategory::INTEGRATION, "MML", p.name, time,
+                                 BenchmarkConfig::INTEG_ITERATIONS * p.exact, 1e-7);
+    }
+    {
+        const auto& p = Problems::singular_integral;
+        double time = benchmark([&]() {
+            double sum = 0.0;
+            for (int i = 0; i < BenchmarkConfig::INTEG_ITERATIONS; ++i)
+                sum += IntegrateLowerSingular(RealFunctionFromStdFunc(p.f), p.a, p.b, BenchmarkConfig::INTEG_TOL);
+            return sum;
+        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
+        suite.add_checked_result(BenchCategory::INTEGRATION, "MML", p.name, time,
+                                 BenchmarkConfig::INTEG_ITERATIONS * p.exact, 1e-7);
+    }
+    
+    // Fourth-order central differences with the default step
+    {
+        RealFunctionFromStdFunc f(Problems::sine);
+        double time = benchmark([&]() {
+            return Problems::sum_over_points([&](double x) {
+                return Derivation::NDer4(f, x);
+            });
+        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
+        suite.add_checked_result(BenchCategory::DERIVATION, "MML", "FirstDeriv", time, Problems::first_exact(), Problems::FIRST_TOL);
+    }
+    {
+        RealFunctionFromStdFunc f(Problems::sine);
+        double time = benchmark([&]() {
+            return Problems::sum_over_points([&](double x) {
+                return Derivation::NSecDer4(f, x);
+            });
+        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
+        suite.add_checked_result(BenchCategory::DERIVATION, "MML", "SecondDeriv", time, Problems::second_exact(), Problems::SECOND_TOL);
+    }
+    {
+        ScalarFunctionFromStdFunc<2> f([](const VectorN<Real, 2>& v) { return std::exp(-(v[0] * v[0] + v[1] * v[1])); });
+        double time = benchmark([&]() {
+            return Problems::sum_over_points([&](double x) {
+                return Derivation::NDer4Partial<2>(f, 0, VectorN<Real, 2>{Problems::partial_point(x), 1.0});
+            });
+        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
+        suite.add_checked_result(BenchCategory::DERIVATION, "MML", "PartialDeriv", time, Problems::partial_exact(), Problems::FIRST_TOL);
+    }
+    {
+        ScalarFunctionFromStdFunc<3> f([](const VectorN<Real, 3>& v) { return v[0] * v[0] + v[1] * v[1] + v[2] * v[2]; });
+        double time = benchmark([&]() {
+            return Problems::sum_over_points([&](double x) {
+                auto g = Derivation::NDer4PartialByAll<3>(f, VectorN<Real, 3>{x, Problems::GRAD_Y, Problems::GRAD_Z});
+                return g[0] + g[1] + g[2];
+            });
+        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
+        suite.add_checked_result(BenchCategory::DERIVATION, "MML", "Gradient", time, Problems::gradient_exact(), Problems::FIRST_TOL);
+    }
+    {
+        VectorFunctionFromStdFunc<2> f([](const VectorN<Real, 2>& v) {
+            return VectorN<Real, 2>{v[0] * v[0] + v[1], v[0] + v[1] * v[1]};
+        });
+        double time = benchmark([&]() {
+            return Problems::sum_over_points([&](double x) {
+                auto J = Derivation::CalcJacobian<2>(f, VectorN<Real, 2>{x, Problems::JAC_Y});
+                return J(0, 0) + J(0, 1) + J(1, 0) + J(1, 1);
+            });
+        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
+        suite.add_checked_result(BenchCategory::DERIVATION, "MML", "Jacobian", time, Problems::jacobian_exact(), Problems::FIRST_TOL);
+    }
+    
+    std::cout << "  MML Integration and Derivation: Done" << std::endl;
+}
+
 // Entry points for bench_main.cpp
 std::string bench_library() { return "MML"; }
 std::string bench_backend() { return "own C++ code"; }
 void bench_run(BenchmarkSuite& suite) {
     run_mml_benchmarks(suite);
+    run_mml_calculus_benchmarks(suite);
     run_mml_ode_benchmarks(suite);
     run_mml_interp_benchmarks(suite);
 }

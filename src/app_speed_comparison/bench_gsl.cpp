@@ -4,6 +4,10 @@
 #include <memory>
 
 #include "bench_interface.h"
+#include "numeric_problems.h"
+#include <gsl/gsl_integration.h>
+#include <gsl/gsl_deriv.h>
+#include <gsl/gsl_deriv_jacobian.h>
 #include <gsl/gsl_version.h>
 #include <gsl/gsl_matrix.h>
 #include <gsl/gsl_vector.h>
@@ -454,7 +458,7 @@ static void run_gsl_benchmarks(BenchmarkSuite& suite) {
     
     // Test: Linear Solve (LU)
     {
-        MatrixPtr A = random_spd_matrix(SOLVE_N);
+        MatrixPtr A = random_matrix(SOLVE_N, SOLVE_N);
         VectorPtr b = random_vector(SOLVE_N);
         VectorPtr x(gsl_vector_alloc(SOLVE_N));
         
@@ -485,7 +489,7 @@ static void run_gsl_benchmarks(BenchmarkSuite& suite) {
     
     // Test: Matrix Inverse
     {
-        MatrixPtr A = random_spd_matrix(INV_N);
+        MatrixPtr A = random_matrix(INV_N, INV_N);
         MatrixPtr inv(gsl_matrix_alloc(INV_N, INV_N));
         
         double time = benchmark([&]() {
@@ -523,6 +527,9 @@ static void run_gsl_benchmarks(BenchmarkSuite& suite) {
             gsl_matrix_memcpy(QR.get(), A.get());
             VectorPtr tau(gsl_vector_alloc(SOLVE_N));
             gsl_linalg_QR_decomp(QR.get(), tau.get());
+            MatrixPtr Q(gsl_matrix_alloc(SOLVE_N, SOLVE_N));
+            MatrixPtr R(gsl_matrix_alloc(SOLVE_N, SOLVE_N));
+            gsl_linalg_QR_unpack(QR.get(), tau.get(), Q.get(), R.get());
         }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
         
         suite.add_result(BenchCategory::SOLVERS, "GSL", "QR", time);
@@ -649,7 +656,7 @@ static void run_gsl_benchmarks(BenchmarkSuite& suite) {
             return sum;
         }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
         
-        suite.add_result(BenchCategory::ROOTFINDING, "GSL", "PolyRoot", time);
+        suite.add_checked_result(BenchCategory::ROOTFINDING, "GSL", "PolyRoot", time, Problems::ROOT_POLY, Problems::ROOT_CHECK);
     }
     
     // Test: Transcendental root - cos(x) - x = 0  (root ≈ 0.7391)
@@ -684,7 +691,7 @@ static void run_gsl_benchmarks(BenchmarkSuite& suite) {
             return sum;
         }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
         
-        suite.add_result(BenchCategory::ROOTFINDING, "GSL", "TransRoot", time);
+        suite.add_checked_result(BenchCategory::ROOTFINDING, "GSL", "TransRoot", time, Problems::ROOT_TRANS, Problems::ROOT_CHECK);
     }
     
     // Test: Exponential root - exp(x) - 3x = 0  (root ≈ 0.6191)
@@ -719,7 +726,7 @@ static void run_gsl_benchmarks(BenchmarkSuite& suite) {
             return sum;
         }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
         
-        suite.add_result(BenchCategory::ROOTFINDING, "GSL", "ExpRoot", time);
+        suite.add_checked_result(BenchCategory::ROOTFINDING, "GSL", "ExpRoot", time, Problems::ROOT_EXP, Problems::ROOT_CHECK);
     }
     
     // Test: Multiple root - (x-1)^2 * (x-2) = 0  (root at 2)
@@ -735,7 +742,7 @@ static void run_gsl_benchmarks(BenchmarkSuite& suite) {
             double sum = 0.0;
             for (int i = 0; i < BenchmarkConfig::ROOT_ITERATIONS; ++i) {
                 RootFsolverPtr solver(gsl_root_fsolver_alloc(gsl_root_fsolver_brent));
-                double x_lo = 1.5, x_hi = 2.5;
+                double x_lo = 1.6, x_hi = 2.5;
                 gsl_root_fsolver_set(solver.get(), &F, x_lo, x_hi);
                 
                 int status;
@@ -756,7 +763,7 @@ static void run_gsl_benchmarks(BenchmarkSuite& suite) {
             return sum;
         }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
         
-        suite.add_result(BenchCategory::ROOTFINDING, "GSL", "MultRoot", time);
+        suite.add_checked_result(BenchCategory::ROOTFINDING, "GSL", "MultRoot", time, Problems::ROOT_MULT, Problems::ROOT_CHECK);
     }
     
     // Test: Newton-Raphson - sin(x) = 0  (root at π)
@@ -804,7 +811,7 @@ static void run_gsl_benchmarks(BenchmarkSuite& suite) {
             return sum;
         }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
         
-        suite.add_result(BenchCategory::ROOTFINDING, "GSL", "NewtonRoot", time);
+        suite.add_checked_result(BenchCategory::ROOTFINDING, "GSL", "NewtonRoot", time, Problems::ROOT_PI, Problems::ROOT_CHECK);
     }
     
     std::cout << "  GSL: Done" << std::endl;
@@ -874,6 +881,8 @@ int pendulum(double t, const double y[], double f[], void *params) {
 } // namespace GslOdeSystems
 
 static void run_gsl_ode_benchmarks(BenchmarkSuite& suite) {
+    // gsl_odeiv2_driver_apply_fixed_step gives up when its error estimate exceeds the tolerance
+    const double FIXED_STEP_TOL = 1.0;
     std::cout << "Running GSL ODE benchmarks..." << std::endl;
     
     const int STEPS = BenchmarkConfig::ODE_STEPS;
@@ -894,12 +903,9 @@ static void run_gsl_ode_benchmarks(BenchmarkSuite& suite) {
                 
                 gsl_odeiv2_driver* d = gsl_odeiv2_driver_alloc_y_new(
                     &sys, gsl_odeiv2_step_rk4, STEP_SIZE, 
-                    BenchmarkConfig::ODE_TOL, BenchmarkConfig::ODE_TOL);
+                    FIXED_STEP_TOL, FIXED_STEP_TOL);
                 
-                for (int i = 1; i <= STEPS; ++i) {
-                    double ti = T0 + i * STEP_SIZE;
-                    gsl_odeiv2_driver_apply(d, &t, ti, y);
-                }
+                gsl_odeiv2_driver_apply_fixed_step(d, &t, STEP_SIZE, STEPS, y);
                 
                 sum += y[0];
                 gsl_odeiv2_driver_free(d);
@@ -907,7 +913,7 @@ static void run_gsl_ode_benchmarks(BenchmarkSuite& suite) {
             return sum;
         }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
         
-        suite.add_result(BenchCategory::ODE, "GSL", "HarmonicOsc", time);
+        suite.add_checked_result(BenchCategory::ODE, "GSL", "HarmonicOsc", time, Problems::ODE_HARMONICOSC, Problems::ODE_CHECK);
     }
     
     // 2. Van der Pol Oscillator
@@ -923,12 +929,9 @@ static void run_gsl_ode_benchmarks(BenchmarkSuite& suite) {
                 
                 gsl_odeiv2_driver* d = gsl_odeiv2_driver_alloc_y_new(
                     &sys, gsl_odeiv2_step_rk4, STEP_SIZE, 
-                    BenchmarkConfig::ODE_TOL, BenchmarkConfig::ODE_TOL);
+                    FIXED_STEP_TOL, FIXED_STEP_TOL);
                 
-                for (int i = 1; i <= STEPS; ++i) {
-                    double ti = T0 + i * STEP_SIZE;
-                    gsl_odeiv2_driver_apply(d, &t, ti, y);
-                }
+                gsl_odeiv2_driver_apply_fixed_step(d, &t, STEP_SIZE, STEPS, y);
                 
                 sum += y[0];
                 gsl_odeiv2_driver_free(d);
@@ -936,7 +939,7 @@ static void run_gsl_ode_benchmarks(BenchmarkSuite& suite) {
             return sum;
         }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
         
-        suite.add_result(BenchCategory::ODE, "GSL", "VanDerPol", time);
+        suite.add_checked_result(BenchCategory::ODE, "GSL", "VanDerPol", time, Problems::ODE_VANDERPOL, Problems::ODE_CHECK);
     }
     
     // 3. Lorenz System
@@ -952,12 +955,9 @@ static void run_gsl_ode_benchmarks(BenchmarkSuite& suite) {
                 
                 gsl_odeiv2_driver* d = gsl_odeiv2_driver_alloc_y_new(
                     &sys, gsl_odeiv2_step_rk4, STEP_SIZE, 
-                    BenchmarkConfig::ODE_TOL, BenchmarkConfig::ODE_TOL);
+                    FIXED_STEP_TOL, FIXED_STEP_TOL);
                 
-                for (int i = 1; i <= STEPS; ++i) {
-                    double ti = T0 + i * STEP_SIZE;
-                    gsl_odeiv2_driver_apply(d, &t, ti, y);
-                }
+                gsl_odeiv2_driver_apply_fixed_step(d, &t, STEP_SIZE, STEPS, y);
                 
                 sum += y[0];
                 gsl_odeiv2_driver_free(d);
@@ -965,7 +965,7 @@ static void run_gsl_ode_benchmarks(BenchmarkSuite& suite) {
             return sum;
         }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
         
-        suite.add_result(BenchCategory::ODE, "GSL", "Lorenz", time);
+        suite.add_checked_result(BenchCategory::ODE, "GSL", "Lorenz", time, Problems::ODE_LORENZ, Problems::ODE_CHECK);
     }
     
     // 4. SIR Epidemic Model
@@ -981,12 +981,9 @@ static void run_gsl_ode_benchmarks(BenchmarkSuite& suite) {
                 
                 gsl_odeiv2_driver* d = gsl_odeiv2_driver_alloc_y_new(
                     &sys, gsl_odeiv2_step_rk4, STEP_SIZE, 
-                    BenchmarkConfig::ODE_TOL, BenchmarkConfig::ODE_TOL);
+                    FIXED_STEP_TOL, FIXED_STEP_TOL);
                 
-                for (int i = 1; i <= STEPS; ++i) {
-                    double ti = T0 + i * STEP_SIZE;
-                    gsl_odeiv2_driver_apply(d, &t, ti, y);
-                }
+                gsl_odeiv2_driver_apply_fixed_step(d, &t, STEP_SIZE, STEPS, y);
                 
                 sum += y[0];
                 gsl_odeiv2_driver_free(d);
@@ -994,7 +991,7 @@ static void run_gsl_ode_benchmarks(BenchmarkSuite& suite) {
             return sum;
         }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
         
-        suite.add_result(BenchCategory::ODE, "GSL", "SIR", time);
+        suite.add_checked_result(BenchCategory::ODE, "GSL", "SIR", time, Problems::ODE_SIR, Problems::ODE_CHECK);
     }
     
     // 5. Nonlinear Pendulum
@@ -1010,12 +1007,9 @@ static void run_gsl_ode_benchmarks(BenchmarkSuite& suite) {
                 
                 gsl_odeiv2_driver* d = gsl_odeiv2_driver_alloc_y_new(
                     &sys, gsl_odeiv2_step_rk4, STEP_SIZE, 
-                    BenchmarkConfig::ODE_TOL, BenchmarkConfig::ODE_TOL);
+                    FIXED_STEP_TOL, FIXED_STEP_TOL);
                 
-                for (int i = 1; i <= STEPS; ++i) {
-                    double ti = T0 + i * STEP_SIZE;
-                    gsl_odeiv2_driver_apply(d, &t, ti, y);
-                }
+                gsl_odeiv2_driver_apply_fixed_step(d, &t, STEP_SIZE, STEPS, y);
                 
                 sum += y[0];
                 gsl_odeiv2_driver_free(d);
@@ -1023,7 +1017,7 @@ static void run_gsl_ode_benchmarks(BenchmarkSuite& suite) {
             return sum;
         }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
         
-        suite.add_result(BenchCategory::ODE, "GSL", "Pendulum", time);
+        suite.add_checked_result(BenchCategory::ODE, "GSL", "Pendulum", time, Problems::ODE_PENDULUM, Problems::ODE_CHECK);
     }
     
     std::cout << "  GSL ODE: Done" << std::endl;
@@ -1179,11 +1173,139 @@ static void run_gsl_interp_benchmarks(BenchmarkSuite& suite) {
     std::cout << "  GSL Interpolation: Done" << std::endl;
 }
 
+// ===================================================================================
+// GSL INTEGRATION AND DERIVATION BENCHMARKS
+// ===================================================================================
+
+static void run_gsl_calculus_benchmarks(BenchmarkSuite& suite) {
+    std::cout << "Running GSL Integration and Derivation benchmarks..." << std::endl;
+    
+    gsl_integration_workspace* w = gsl_integration_workspace_alloc(1000);
+    auto integrate = [w](const Problems::Integral& p) {
+        gsl_function F;
+        F.function = [](double x, void* f) { return (*static_cast<double (**)(double)>(f))(x); };
+        auto f = p.f;
+        F.params = &f;
+        double result, error;
+        // Adaptive Gauss-Kronrod with extrapolation, GSL's general-purpose routine
+        gsl_integration_qags(&F, p.a, p.b, BenchmarkConfig::INTEG_TOL, BenchmarkConfig::INTEG_TOL, 1000, w, &result, &error);
+        return result;
+    };
+    for (const auto& p : Problems::smooth_integrals) {
+        double time = benchmark([&]() {
+            double sum = 0.0;
+            for (int i = 0; i < BenchmarkConfig::INTEG_ITERATIONS; ++i)
+                sum += integrate(p);
+            return sum;
+        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
+        suite.add_checked_result(BenchCategory::INTEGRATION, "GSL", p.name, time,
+                                 BenchmarkConfig::INTEG_ITERATIONS * p.exact, 1e-7);
+    }
+    {
+        const auto& p = Problems::singular_integral;
+        double time = benchmark([&]() {
+            double sum = 0.0;
+            for (int i = 0; i < BenchmarkConfig::INTEG_ITERATIONS; ++i)
+                sum += integrate(p);
+            return sum;
+        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
+        suite.add_checked_result(BenchCategory::INTEGRATION, "GSL", p.name, time,
+                                 BenchmarkConfig::INTEG_ITERATIONS * p.exact, 1e-7);
+    }
+    gsl_integration_workspace_free(w);
+    
+    // Fourth-order central differences with a fixed step (gsl_deriv_adaptive would also search for the step)
+    const double h = 1e-3;
+    {
+        gsl_deriv_parameters params = gsl_deriv_default_parameters(1, 4);
+        gsl_function F{[](double x, void*) { return std::sin(x); }, nullptr};
+        double time = benchmark([&]() {
+            return Problems::sum_over_points([&](double x) {
+                double r, err; unsigned int neval;
+                gsl_deriv_fixed(&params, &F, x, h, &r, &err, &neval);
+                return r;
+            });
+        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
+        suite.add_checked_result(BenchCategory::DERIVATION, "GSL", "FirstDeriv", time, Problems::first_exact(), Problems::FIRST_TOL);
+    }
+    {
+        gsl_deriv_parameters params = gsl_deriv_default_parameters(2, 4);
+        gsl_function F{[](double x, void*) { return std::sin(x); }, nullptr};
+        double time = benchmark([&]() {
+            return Problems::sum_over_points([&](double x) {
+                double r, err; unsigned int neval;
+                gsl_deriv_fixed(&params, &F, x, h, &r, &err, &neval);
+                return r;
+            });
+        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
+        suite.add_checked_result(BenchCategory::DERIVATION, "GSL", "SecondDeriv", time, Problems::second_exact(), Problems::SECOND_TOL);
+    }
+    {
+        gsl_deriv_parameters params = gsl_deriv_default_parameters(1, 4);
+        gsl_function F{[](double x, void* y) { double b = *static_cast<double*>(y); return std::exp(-(x * x + b * b)); }, nullptr};
+        double y = 1.0;
+        F.params = &y;
+        double time = benchmark([&]() {
+            return Problems::sum_over_points([&](double x) {
+                double r, err; unsigned int neval;
+                gsl_deriv_fixed(&params, &F, Problems::partial_point(x), h, &r, &err, &neval);
+                return r;
+            });
+        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
+        suite.add_checked_result(BenchCategory::DERIVATION, "GSL", "PartialDeriv", time, Problems::partial_exact(), Problems::FIRST_TOL);
+    }
+    {
+        gsl_deriv_parameters params = gsl_deriv_default_parameters(1, 4);
+        gsl_deriv_function F{[](const gsl_vector* v, void*) {
+            const double a = gsl_vector_get(v, 0), b = gsl_vector_get(v, 1), c = gsl_vector_get(v, 2);
+            return a * a + b * b + c * c;
+        }, 3, nullptr};
+        double xd[3] = {0.0, Problems::GRAD_Y, Problems::GRAD_Z}, hd[3] = {h, h, h}, gd[3], ed[3], wd[3];
+        gsl_vector_view xv = gsl_vector_view_array(xd, 3), hv = gsl_vector_view_array(hd, 3), gv = gsl_vector_view_array(gd, 3),
+                        ev = gsl_vector_view_array(ed, 3), wv = gsl_vector_view_array(wd, 3);
+        double time = benchmark([&]() {
+            return Problems::sum_over_points([&](double x) {
+                unsigned int neval;
+                xd[0] = x;
+                gsl_deriv_gradient_fixed(&params, &F, &xv.vector, &hv.vector, &gv.vector, &ev.vector, &neval, &wv.vector);
+                return gd[0] + gd[1] + gd[2];
+            });
+        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
+        suite.add_checked_result(BenchCategory::DERIVATION, "GSL", "Gradient", time, Problems::gradient_exact(), Problems::FIRST_TOL);
+    }
+    {
+        gsl_deriv_parameters params = gsl_deriv_default_parameters(1, 4);
+        gsl_deriv_vec_function F{[](const gsl_vector* v, void*, gsl_vector* out) -> int {
+            const double a = gsl_vector_get(v, 0), b = gsl_vector_get(v, 1);
+            gsl_vector_set(out, 0, a * a + b);
+            gsl_vector_set(out, 1, a + b * b);
+            return GSL_SUCCESS;
+        }, 2, 2, nullptr};
+        double xd[2] = {0.0, Problems::JAC_Y}, hd[2] = {h, h}, Jd[4], Ed[4];
+        gsl_vector_view xv = gsl_vector_view_array(xd, 2), hv = gsl_vector_view_array(hd, 2);
+        gsl_matrix_view Jv = gsl_matrix_view_array(Jd, 2, 2), Ev = gsl_matrix_view_array(Ed, 2, 2);
+        gsl_deriv_jacobian_workspace* jw = gsl_deriv_jacobian_alloc(&params, 2, 2);
+        double time = benchmark([&]() {
+            return Problems::sum_over_points([&](double x) {
+                unsigned int neval;
+                xd[0] = x;
+                gsl_deriv_jacobian_fixed(&F, &xv.vector, &hv.vector, &Jv.matrix, &Ev.matrix, &neval, jw);
+                return Jd[0] + Jd[1] + Jd[2] + Jd[3];
+            });
+        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
+        gsl_deriv_jacobian_free(jw);
+        suite.add_checked_result(BenchCategory::DERIVATION, "GSL", "Jacobian", time, Problems::jacobian_exact(), Problems::FIRST_TOL);
+    }
+    
+    std::cout << "  GSL Integration and Derivation: Done" << std::endl;
+}
+
 // Entry points for bench_main.cpp
 std::string bench_library() { return "GSL"; }
 std::string bench_backend() { return std::string("GSL ") + gsl_version + " with its own gslcblas"; }
 void bench_run(BenchmarkSuite& suite) {
     run_gsl_benchmarks(suite);
+    run_gsl_calculus_benchmarks(suite);
     run_gsl_ode_benchmarks(suite);
     run_gsl_interp_benchmarks(suite);
 }

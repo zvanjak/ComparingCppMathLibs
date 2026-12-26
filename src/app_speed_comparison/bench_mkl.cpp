@@ -179,251 +179,7 @@ static void run_mkl_benchmarks(BenchmarkSuite& suite) {
 		suite.add_result(BenchCategory::VECMAT_ADV, "MKL", "MatExp", time);
 	}
 
-	// Test: N-Body Gravity Simulation
-	{
-		const int NB = BenchmarkConfig::NBODY_PARTICLES;
-		const int STEPS = BenchmarkConfig::NBODY_TIMESTEPS;
-		const double dt = BenchmarkConfig::NBODY_DT;
-		const double G = BenchmarkConfig::NBODY_G;
-		const double SOFT = BenchmarkConfig::NBODY_SOFTENING;
-
-		// Store as array of 3-vectors (x,y,z for each particle)
-		std::vector<double> pos(NB * 3), vel(NB * 3), acc(NB * 3), old_acc(NB * 3);
-		std::vector<double> mass(NB);
-
-		std::srand(42);
-		auto rnd = []() { return (double)std::rand() / RAND_MAX; };
-
-		for (int i = 0; i < NB; ++i) {
-			double r = rnd() * 10.0;
-			double theta = rnd() * 3.14159265358979;
-			double phi = rnd() * 2.0 * 3.14159265358979;
-			pos[i * 3 + 0] = r * std::sin(theta) * std::cos(phi);
-			pos[i * 3 + 1] = r * std::sin(theta) * std::sin(phi);
-			pos[i * 3 + 2] = r * std::cos(theta);
-			vel[i * 3 + 0] = (rnd() - 0.5) * 0.1;
-			vel[i * 3 + 1] = (rnd() - 0.5) * 0.1;
-			vel[i * 3 + 2] = (rnd() - 0.5) * 0.1;
-			mass[i] = 0.1 + rnd() * 0.9;
-		}
-
-		double time = benchmark(
-			[&]() {
-				// Compute initial accelerations
-				std::fill(acc.begin(), acc.end(), 0.0);
-				for (int i = 0; i < NB; ++i) {
-					for (int j = 0; j < NB; ++j) {
-						if (i == j)
-							continue;
-						double rx = pos[j * 3 + 0] - pos[i * 3 + 0];
-						double ry = pos[j * 3 + 1] - pos[i * 3 + 1];
-						double rz = pos[j * 3 + 2] - pos[i * 3 + 2];
-						double dist_sq = rx * rx + ry * ry + rz * rz + SOFT * SOFT;
-						double dist_cubed = dist_sq * std::sqrt(dist_sq);
-						double factor = G * mass[j] / dist_cubed;
-						acc[i * 3 + 0] += rx * factor;
-						acc[i * 3 + 1] += ry * factor;
-						acc[i * 3 + 2] += rz * factor;
-					}
-				}
-
-				// Velocity Verlet integration
-				for (int step = 0; step < STEPS; ++step) {
-					// pos += vel * dt + 0.5 * acc * dt^2
-					for (int i = 0; i < NB * 3; ++i) {
-						pos[i] += vel[i] * dt + acc[i] * (0.5 * dt * dt);
-					}
-
-					std::copy(acc.begin(), acc.end(), old_acc.begin());
-					std::fill(acc.begin(), acc.end(), 0.0);
-
-					for (int i = 0; i < NB; ++i) {
-						for (int j = 0; j < NB; ++j) {
-							if (i == j)
-								continue;
-							double rx = pos[j * 3 + 0] - pos[i * 3 + 0];
-							double ry = pos[j * 3 + 1] - pos[i * 3 + 1];
-							double rz = pos[j * 3 + 2] - pos[i * 3 + 2];
-							double dist_sq = rx * rx + ry * ry + rz * rz + SOFT * SOFT;
-							double dist_cubed = dist_sq * std::sqrt(dist_sq);
-							double factor = G * mass[j] / dist_cubed;
-							acc[i * 3 + 0] += rx * factor;
-							acc[i * 3 + 1] += ry * factor;
-							acc[i * 3 + 2] += rz * factor;
-						}
-					}
-
-					// vel += 0.5 * (old_acc + acc) * dt
-					for (int i = 0; i < NB * 3; ++i) {
-						vel[i] += (old_acc[i] + acc[i]) * (0.5 * dt);
-					}
-				}
-			},
-			BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
-
-		suite.add_result(BenchCategory::VECMAT_ADV, "MKL", "NBody", time);
-	}
-
-	// Test: K-Means Clustering
-	{
-		const int NP = BenchmarkConfig::KMEANS_POINTS;
-		const int K = BenchmarkConfig::KMEANS_K;
-		const int DIMS = 3; // 3D points
-		const int ITERS = BenchmarkConfig::KMEANS_ITERATIONS;
-
-		// Data points (NP x DIMS)
-		std::vector<double> points(NP * DIMS);
-		for (auto& v : points)
-			v = dist(gen);
-
-		// Centroids (K x DIMS)
-		std::vector<double> centroids(K * DIMS);
-		for (int i = 0; i < K; ++i) {
-			for (int d = 0; d < DIMS; ++d) {
-				centroids[i * DIMS + d] = points[i * DIMS + d];
-			}
-		}
-
-		std::vector<int> assignments(NP);
-		std::vector<double> new_centroids(K * DIMS);
-		std::vector<int> counts(K);
-
-		double time = benchmark(
-			[&]() {
-				// Reset centroids
-				for (int i = 0; i < K; ++i) {
-					for (int d = 0; d < DIMS; ++d) {
-						centroids[i * DIMS + d] = points[i * DIMS + d];
-					}
-				}
-
-				for (int iter = 0; iter < ITERS; ++iter) {
-					// Assignment step
-					for (int p = 0; p < NP; ++p) {
-						double best_dist = 1e30;
-						int best_k = 0;
-						for (int k = 0; k < K; ++k) {
-							double dist_sq = 0.0;
-							for (int d = 0; d < DIMS; ++d) {
-								double diff = points[p * DIMS + d] - centroids[k * DIMS + d];
-								dist_sq += diff * diff;
-							}
-							if (dist_sq < best_dist) {
-								best_dist = dist_sq;
-								best_k = k;
-							}
-						}
-						assignments[p] = best_k;
-					}
-
-					// Update step
-					std::fill(new_centroids.begin(), new_centroids.end(), 0.0);
-					std::fill(counts.begin(), counts.end(), 0);
-
-					for (int p = 0; p < NP; ++p) {
-						int k = assignments[p];
-						counts[k]++;
-						for (int d = 0; d < DIMS; ++d) {
-							new_centroids[k * DIMS + d] += points[p * DIMS + d];
-						}
-					}
-
-					for (int k = 0; k < K; ++k) {
-						if (counts[k] > 0) {
-							for (int d = 0; d < DIMS; ++d) {
-								centroids[k * DIMS + d] = new_centroids[k * DIMS + d] / counts[k];
-							}
-						}
-					}
-				}
-			},
-			BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
-
-		suite.add_result(BenchCategory::VECMAT_ADV, "MKL", "KMeans", time);
-	}
-
-	// Test: Ray-Triangle Intersection
-	{
-		const int NRAYS = BenchmarkConfig::RAYTRI_RAYS;
-		const int NTRIS = BenchmarkConfig::RAYTRI_TRIANGLES;
-
-		// Generate random rays and triangles
-		std::vector<double> ray_origins(NRAYS * 3);
-		std::vector<double> ray_dirs(NRAYS * 3);
-		std::vector<double> tri_v0(NTRIS * 3);
-		std::vector<double> tri_v1(NTRIS * 3);
-		std::vector<double> tri_v2(NTRIS * 3);
-
-		for (int i = 0; i < NRAYS * 3; ++i) {
-			ray_origins[i] = dist(gen);
-			ray_dirs[i] = dist(gen);
-		}
-		// Normalize directions
-		for (int i = 0; i < NRAYS; ++i) {
-			double len = std::sqrt(ray_dirs[i * 3] * ray_dirs[i * 3] + ray_dirs[i * 3 + 1] * ray_dirs[i * 3 + 1] +
-								   ray_dirs[i * 3 + 2] * ray_dirs[i * 3 + 2]);
-			ray_dirs[i * 3] /= len;
-			ray_dirs[i * 3 + 1] /= len;
-			ray_dirs[i * 3 + 2] /= len;
-		}
-
-		for (int i = 0; i < NTRIS * 3; ++i) {
-			tri_v0[i] = dist(gen);
-			tri_v1[i] = dist(gen);
-			tri_v2[i] = dist(gen);
-		}
-
-		int hit_count = 0;
-		const double EPSILON = 1e-9;
-
-		double time = benchmark(
-			[&]() {
-				hit_count = 0;
-				for (int r = 0; r < NRAYS; ++r) {
-					double ox = ray_origins[r * 3], oy = ray_origins[r * 3 + 1], oz = ray_origins[r * 3 + 2];
-					double dx = ray_dirs[r * 3], dy = ray_dirs[r * 3 + 1], dz = ray_dirs[r * 3 + 2];
-
-					for (int t = 0; t < NTRIS; ++t) {
-						// Möller–Trumbore intersection
-						double v0x = tri_v0[t * 3], v0y = tri_v0[t * 3 + 1], v0z = tri_v0[t * 3 + 2];
-						double e1x = tri_v1[t * 3] - v0x, e1y = tri_v1[t * 3 + 1] - v0y, e1z = tri_v1[t * 3 + 2] - v0z;
-						double e2x = tri_v2[t * 3] - v0x, e2y = tri_v2[t * 3 + 1] - v0y, e2z = tri_v2[t * 3 + 2] - v0z;
-
-						// h = d × e2
-						double hx = dy * e2z - dz * e2y;
-						double hy = dz * e2x - dx * e2z;
-						double hz = dx * e2y - dy * e2x;
-
-						double a = e1x * hx + e1y * hy + e1z * hz;
-						if (std::abs(a) < EPSILON)
-							continue;
-
-						double f = 1.0 / a;
-						double sx = ox - v0x, sy = oy - v0y, sz = oz - v0z;
-						double u = f * (sx * hx + sy * hy + sz * hz);
-						if (u < 0.0 || u > 1.0)
-							continue;
-
-						// q = s × e1
-						double qx = sy * e1z - sz * e1y;
-						double qy = sz * e1x - sx * e1z;
-						double qz = sx * e1y - sy * e1x;
-
-						double v = f * (dx * qx + dy * qy + dz * qz);
-						if (v < 0.0 || u + v > 1.0)
-							continue;
-
-						double tt = f * (e2x * qx + e2y * qy + e2z * qz);
-						if (tt > EPSILON) {
-							hit_count++;
-						}
-					}
-				}
-			},
-			BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
-
-		suite.add_result(BenchCategory::VECMAT_ADV, "MKL", "RayTri", time);
-	}
+	// No NBody, KMeans or RayTri: MKL has no small-vector types, so they would time plain C++ loops
 
 	// =========================================================================
 	//                        LINEAR ALGEBRA CATEGORY
@@ -431,7 +187,7 @@ static void run_mkl_benchmarks(BenchmarkSuite& suite) {
 
 	// Test: Linear Solve (Ax = b using LU)
 	{
-		auto A = random_spd_matrix(SOLVE_N);
+		auto A = random_matrix(SOLVE_N, SOLVE_N);
 		auto b = random_vector(SOLVE_N);
 		std::vector<double> A_work(SOLVE_N * SOLVE_N);
 		std::vector<double> x(SOLVE_N);
@@ -465,7 +221,7 @@ static void run_mkl_benchmarks(BenchmarkSuite& suite) {
 
 	// Test: Matrix Inverse
 	{
-		auto A = random_spd_matrix(INV_N);
+		auto A = random_matrix(INV_N, INV_N);
 		std::vector<double> A_work(INV_N * INV_N);
 		std::vector<lapack_int> ipiv(INV_N);
 
@@ -500,11 +256,15 @@ static void run_mkl_benchmarks(BenchmarkSuite& suite) {
 		auto A = random_matrix(SOLVE_N, SOLVE_N);
 		std::vector<double> A_work(SOLVE_N * SOLVE_N);
 		std::vector<double> tau(SOLVE_N);
+		std::vector<double> R(SOLVE_N * SOLVE_N);
 
 		double time = benchmark(
 			[&]() {
 				std::copy(A.begin(), A.end(), A_work.begin());
 				LAPACKE_dgeqrf(LAPACK_ROW_MAJOR, SOLVE_N, SOLVE_N, A_work.data(), SOLVE_N, tau.data());
+				for (int i = 0; i < SOLVE_N; ++i)
+					std::copy(A_work.begin() + i * SOLVE_N + i, A_work.begin() + (i + 1) * SOLVE_N, R.begin() + i * SOLVE_N + i);
+				LAPACKE_dorgqr(LAPACK_ROW_MAJOR, SOLVE_N, SOLVE_N, SOLVE_N, A_work.data(), SOLVE_N, tau.data());
 			},
 			BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
 
@@ -518,13 +278,12 @@ static void run_mkl_benchmarks(BenchmarkSuite& suite) {
 		std::vector<double> U(SOLVE_N * SOLVE_N);
 		std::vector<double> S(SOLVE_N);
 		std::vector<double> Vt(SOLVE_N * SOLVE_N);
-		std::vector<double> superb(SOLVE_N - 1);
 
 		double time = benchmark(
 			[&]() {
 				std::copy(A.begin(), A.end(), A_work.begin());
-				LAPACKE_dgesvd(LAPACK_ROW_MAJOR, 'A', 'A', SOLVE_N, SOLVE_N, A_work.data(), SOLVE_N, S.data(), U.data(), SOLVE_N, Vt.data(),
-							   SOLVE_N, superb.data());
+				LAPACKE_dgesdd(LAPACK_ROW_MAJOR, 'A', SOLVE_N, SOLVE_N, A_work.data(), SOLVE_N, S.data(), U.data(), SOLVE_N, Vt.data(),
+							   SOLVE_N);
 			},
 			BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
 

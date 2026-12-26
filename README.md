@@ -70,7 +70,7 @@ Supported math types:
 
 | Library | Vectors | Matrices | Quaternions | Tensors | Coord Systems | Functions | Polynomials | Curves/Surfaces | Geometry |
 |---------|:-------:|:--------:|:-----------:|:-------:|:-------------:|:---------:|:-----------:|:---------------:|:--------:|
-| **Boost** | ✅ | ✅ | ✅¹ | ✅² | ❌ | ❌ | ❌ | ❌ | ✅³ |
+| **Boost** | ✅ | ✅ | ✅¹ | ✅² | ❌ | ❌ | ✅ | ❌ | ✅³ |
 | **Eigen** | ✅ | ✅ | ✅ | ✅⁴ | ❌ | ❌ | ❌ | ❌ | ✅ |
 | **GSL** | ✅ | ✅ | ❌ | ❌ | ❌ | ✅ | ✅ | ❌ | ❌ |
 | **Armadillo** | ✅ | ✅ | ❌ | ✅⁵ | ❌ | ❌ | ❌ | ❌ | ❌ |
@@ -104,38 +104,38 @@ Algorithms:
 
 ¹ Via Boost.uBLAS  ² Boost.Math: finite differences, automatic differentiation  ³ Boost.Math: Gauss-Kronrod, tanh-sinh, Monte Carlo  ⁴ Via Boost.Odeint  ⁵ Boost.Math: B-splines, barycentric rational  ⁶ Boost.Math: Newton-Raphson, Halley, Brent, bisection  ⁷ Boost.Math: Brent minimization  ⁸ Via unsupported/NonLinearOptimization  ⁹ Basic optimization via `arma::fminunc`  ¹⁰ H1, L2, H(div), H(curl) elements, AMR, Poisson, Heat equation
 
+## Feature Coverage: MML, Boost and GSL
+
+MML is a general numerical library, so its features are compared with the two others of that kind. Counts of features, from [Feature_Coverage.md](analysis/Feature_Coverage.md), where each one is listed:
+
+| Area | Features | MML | Boost | GSL |
+|---|---:|---:|---:|---:|
+| Linear algebra | 13 | 12 | 2 + 2 partly | 9 + 2 partly |
+| Calculus | 12 | 11 | 3 + 5 partly | 6 + 1 partly |
+| Differential equations | 10 | 10 | 6 | 3 + 1 partly |
+| Roots, optimisation and fitting | 9 | 6 + 1 partly | 6 + 1 partly | 7 + 1 partly |
+| Interpolation and approximation | 9 | 7 | 4 + 4 partly | 8 |
+| Special functions, statistics and random numbers | 9 | 5 + 1 partly | 8 | 8 + 1 partly |
+| Geometry | 8 | 7 + 1 partly | 3 + 5 partly | 0 |
+| Number types and tooling | 3 | 1 + 1 partly | 2 | 0 + 1 partly |
+| **Total** | **73** | **59 + 4 partly** | **34 + 17 partly** | **41 + 7 partly** |
+
+The rows split MML's strong areas finely, so the totals favour it. Its main gaps are nonlinear least squares, global optimisation, hypothesis tests and generalised eigenproblems.
+
 ## Speed Comparison Benchmarks
 
 `SpeedComparison` benchmarks the libraries across 9 categories. Each library has its own program (`Bench_MML`, `Bench_Eigen`, ...), because GSL, OpenBLAS, LAPACK and MKL export the same function names and one shared program silently mixes them. `SpeedComparison` runs them all and merges the results.
 
-> **The winners and speedups below, and the `analysis/` documents, date from January 2026 and the old shared program.** Its linear algebra rows are not reliable: MKL's dot product and matrix multiply ran GSL's code, Armadillo's and Blaze's solvers ran MKL's, and OpenBLAS had no optimised kernels. See `results/2026-12-26_benchmark.txt` for a run with those problems fixed.
+Every library runs in its typical setup, on one thread. Times are medians of five runs (2026-12-26); details and all tables are in [Speed_Comparison.md](analysis/Speed_Comparison.md).
 
-### Benchmark Categories
-
-| Category | Tests | Libraries | Winner |
-|----------|-------|-----------|--------|
-| **VecMatBasic** | Add, DotProd, Transpose, VecNorm | All 7 | Blaze |
-| **VecMatAdvanced** | MatChain, MatExp, NBody, KMeans, RayTri | All 7 | Eigen |
-| **Solvers** | LinSolve, Gram, Inverse, Cholesky, QR, SVD, LstSq | All 7 | Armadillo |
-| **EigenSolvers** | EigenGen, EigenSym | 5 | MKL |
-| **Derivation** | FirstDeriv, SecondDeriv, PartialDeriv, Gradient, Jacobian | MML, GSL, Boost | **Boost** (28-32x) |
-| **Integration** | Gauss, TanhSinh, Oscillatory, Singular | MML, GSL, Boost | **Boost** (2-4x) |
-| **ODE Solvers** | HarmonicOsc, VanDerPol, Lorenz, SIR, Pendulum | MML, GSL, Boost | **Boost** (3.5-4.5x) |
-| **Interpolation** | Linear, Polynomial, CubicSpline, Akima, Barycentric | MML, GSL | **GSL** (3-19x) |
-| **Root Finding** | PolyRoot, TransRoot, ExpRoot, MultRoot, NewtonRoot | MML, GSL, Boost | **Boost** (1.9-44x) |
-
-### Key Performance Findings
-
-**Linear Algebra:**
-- **Armadillo** dominates solvers (30-66x speedup with BLAS/LAPACK)
-- **Intel MKL** best for eigensolvers (9.8ms)
-- **Blaze** wins basic operations (SIMD optimization)
-- ⚠️ **Eigen requires BLAS backend** (218x difference!)
-
-**Numerical Analysis:**
-- **Boost.Math dominates 4/5 categories** (Derivation, Integration, ODE, Roots)
-- **GSL wins Interpolation** (O(n) algorithms vs O(n²))
-- **MML** competitive for educational purposes
+| Category | Libraries | Fastest |
+|----------|-----------|---------|
+| **Matrix operations, solvers, eigenvalues** | All 7 | Armadillo, Eigen, Blaze and MKL, close to each other |
+| **Derivatives** | MML, GSL, Boost | Boost, MML level in 2 of 5 |
+| **Integration** | MML, GSL, Boost | Boost, GSL in the oscillatory test |
+| **ODE solvers** | MML, GSL, Boost | Boost |
+| **Interpolation** | MML, GSL, Boost | GSL, Boost in Akima and barycentric |
+| **Root finding** | MML, GSL, Boost | Boost, MML level in 1 of 5 |
 
 ### Running Benchmarks
 
@@ -149,11 +149,9 @@ Every program prints the BLAS/LAPACK it uses. All of them run on one thread. Exp
 
 ### Analysis Documents
 
-See the `analysis/` folder for detailed benchmark reports:
-- [01_Executive_Summary.md](analysis/01_Executive_Summary.md) - Overall rankings
-- [07_Selection_Guide.md](analysis/07_Selection_Guide.md) - Library selection guide
-- [08-12] - Numerical analysis category details
-
+- [Feature_Coverage.md](analysis/Feature_Coverage.md) - what MML, Boost and GSL each offer
+- [Speed_Comparison.md](analysis/Speed_Comparison.md) - speed of all seven libraries
+- [2026-01](analysis/2026-01/) - superseded January analysis
 
 ## Prerequisites
 

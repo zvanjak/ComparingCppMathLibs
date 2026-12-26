@@ -5,12 +5,18 @@
 
 #include "bench_interface.h"
 #include "benchmark_framework.h"
-#include "test_functions.h"
+#include "numeric_problems.h"
+#include <boost/math/differentiation/finite_difference.hpp>
+#include <boost/math/differentiation/autodiff.hpp>
+#include <boost/math/quadrature/gauss_kronrod.hpp>
+#include <boost/math/quadrature/tanh_sinh.hpp>
+#include <boost/math/interpolators/cardinal_cubic_b_spline.hpp>
+#include <boost/math/interpolators/barycentric_rational.hpp>
+#include <boost/math/interpolators/makima.hpp>
 #include <boost/numeric/ublas/matrix.hpp>
 #include <boost/numeric/ublas/vector.hpp>
 #include <boost/numeric/ublas/lu.hpp>
 #include <boost/numeric/ublas/io.hpp>
-#include <boost/math/differentiation/finite_difference.hpp>
 #include <boost/math/tools/roots.hpp>
 #include <boost/numeric/odeint.hpp>
 
@@ -392,7 +398,7 @@ static void run_boost_benchmarks(BenchmarkSuite& suite) {
     
     // Test: Linear Solve
     {
-        ublas::matrix<double> A = random_spd_matrix(SOLVE_N);
+        ublas::matrix<double> A = random_matrix(SOLVE_N, SOLVE_N);
         ublas::vector<double> b = random_vector(SOLVE_N);
         ublas::vector<double> x;
         
@@ -417,7 +423,7 @@ static void run_boost_benchmarks(BenchmarkSuite& suite) {
     
     // Test: Matrix Inverse
     {
-        ublas::matrix<double> A = random_spd_matrix(INV_N);
+        ublas::matrix<double> A = random_matrix(INV_N, INV_N);
         ublas::matrix<double> inv;
         
         double time = benchmark([&]() {
@@ -432,114 +438,6 @@ static void run_boost_benchmarks(BenchmarkSuite& suite) {
     
     // Note: Boost uBLAS does not provide eigenvalue solvers
     // EigenSolvers category not available for Boost
-    
-    // ========== DERIVATION Benchmarks ==========
-    // Boost Math finite_difference derivatives
-    
-    {
-        // FirstDeriv: First derivative of sin(x) at 100 points
-        auto time = benchmark([&]() {
-            double sum = 0.0;
-            for (int i = 0; i < BenchmarkConfig::DERIV_POINTS; ++i) {
-                double x = i * 0.1;
-                auto f = [](double t) { return std::sin(t); };
-                sum += boost::math::differentiation::finite_difference_derivative<decltype(f), double, 2>(f, x);
-            }
-            return sum;
-        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
-        
-        suite.add_result(BenchCategory::DERIVATION, "Boost", "FirstDeriv", time);
-    }
-    
-    {
-        // SecondDeriv: Second derivative using finite differences
-        auto time = benchmark([&]() {
-            double sum = 0.0;
-            for (int i = 0; i < BenchmarkConfig::DERIV_POINTS; ++i) {
-                double x = -5.0 + i * 0.1;
-                double h = BenchmarkConfig::DERIV_H;
-                sum += (TestFunctions::f_poly(x + h) - 2.0 * TestFunctions::f_poly(x) + TestFunctions::f_poly(x - h)) / (h * h);
-            }
-            return sum;
-        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
-        
-        suite.add_result(BenchCategory::DERIVATION, "Boost", "SecondDeriv", time);
-    }
-    
-    {
-        // PartialDeriv: Partial derivative ∂f/∂x for 2D Gaussian
-        auto time = benchmark([&]() {
-            double sum = 0.0;
-            for (int i = 0; i < BenchmarkConfig::DERIV_POINTS; ++i) {
-                double x = -2.0 + i * 0.04;
-                double y = 1.0;  // Fixed y parameter
-                auto f_x = [y](double t) { 
-                    return std::exp(-(t*t + y*y));  // 2D Gaussian with y fixed
-                };
-                sum += boost::math::differentiation::finite_difference_derivative<decltype(f_x), double, 2>(f_x, x);
-            }
-            return sum;
-        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
-        
-        suite.add_result(BenchCategory::DERIVATION, "Boost", "PartialDeriv", time);
-    }
-    
-    {
-        // Gradient: Gradient of f(x,y,z) = x^2 + y^2 + z^2 (sphere function)
-        auto time = benchmark([&]() {
-            double sum = 0.0;
-            for (int i = 0; i < BenchmarkConfig::DERIV_POINTS; ++i) {
-                double x = -1.0 + i * 0.02;
-                double y = 0.5;
-                double z = -0.3;
-                
-                // Compute gradient components using finite differences
-                auto f_x = [y, z](double t) { return t*t + y*y + z*z; };
-                auto f_y = [x, z](double t) { return x*x + t*t + z*z; };
-                auto f_z = [x, y](double t) { return x*x + y*y + t*t; };
-                
-                double grad_x = boost::math::differentiation::finite_difference_derivative<decltype(f_x), double, 2>(f_x, x);
-                double grad_y = boost::math::differentiation::finite_difference_derivative<decltype(f_y), double, 2>(f_y, y);
-                double grad_z = boost::math::differentiation::finite_difference_derivative<decltype(f_z), double, 2>(f_z, z);
-                
-                sum += grad_x + grad_y + grad_z;
-            }
-            return sum;
-        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
-        
-        suite.add_result(BenchCategory::DERIVATION, "Boost", "Gradient", time);
-    }
-    
-    {
-        // Jacobian: 2x2 Jacobian for F(x,y) = [x^2 + y, x + y^2]
-        auto time = benchmark([&]() {
-            double sum = 0.0;
-            for (int i = 0; i < BenchmarkConfig::DERIV_POINTS; ++i) {
-                double x = -1.0 + i * 0.02;
-                double y = 0.5;
-                
-                // Component functions
-                auto f1 = [](double x, double y) { return x*x + y; };
-                auto f2 = [](double x, double y) { return x + y*y; };
-                
-                // Compute Jacobian elements: J(i,j) = ∂fᵢ/∂xⱼ
-                auto f1_x = [y, f1](double t) { return f1(t, y); };
-                auto f1_y = [x, f1](double t) { return f1(x, t); };
-                auto f2_x = [y, f2](double t) { return f2(t, y); };
-                auto f2_y = [x, f2](double t) { return f2(x, t); };
-                
-                double J11 = boost::math::differentiation::finite_difference_derivative<decltype(f1_x), double, 2>(f1_x, x);
-                double J12 = boost::math::differentiation::finite_difference_derivative<decltype(f1_y), double, 2>(f1_y, y);
-                double J21 = boost::math::differentiation::finite_difference_derivative<decltype(f2_x), double, 2>(f2_x, x);
-                double J22 = boost::math::differentiation::finite_difference_derivative<decltype(f2_y), double, 2>(f2_y, y);
-                
-                sum += J11 + J12 + J21 + J22;
-            }
-            return sum;
-        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
-        
-        suite.add_result(BenchCategory::DERIVATION, "Boost", "Jacobian", time);
-    }
     
     // =========================================================================
     //                         ROOT FINDING CATEGORY
@@ -560,13 +458,13 @@ static void run_boost_benchmarks(BenchmarkSuite& suite) {
             double sum = 0.0;
             for (int i = 0; i < BenchmarkConfig::ROOT_ITERATIONS; ++i) {
                 std::uintmax_t max_iter = 100;
-                auto result = bisect(poly, 1.0, 2.0, tol, max_iter);
+                auto result = toms748_solve(poly, 1.0, 2.0, tol, max_iter);
                 sum += (result.first + result.second) / 2.0;
             }
             return sum;
         }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
         
-        suite.add_result(BenchCategory::ROOTFINDING, "Boost", "PolyRoot", time);
+        suite.add_checked_result(BenchCategory::ROOTFINDING, "Boost", "PolyRoot", time, Problems::ROOT_POLY, Problems::ROOT_CHECK);
     }
     
     // Test: Transcendental root - cos(x) - x = 0  (root ≈ 0.7391)
@@ -577,13 +475,13 @@ static void run_boost_benchmarks(BenchmarkSuite& suite) {
             double sum = 0.0;
             for (int i = 0; i < BenchmarkConfig::ROOT_ITERATIONS; ++i) {
                 std::uintmax_t max_iter = 100;
-                auto result = bisect(trans, 0.0, 1.0, tol, max_iter);
+                auto result = toms748_solve(trans, 0.0, 1.0, tol, max_iter);
                 sum += (result.first + result.second) / 2.0;
             }
             return sum;
         }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
         
-        suite.add_result(BenchCategory::ROOTFINDING, "Boost", "TransRoot", time);
+        suite.add_checked_result(BenchCategory::ROOTFINDING, "Boost", "TransRoot", time, Problems::ROOT_TRANS, Problems::ROOT_CHECK);
     }
     
     // Test: Exponential root - exp(x) - 3x = 0  (root ≈ 0.6191)
@@ -594,13 +492,13 @@ static void run_boost_benchmarks(BenchmarkSuite& suite) {
             double sum = 0.0;
             for (int i = 0; i < BenchmarkConfig::ROOT_ITERATIONS; ++i) {
                 std::uintmax_t max_iter = 100;
-                auto result = bisect(expfn, 0.0, 1.0, tol, max_iter);
+                auto result = toms748_solve(expfn, 0.0, 1.0, tol, max_iter);
                 sum += (result.first + result.second) / 2.0;
             }
             return sum;
         }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
         
-        suite.add_result(BenchCategory::ROOTFINDING, "Boost", "ExpRoot", time);
+        suite.add_checked_result(BenchCategory::ROOTFINDING, "Boost", "ExpRoot", time, Problems::ROOT_EXP, Problems::ROOT_CHECK);
     }
     
     // Test: Multiple root - (x-1)^2 * (x-2) = 0  (root at 2)
@@ -611,13 +509,13 @@ static void run_boost_benchmarks(BenchmarkSuite& suite) {
             double sum = 0.0;
             for (int i = 0; i < BenchmarkConfig::ROOT_ITERATIONS; ++i) {
                 std::uintmax_t max_iter = 100;
-                auto result = bisect(multroot, 1.5, 2.5, tol, max_iter);
+                auto result = toms748_solve(multroot, 1.6, 2.5, tol, max_iter);
                 sum += (result.first + result.second) / 2.0;
             }
             return sum;
         }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
         
-        suite.add_result(BenchCategory::ROOTFINDING, "Boost", "MultRoot", time);
+        suite.add_checked_result(BenchCategory::ROOTFINDING, "Boost", "MultRoot", time, Problems::ROOT_MULT, Problems::ROOT_CHECK);
     }
     
     // Test: Newton-Raphson - sin(x) = 0  (root at π)
@@ -627,7 +525,7 @@ static void run_boost_benchmarks(BenchmarkSuite& suite) {
             return {std::sin(x), std::cos(x)};
         };
         
-        int digits = static_cast<int>(std::numeric_limits<double>::digits * 0.6);
+        int digits = 34;  // 1e-10 relative, like ROOT_TOL in the other programs
         
         double time = benchmark([&]() {
             double sum = 0.0;
@@ -639,7 +537,7 @@ static void run_boost_benchmarks(BenchmarkSuite& suite) {
             return sum;
         }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
         
-        suite.add_result(BenchCategory::ROOTFINDING, "Boost", "NewtonRoot", time);
+        suite.add_checked_result(BenchCategory::ROOTFINDING, "Boost", "NewtonRoot", time, Problems::ROOT_PI, Problems::ROOT_CHECK);
     }
     
     std::cout << "  Boost: Done" << std::endl;
@@ -680,7 +578,7 @@ static void run_boost_ode_benchmarks(BenchmarkSuite& suite) {
             return sum;
         }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
         
-        suite.add_result(BenchCategory::ODE, "Boost", "HarmonicOsc", time);
+        suite.add_checked_result(BenchCategory::ODE, "Boost", "HarmonicOsc", time, Problems::ODE_HARMONICOSC, Problems::ODE_CHECK);
     }
     
     // 2. Van der Pol Oscillator: x'' - mu*(1-x^2)*x' + x = 0
@@ -701,7 +599,7 @@ static void run_boost_ode_benchmarks(BenchmarkSuite& suite) {
             return sum;
         }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
         
-        suite.add_result(BenchCategory::ODE, "Boost", "VanDerPol", time);
+        suite.add_checked_result(BenchCategory::ODE, "Boost", "VanDerPol", time, Problems::ODE_VANDERPOL, Problems::ODE_CHECK);
     }
     
     // 3. Lorenz System
@@ -723,7 +621,7 @@ static void run_boost_ode_benchmarks(BenchmarkSuite& suite) {
             return sum;
         }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
         
-        suite.add_result(BenchCategory::ODE, "Boost", "Lorenz", time);
+        suite.add_checked_result(BenchCategory::ODE, "Boost", "Lorenz", time, Problems::ODE_LORENZ, Problems::ODE_CHECK);
     }
     
     // 4. SIR Epidemic Model
@@ -745,7 +643,7 @@ static void run_boost_ode_benchmarks(BenchmarkSuite& suite) {
             return sum;
         }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
         
-        suite.add_result(BenchCategory::ODE, "Boost", "SIR", time);
+        suite.add_checked_result(BenchCategory::ODE, "Boost", "SIR", time, Problems::ODE_SIR, Problems::ODE_CHECK);
     }
     
     // 5. Nonlinear Pendulum: theta'' + (g/L)*sin(theta) = 0
@@ -766,10 +664,163 @@ static void run_boost_ode_benchmarks(BenchmarkSuite& suite) {
             return sum;
         }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
         
-        suite.add_result(BenchCategory::ODE, "Boost", "Pendulum", time);
+        suite.add_checked_result(BenchCategory::ODE, "Boost", "Pendulum", time, Problems::ODE_PENDULUM, Problems::ODE_CHECK);
     }
     
     std::cout << "  Boost ODE: Done" << std::endl;
+}
+
+// ===================================================================================
+// BOOST INTEGRATION AND DERIVATION BENCHMARKS
+// ===================================================================================
+
+static void run_boost_calculus_benchmarks(BenchmarkSuite& suite) {
+    std::cout << "Running Boost Integration and Derivation benchmarks..." << std::endl;
+    
+    using boost::math::quadrature::gauss_kronrod;
+    using boost::math::differentiation::finite_difference_derivative;
+    using boost::math::differentiation::make_fvar;
+    
+    // Adaptive Gauss-Kronrod; tanh-sinh for the endpoint singularity
+    boost::math::quadrature::tanh_sinh<double> tanh_sinh;
+    for (const auto& p : Problems::smooth_integrals) {
+        double time = benchmark([&]() {
+            double sum = 0.0;
+            for (int i = 0; i < BenchmarkConfig::INTEG_ITERATIONS; ++i)
+                sum += gauss_kronrod<double, 21>::integrate(p.f, p.a, p.b, 15, BenchmarkConfig::INTEG_TOL);
+            return sum;
+        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
+        suite.add_checked_result(BenchCategory::INTEGRATION, "Boost", p.name, time,
+                                 BenchmarkConfig::INTEG_ITERATIONS * p.exact, 1e-7);
+    }
+    {
+        const auto& p = Problems::singular_integral;
+        double time = benchmark([&]() {
+            double sum = 0.0;
+            for (int i = 0; i < BenchmarkConfig::INTEG_ITERATIONS; ++i)
+                sum += tanh_sinh.integrate(p.f, p.a, p.b, BenchmarkConfig::INTEG_TOL);
+            return sum;
+        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
+        suite.add_checked_result(BenchCategory::INTEGRATION, "Boost", p.name, time,
+                                 BenchmarkConfig::INTEG_ITERATIONS * p.exact, 1e-7);
+    }
+    
+    // Fourth-order central differences; Boost has no finite-difference second derivative, so autodiff there
+    {
+        double time = benchmark([&]() {
+            return Problems::sum_over_points([&](double x) {
+                return finite_difference_derivative<decltype(&Problems::sine), double, 4>(&Problems::sine, x);
+            });
+        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
+        suite.add_checked_result(BenchCategory::DERIVATION, "Boost", "FirstDeriv", time, Problems::first_exact(), Problems::FIRST_TOL);
+    }
+    {
+        double time = benchmark([&]() {
+            return Problems::sum_over_points([&](double x) {
+                using std::sin;
+                return sin(make_fvar<double, 2>(x)).derivative(2);
+            });
+        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
+        suite.add_checked_result(BenchCategory::DERIVATION, "Boost", "SecondDeriv", time, Problems::second_exact(), Problems::SECOND_TOL);
+    }
+    {
+        double y = 1.0;
+        auto f = [&y](double t) { return std::exp(-(t * t + y * y)); };
+        double time = benchmark([&]() {
+            return Problems::sum_over_points([&](double x) {
+                return finite_difference_derivative<decltype(f), double, 4>(f, Problems::partial_point(x));
+            });
+        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
+        suite.add_checked_result(BenchCategory::DERIVATION, "Boost", "PartialDeriv", time, Problems::partial_exact(), Problems::FIRST_TOL);
+    }
+    {
+        double v[3];
+        auto f = [&v](int k, double t) {
+            double u[3] = {v[0], v[1], v[2]};
+            u[k] = t;
+            return u[0] * u[0] + u[1] * u[1] + u[2] * u[2];
+        };
+        double time = benchmark([&]() {
+            return Problems::sum_over_points([&](double x) {
+                v[0] = x; v[1] = Problems::GRAD_Y; v[2] = Problems::GRAD_Z;
+                double sum = 0.0;
+                for (int k = 0; k < 3; ++k) {
+                    auto fk = [&f, k](double t) { return f(k, t); };
+                    sum += finite_difference_derivative<decltype(fk), double, 4>(fk, v[k]);
+                }
+                return sum;
+            });
+        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
+        suite.add_checked_result(BenchCategory::DERIVATION, "Boost", "Gradient", time, Problems::gradient_exact(), Problems::FIRST_TOL);
+    }
+    {
+        double v[2];
+        auto f = [&v](int row, int col, double t) {
+            double u[2] = {v[0], v[1]};
+            u[col] = t;
+            return row == 0 ? u[0] * u[0] + u[1] : u[0] + u[1] * u[1];
+        };
+        double time = benchmark([&]() {
+            return Problems::sum_over_points([&](double x) {
+                v[0] = x; v[1] = Problems::JAC_Y;
+                double sum = 0.0;
+                for (int row = 0; row < 2; ++row)
+                    for (int col = 0; col < 2; ++col) {
+                        auto e = [&f, row, col](double t) { return f(row, col, t); };
+                        sum += finite_difference_derivative<decltype(e), double, 4>(e, v[col]);
+                    }
+                return sum;
+            });
+        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
+        suite.add_checked_result(BenchCategory::DERIVATION, "Boost", "Jacobian", time, Problems::jacobian_exact(), Problems::FIRST_TOL);
+    }
+    
+    std::cout << "  Boost Integration and Derivation: Done" << std::endl;
+}
+
+// ===================================================================================
+// BOOST INTERPOLATION BENCHMARKS (Boost has no linear or global polynomial interpolation)
+// ===================================================================================
+
+static void run_boost_interp_benchmarks(BenchmarkSuite& suite) {
+    std::cout << "Running Boost Interpolation benchmarks..." << std::endl;
+    
+    const int N = BenchmarkConfig::INTERP_DATA_POINTS;
+    const int QUERIES = BenchmarkConfig::INTERP_QUERY_POINTS;
+    const double XMIN = BenchmarkConfig::INTERP_XMIN;
+    const double XMAX = BenchmarkConfig::INTERP_XMAX;
+    
+    std::vector<double> x(N), y(N), runge(N), query(QUERIES), runge_query(QUERIES);
+    for (int i = 0; i < N; ++i) {
+        x[i] = XMIN + (XMAX - XMIN) * i / (N - 1);
+        y[i] = std::sin(x[i]);
+        const double t = -1.0 + 2.0 * i / (N - 1);
+        runge[i] = 1.0 / (1.0 + 25.0 * t * t);
+    }
+    for (int i = 0; i < QUERIES; ++i) {
+        query[i] = std::min(XMIN + (XMAX - XMIN) * i / (QUERIES - 1), x.back());
+        runge_query[i] = -1.0 + 2.0 * i / (QUERIES - 1);
+    }
+    
+    auto run = [&](const char* test, auto make, const std::vector<double>& at) {
+        double time = benchmark([&]() {
+            auto interp = make();
+            double sum = 0.0;
+            for (double q : at) sum += interp(q);
+            return sum;
+        }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
+        suite.add_result(BenchCategory::INTERPOLATION, "Boost", test, time);
+    };
+    
+    using boost::math::interpolators::cardinal_cubic_b_spline;
+    run("CubicSpline", [&] { return cardinal_cubic_b_spline<double>(y.begin(), y.end(), XMIN, x[1] - x[0]); }, query);
+    run("Barycentric", [&] { return boost::math::interpolators::barycentric_rational<double>(x.data(), y.data(), N, 3); }, query);
+    run("Akima", [&] {  // modified Akima
+        return boost::math::interpolators::makima<std::vector<double>>(std::vector<double>(x), std::vector<double>(y));
+    }, query);
+    run("Runge", [&] { return cardinal_cubic_b_spline<double>(runge.begin(), runge.end(), -1.0, 2.0 / (N - 1)); }, runge_query);
+    
+    std::cout << "  Boost Interpolation: Done" << std::endl;
 }
 
 // Entry points for bench_main.cpp
@@ -777,5 +828,7 @@ std::string bench_library() { return "Boost"; }
 std::string bench_backend() { return "own C++ code"; }
 void bench_run(BenchmarkSuite& suite) {
     run_boost_benchmarks(suite);
+    run_boost_calculus_benchmarks(suite);
+    run_boost_interp_benchmarks(suite);
     run_boost_ode_benchmarks(suite);
 }

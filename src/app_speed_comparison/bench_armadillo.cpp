@@ -314,7 +314,7 @@ static void run_armadillo_benchmarks(BenchmarkSuite& suite) {
     
     // Test: Linear Solve
     {
-        arma::mat A = random_spd_matrix(SOLVE_N);
+        arma::mat A = random_matrix(SOLVE_N, SOLVE_N);
         arma::vec b = random_vector(SOLVE_N);
         arma::vec x;
         
@@ -339,7 +339,7 @@ static void run_armadillo_benchmarks(BenchmarkSuite& suite) {
     
     // Test: Matrix Inverse
     {
-        arma::mat A = random_spd_matrix(INV_N);
+        arma::mat A = random_matrix(INV_N, INV_N);
         arma::mat inv;
         
         double time = benchmark([&]() {

@@ -336,17 +336,12 @@ static void run_blaze_benchmarks(BenchmarkSuite& suite) {
     
     // Test: Linear Solve (using LU)
     {
-        blaze::DynamicMatrix<double> A = random_spd_matrix(SOLVE_N);
+        blaze::DynamicMatrix<double> A = random_matrix(SOLVE_N, SOLVE_N);
         blaze::DynamicVector<double> b = random_vector(SOLVE_N);
         blaze::DynamicVector<double> x;
         
         double time = benchmark([&]() {
-            blaze::DynamicMatrix<double> L, U;
-            blaze::DynamicMatrix<double, blaze::columnMajor> P;
-            blaze::lu(A, L, U, P);
-            blaze::DynamicVector<double> pb = P * b;
-            blaze::DynamicVector<double> y = blaze::solve(L, pb);
-            x = blaze::solve(U, y);
+            x = blaze::solve(A, b);
         }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
         
         suite.add_result(BenchCategory::SOLVERS, "Blaze", "LinSolve", time);
@@ -366,7 +361,7 @@ static void run_blaze_benchmarks(BenchmarkSuite& suite) {
     
     // Test: Matrix Inverse
     {
-        blaze::DynamicMatrix<double> A = random_spd_matrix(INV_N);
+        blaze::DynamicMatrix<double> A = random_matrix(INV_N, INV_N);
         blaze::DynamicMatrix<double> inv;
         
         double time = benchmark([&]() {

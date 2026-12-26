@@ -1,0 +1,636 @@
+
+╔═══════════════════════════════════════════════════════════════════════════════╗
+║                                                                               ║
+║        ██████╗███╗   ███╗██████╗  █████╗ ██████╗ ██╗███╗   ██╗ ██████╗        ║
+║       ██╔════╝████╗ ████║██╔══██╗██╔══██╗██╔══██╗██║████╗  ██║██╔════╝        ║
+║       ██║     ██╔████╔██║██████╔╝███████║██████╔╝██║██╔██╗ ██║██║  ███╗       ║
+║       ██║     ██║╚██╔╝██║██╔═══╝ ██╔══██║██╔══██╗██║██║╚██╗██║██║   ██║       ║
+║       ╚██████╗██║ ╚═╝ ██║██║     ██║  ██║██║  ██║██║██║ ╚████║╚██████╔╝       ║
+║        ╚═════╝╚═╝     ╚═╝╚═╝     ╚═╝  ╚═╝╚═╝  ╚═╝╚═╝╚═╝  ╚═══╝ ╚═════╝        ║
+║                                                                               ║
+║                  C++ Math Library Speed Comparison Tool                       ║
+║                                                                               ║
+║  Libraries: MML • Eigen • GSL • Boost uBLAS • Armadillo • Blaze • MKL        ║
+║                                                                               ║
+╚═══════════════════════════════════════════════════════════════════════════════╝
+
+
+Benchmark Configuration:
+  - Matrix Chain Size:    500x500
+  - Linear Solve Size:    500x500
+  - Gram Matrix Size:     500x200
+  - Matrix Inverse Size:  300x300
+  - Large Matrix Ops:     500x500
+  - Eigen Problem Size:   200x200
+  - N-Body Simulation:    300 particles, 50 steps
+  - K-Means Clustering:   10000 points, 15 clusters
+  - Ray-Triangle Tests:   5000 rays x 5000 triangles
+  - Vector Size:          1000000 elements
+  - ODE Parameters:       t=[0, 10], 1000 steps, tol=1e-06
+  - Warmup Runs:          2
+  - Timed Runs:           5
+
+[1/7] Running MML benchmarks...
+MML backend: own C++ code
+  MML: Done
+Running MML Integration and Derivation benchmarks...
+  MML Integration and Derivation: Done
+Running MML ODE benchmarks...
+  MML ODE: Done
+Running MML Interpolation benchmarks...
+  MML Interpolation: Done
+[2/7] Running Eigen benchmarks...
+Eigen backend: OpenBLAS 0.3.34 NO_LAPACK NO_LAPACKE DYNAMIC_ARCH NO_AFFINITY Haswell SINGLE_THREADED, 1 thread(s)
+  Eigen: Done
+[3/7] Running GSL benchmarks...
+GSL backend: GSL 2.9 with its own gslcblas
+  GSL: Done
+Running GSL Integration and Derivation benchmarks...
+  GSL Integration and Derivation: Done
+Running GSL ODE benchmarks...
+  GSL ODE: Done
+Running GSL Interpolation benchmarks...
+  GSL Interpolation: Done
+[4/7] Running Boost benchmarks...
+Boost backend: own C++ code
+  Boost: Done
+Running Boost Integration and Derivation benchmarks...
+  Boost Integration and Derivation: Done
+Running Boost Interpolation benchmarks...
+  Boost Interpolation: Done
+Running Boost ODE benchmarks...
+  Boost ODE: Done
+[5/7] Running Armadillo benchmarks...
+Armadillo backend: reference LAPACK on OpenBLAS 0.3.34 NO_LAPACK NO_LAPACKE DYNAMIC_ARCH NO_AFFINITY Haswell SINGLE_THREADED, 1 thread(s)
+  Armadillo: Done
+[6/7] Running Blaze benchmarks...
+Blaze backend: reference LAPACK on OpenBLAS 0.3.34 NO_LAPACK NO_LAPACKE DYNAMIC_ARCH NO_AFFINITY Haswell SINGLE_THREADED, 1 thread(s)
+  Blaze: Done
+[7/7] Running MKL benchmarks...
+MKL backend: Intel(R) oneAPI Math Kernel Library Version 2025.3-Product Build 20251007 for Intel(R) 64 architecture applications, 1 thread(s)
+
+================================================================================
+                    VecMatBasic BENCHMARK RESULTS
+================================================================================
+
+
+>>> Add <<<
+
+Library          Time (ms)       Speedup
+----------------------------------------
+Blaze                 0.06        10.64x
+MKL                   0.06         9.88x
+Eigen                 0.08         7.40x
+Armadillo             0.09         7.26x
+GSL                   0.30         2.09x
+MML                   0.61         1.02x
+Boost                 0.63         1.00x
+
+>>> DotProd <<<
+
+Library          Time (ms)       Speedup
+----------------------------------------
+Armadillo             0.30         3.11x
+Eigen                 0.31         3.09x
+Blaze                 0.35         2.70x
+MKL                   0.40         2.39x
+MML                   0.92         1.02x
+GSL                   0.93         1.02x
+Boost                 0.94         1.00x
+
+>>> Transpose <<<
+
+Library          Time (ms)       Speedup
+----------------------------------------
+Armadillo             0.11         5.96x
+Blaze                 0.23         2.78x
+GSL                   0.24         2.78x
+MKL                   0.48         1.37x
+Boost                 0.48         1.37x
+Eigen                 0.56         1.16x
+MML                   0.65         1.00x
+
+>>> VecNorm <<<
+
+Library          Time (ms)       Speedup
+----------------------------------------
+Blaze                 0.17        34.38x
+Eigen                 0.24        23.77x
+Armadillo             0.62         9.33x
+Boost                 0.92         6.30x
+GSL                   1.28         4.51x
+MKL                   1.29         4.50x
+MML                   5.79         1.00x
+
+================================================================================
+                    VecMatAdvanced BENCHMARK RESULTS
+================================================================================
+
+
+>>> MatChain <<<
+
+Library          Time (ms)       Speedup
+----------------------------------------
+Armadillo            11.55        19.22x
+Blaze                11.68        19.00x
+Eigen                11.85        18.73x
+MKL                  12.07        18.38x
+GSL                  92.40         2.40x
+MML                 218.42         1.02x
+Boost               221.93         1.00x
+
+>>> MatExp <<<
+
+Library          Time (ms)       Speedup
+----------------------------------------
+Armadillo             1.14        15.31x
+MKL                   1.17        14.93x
+Eigen                 1.23        14.24x
+Blaze                 1.65        10.60x
+GSL                   7.50         2.33x
+MML                  15.85         1.10x
+Boost                17.48         1.00x
+
+>>> NBody <<<
+
+Library          Time (ms)       Speedup
+----------------------------------------
+Eigen                20.32        25.38x
+MML                  26.08        19.77x
+Blaze                42.86        12.03x
+Armadillo            74.64         6.91x
+GSL                 147.12         3.50x
+Boost               515.51         1.00x
+
+>>> KMeans <<<
+
+Library          Time (ms)       Speedup
+----------------------------------------
+MML                   7.47        23.57x
+Eigen                 7.92        22.22x
+Blaze                14.00        12.57x
+Armadillo            24.17         7.28x
+GSL                  71.71         2.45x
+Boost               175.98         1.00x
+
+>>> RayTri <<<
+
+Library          Time (ms)       Speedup
+----------------------------------------
+MML                 423.02        12.91x
+Eigen               452.69        12.06x
+Blaze               774.50         7.05x
+Armadillo          1259.63         4.34x
+GSL                2241.53         2.44x
+Boost              5460.85         1.00x
+
+================================================================================
+                    Solvers BENCHMARK RESULTS
+================================================================================
+
+
+>>> LinSolve <<<
+
+Library          Time (ms)       Speedup
+----------------------------------------
+Eigen                 3.71        28.03x
+Blaze                 4.00        26.00x
+Armadillo             4.78        21.74x
+MKL                   5.62        18.48x
+GSL                  18.53         5.61x
+Boost                95.91         1.08x
+MML                 103.94         1.00x
+
+>>> Gram <<<
+
+Library          Time (ms)       Speedup
+----------------------------------------
+Armadillo             0.58        44.16x
+Eigen                 0.87        29.55x
+MKL                   0.98        26.30x
+Blaze                 4.60         5.58x
+GSL                   7.53         3.41x
+MML                  17.40         1.48x
+Boost                25.66         1.00x
+
+>>> Inverse <<<
+
+Library          Time (ms)       Speedup
+----------------------------------------
+Armadillo             2.44        16.96x
+Blaze                 2.47        16.73x
+Eigen                 3.31        12.50x
+MKL                   4.10        10.08x
+GSL                  13.73         3.01x
+MML                  40.87         1.01x
+Boost                41.36         1.00x
+
+>>> Cholesky <<<
+
+Library          Time (ms)       Speedup
+----------------------------------------
+Armadillo             1.47        13.31x
+Eigen                 1.97         9.88x
+Blaze                 2.03         9.62x
+MKL                   3.31         5.89x
+GSL                  14.50         1.35x
+MML                  19.52         1.00x
+
+>>> QR <<<
+
+Library          Time (ms)       Speedup
+----------------------------------------
+Armadillo            11.69        43.42x
+Blaze                15.50        32.75x
+MKL                  16.24        31.25x
+Eigen                17.39        29.18x
+MML                 284.31         1.79x
+GSL                 507.58         1.00x
+
+>>> SVD <<<
+
+Library          Time (ms)       Speedup
+----------------------------------------
+Armadillo            54.51        56.63x
+MKL                  69.97        44.12x
+Eigen               104.72        29.48x
+MML                 709.89         4.35x
+GSL                3087.23         1.00x
+
+>>> LstSq <<<
+
+Library          Time (ms)       Speedup
+----------------------------------------
+MKL                   2.90         9.56x
+Armadillo             3.37         8.22x
+Eigen                 3.50         7.92x
+GSL                  12.03         2.30x
+MML                  27.68         1.00x
+
+================================================================================
+                    EigenSolvers BENCHMARK RESULTS
+================================================================================
+
+
+>>> EigenGen <<<
+
+Library          Time (ms)       Speedup
+----------------------------------------
+Armadillo            18.75       103.41x
+MKL                  20.90        92.77x
+Eigen                42.46        45.66x
+GSL                 566.14         3.42x
+MML                1938.88         1.00x
+
+>>> EigenSym <<<
+
+Library          Time (ms)       Speedup
+----------------------------------------
+Armadillo             2.95        29.20x
+MKL                   6.39        13.51x
+Eigen                 7.41        11.64x
+MML                  23.99         3.60x
+GSL                  86.27         1.00x
+
+================================================================================
+                    RootFinding BENCHMARK RESULTS
+================================================================================
+
+
+>>> PolyRoot <<<
+
+Library          Time (ms)       Speedup
+----------------------------------------
+Boost                 0.14         2.97x
+MML                   0.27         1.58x
+GSL                   0.42         1.00x
+
+>>> TransRoot <<<
+
+Library          Time (ms)       Speedup
+----------------------------------------
+Boost                 0.15         2.21x
+MML                   0.27         1.26x
+GSL                   0.34         1.00x
+
+>>> ExpRoot <<<
+
+Library          Time (ms)       Speedup
+----------------------------------------
+Boost                 0.25         2.29x
+MML                   0.35         1.60x
+GSL                   0.56         1.00x
+
+>>> MultRoot <<<
+
+Library          Time (ms)       Speedup
+----------------------------------------
+Boost                 0.22         2.26x
+MML                   0.28         1.78x
+GSL                   0.50         1.00x
+
+>>> NewtonRoot <<<
+
+Library          Time (ms)       Speedup
+----------------------------------------
+Boost                 0.09         3.13x
+GSL                   0.25         1.14x
+MML                   0.29         1.00x
+
+================================================================================
+                    Integration BENCHMARK RESULTS
+================================================================================
+
+
+>>> SimplePoly <<<
+
+Library          Time (ms)       Speedup
+----------------------------------------
+Boost                 0.05        32.89x
+GSL                   0.10        17.80x
+MML                   1.79         1.00x
+
+>>> TrigFunc <<<
+
+Library          Time (ms)       Speedup
+----------------------------------------
+Boost                 0.18        10.22x
+GSL                   0.29         6.54x
+MML                   1.88         1.00x
+
+>>> Gaussian <<<
+
+Library          Time (ms)       Speedup
+----------------------------------------
+Boost                 0.33        19.82x
+GSL                   0.72         9.16x
+MML                   6.59         1.00x
+
+>>> Oscillatory <<<
+
+Library          Time (ms)       Speedup
+----------------------------------------
+GSL                   7.51         5.69x
+Boost                 8.64         4.94x
+MML                  42.73         1.00x
+
+>>> Singular <<<
+
+Library          Time (ms)       Speedup
+----------------------------------------
+Boost                 0.43         6.39x
+GSL                   1.84         1.50x
+MML                   2.77         1.00x
+
+================================================================================
+                    Derivation BENCHMARK RESULTS
+================================================================================
+
+
+>>> FirstDeriv <<<
+
+Library          Time (ms)       Speedup
+----------------------------------------
+Boost                 0.30         7.51x
+MML                   1.29         1.75x
+GSL                   2.25         1.00x
+
+>>> SecondDeriv <<<
+
+Library          Time (ms)       Speedup
+----------------------------------------
+Boost                 0.22         7.34x
+MML                   1.20         1.35x
+GSL                   1.63         1.00x
+
+>>> PartialDeriv <<<
+
+Library          Time (ms)       Speedup
+----------------------------------------
+MML                   0.54         2.71x
+Boost                 0.65         2.24x
+GSL                   1.45         1.00x
+
+>>> Gradient <<<
+
+Library          Time (ms)       Speedup
+----------------------------------------
+MML                   0.80         6.69x
+Boost                 1.13         4.72x
+GSL                   5.34         1.00x
+
+>>> Jacobian <<<
+
+Library          Time (ms)       Speedup
+----------------------------------------
+Boost                 1.36         7.65x
+MML                   2.31         4.50x
+GSL                  10.40         1.00x
+
+================================================================================
+                    ODE BENCHMARK RESULTS
+================================================================================
+
+
+>>> HarmonicOsc <<<
+
+Library          Time (ms)       Speedup
+----------------------------------------
+Boost                 4.78         9.64x
+GSL                  20.59         2.24x
+MML                  46.06         1.00x
+
+>>> VanDerPol <<<
+
+Library          Time (ms)       Speedup
+----------------------------------------
+Boost                 4.85        10.93x
+GSL                  23.12         2.29x
+MML                  52.97         1.00x
+
+>>> Lorenz <<<
+
+Library          Time (ms)       Speedup
+----------------------------------------
+Boost                 5.29        11.47x
+GSL                  22.14         2.74x
+MML                  60.73         1.00x
+
+>>> SIR <<<
+
+Library          Time (ms)       Speedup
+----------------------------------------
+Boost                 5.05        11.03x
+GSL                  22.03         2.53x
+MML                  55.72         1.00x
+
+>>> Pendulum <<<
+
+Library          Time (ms)       Speedup
+----------------------------------------
+Boost                 8.23         6.06x
+GSL                  37.62         1.32x
+MML                  49.82         1.00x
+
+================================================================================
+                    Interpolation BENCHMARK RESULTS
+================================================================================
+
+
+>>> Linear <<<
+
+Library          Time (ms)       Speedup
+----------------------------------------
+GSL                   0.09         2.11x
+MML                   0.19         1.00x
+
+>>> Polynomial <<<
+
+Library          Time (ms)       Speedup
+----------------------------------------
+GSL                   0.18        25.65x
+MML                   4.63         1.00x
+
+>>> CubicSpline <<<
+
+Library          Time (ms)       Speedup
+----------------------------------------
+GSL                   0.11         2.44x
+MML                   0.21         1.31x
+Boost                 0.27         1.00x
+
+>>> Barycentric <<<
+
+Library          Time (ms)       Speedup
+----------------------------------------
+Boost                 0.77         4.05x
+MML                   3.12         1.00x
+
+>>> Akima <<<
+
+Library          Time (ms)       Speedup
+----------------------------------------
+Boost                 0.07         3.06x
+GSL                   0.11         2.04x
+MML                   0.22         1.00x
+
+>>> Runge <<<
+
+Library          Time (ms)       Speedup
+----------------------------------------
+GSL                   0.12         1.70x
+Boost                 0.16         1.25x
+MML                   0.21         1.00x
+
+============================================================
+  VecMatBasic SUMMARY
+============================================================
+
+Library              Add     DotProd   Transpose     VecNorm
+------------------------------------------------------------
+MML               0.61ms      0.92ms      0.65ms       5.8ms
+Eigen             0.08ms      0.31ms      0.56ms      0.24ms
+GSL               0.30ms      0.93ms      0.24ms       1.3ms
+Boost             0.63ms      0.94ms      0.48ms      0.92ms
+Armadillo         0.09ms      0.30ms      0.11ms      0.62ms
+Blaze             0.06ms      0.35ms      0.23ms      0.17ms
+MKL               0.06ms      0.40ms      0.48ms       1.3ms
+============================================================
+
+========================================================================
+  VecMatAdvanced SUMMARY
+========================================================================
+
+Library         MatChain      MatExp       NBody      KMeans      RayTri
+------------------------------------------------------------------------
+MML              218.4ms      15.8ms      26.1ms       7.5ms     423.0ms
+Eigen             11.8ms       1.2ms      20.3ms       7.9ms     452.7ms
+GSL               92.4ms       7.5ms     147.1ms      71.7ms    2241.5ms
+Boost            221.9ms      17.5ms     515.5ms     176.0ms    5460.8ms
+Armadillo         11.5ms       1.1ms      74.6ms      24.2ms    1259.6ms
+Blaze             11.7ms       1.6ms      42.9ms      14.0ms     774.5ms
+MKL               12.1ms       1.2ms         N/A         N/A         N/A
+========================================================================
+
+================================================================================================
+  Solvers SUMMARY
+================================================================================================
+
+Library         LinSolve        Gram     Inverse    Cholesky          QR         SVD       LstSq
+------------------------------------------------------------------------------------------------
+MML              103.9ms      17.4ms      40.9ms      19.5ms     284.3ms     709.9ms      27.7ms
+Eigen              3.7ms      0.87ms       3.3ms       2.0ms      17.4ms     104.7ms       3.5ms
+GSL               18.5ms       7.5ms      13.7ms      14.5ms     507.6ms    3087.2ms      12.0ms
+Boost             95.9ms      25.7ms      41.4ms         N/A         N/A         N/A         N/A
+Armadillo          4.8ms      0.58ms       2.4ms       1.5ms      11.7ms      54.5ms       3.4ms
+Blaze              4.0ms       4.6ms       2.5ms       2.0ms      15.5ms         N/A         N/A
+MKL                5.6ms      0.98ms       4.1ms       3.3ms      16.2ms      70.0ms       2.9ms
+================================================================================================
+
+====================================
+  EigenSolvers SUMMARY
+====================================
+
+Library         EigenGen    EigenSym
+------------------------------------
+MML             1938.9ms      24.0ms
+Eigen             42.5ms       7.4ms
+GSL              566.1ms      86.3ms
+Armadillo         18.7ms       3.0ms
+MKL               20.9ms       6.4ms
+====================================
+
+========================================================================
+  RootFinding SUMMARY
+========================================================================
+
+Library         PolyRoot   TransRoot     ExpRoot    MultRoot  NewtonRoot
+------------------------------------------------------------------------
+MML               0.27ms      0.27ms      0.35ms      0.28ms      0.29ms
+GSL               0.42ms      0.34ms      0.56ms      0.50ms      0.25ms
+Boost             0.14ms      0.15ms      0.25ms      0.22ms      0.09ms
+========================================================================
+
+========================================================================
+  Integration SUMMARY
+========================================================================
+
+Library       SimplePoly    TrigFunc    Gaussian  Oscillator    Singular
+------------------------------------------------------------------------
+MML                1.8ms       1.9ms       6.6ms      42.7ms       2.8ms
+GSL               0.10ms      0.29ms      0.72ms       7.5ms       1.8ms
+Boost             0.05ms      0.18ms      0.33ms       8.6ms      0.43ms
+========================================================================
+
+========================================================================
+  Derivation SUMMARY
+========================================================================
+
+Library       FirstDeriv  SecondDeri  PartialDer    Gradient    Jacobian
+------------------------------------------------------------------------
+MML                1.3ms       1.2ms      0.54ms      0.80ms       2.3ms
+GSL                2.2ms       1.6ms       1.5ms       5.3ms      10.4ms
+Boost             0.30ms      0.22ms      0.65ms       1.1ms       1.4ms
+========================================================================
+
+========================================================================
+  ODE SUMMARY
+========================================================================
+
+Library       HarmonicOs   VanDerPol      Lorenz         SIR    Pendulum
+------------------------------------------------------------------------
+MML               46.1ms      53.0ms      60.7ms      55.7ms      49.8ms
+GSL               20.6ms      23.1ms      22.1ms      22.0ms      37.6ms
+Boost              4.8ms       4.8ms       5.3ms       5.0ms       8.2ms
+========================================================================
+
+====================================================================================
+  Interpolation SUMMARY
+====================================================================================
+
+Library           Linear  Polynomial  CubicSplin  Barycentri       Akima       Runge
+------------------------------------------------------------------------------------
+MML               0.19ms       4.6ms      0.21ms       3.1ms      0.22ms      0.21ms
+GSL               0.09ms      0.18ms      0.11ms         N/A      0.11ms      0.12ms
+Boost                N/A         N/A      0.27ms      0.77ms      0.07ms      0.16ms
+====================================================================================

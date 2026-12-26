@@ -316,7 +316,7 @@ static void run_eigen_benchmarks(BenchmarkSuite& suite) {
     
     // Test: Linear Solve (LU)
     {
-        Eigen::MatrixXd A = random_spd_matrix(SOLVE_N);
+        Eigen::MatrixXd A = random_matrix(SOLVE_N, SOLVE_N);
         Eigen::VectorXd b = random_vector(SOLVE_N);
         Eigen::VectorXd x;
         
@@ -341,7 +341,7 @@ static void run_eigen_benchmarks(BenchmarkSuite& suite) {
     
     // Test: Matrix Inverse
     {
-        Eigen::MatrixXd A = random_spd_matrix(INV_N);
+        Eigen::MatrixXd A = random_matrix(INV_N, INV_N);
         Eigen::MatrixXd inv;
         
         double time = benchmark([&]() {
@@ -369,25 +369,27 @@ static void run_eigen_benchmarks(BenchmarkSuite& suite) {
         
         double time = benchmark([&]() {
             Eigen::HouseholderQR<Eigen::MatrixXd> qr(A);
-            (void)qr;
+            Eigen::MatrixXd Q = qr.householderQ();
+            Eigen::MatrixXd R = qr.matrixQR().triangularView<Eigen::Upper>();
+            (void)Q; (void)R;
         }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
         
         suite.add_result(BenchCategory::SOLVERS, "Eigen", "QR", time);
     }
     
-    // Test: SVD (JacobiSVD)
+    // Test: SVD (BDCSVD, Eigen's recommendation for large matrices)
     {
         Eigen::MatrixXd A = random_matrix(SOLVE_N, SOLVE_N);
         
         double time = benchmark([&]() {
-            Eigen::JacobiSVD<Eigen::MatrixXd> svd(A, Eigen::ComputeFullU | Eigen::ComputeFullV);
+            Eigen::BDCSVD<Eigen::MatrixXd> svd(A, Eigen::ComputeFullU | Eigen::ComputeFullV);
             (void)svd;
         }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
         
         suite.add_result(BenchCategory::SOLVERS, "Eigen", "SVD", time);
     }
     
-    // Test: Least Squares (via ColPivHouseholderQR)
+    // Test: Least Squares (via QR)
     {
         const int M = SOLVE_N;
         const int NN = SOLVE_N / 2;
@@ -396,7 +398,7 @@ static void run_eigen_benchmarks(BenchmarkSuite& suite) {
         Eigen::VectorXd x;
         
         double time = benchmark([&]() {
-            x = A.colPivHouseholderQr().solve(b);
+            x = A.householderQr().solve(b);
         }, BenchmarkConfig::WARMUP_RUNS, BenchmarkConfig::TIMED_RUNS);
         
         suite.add_result(BenchCategory::SOLVERS, "Eigen", "LstSq", time);

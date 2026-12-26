@@ -4,6 +4,8 @@
 #ifndef BENCHMARK_FRAMEWORK_H
 #define BENCHMARK_FRAMEWORK_H
 
+#include <cmath>
+#include <type_traits>
 #include <fstream>
 #include <iostream>
 #include <limits>
@@ -76,11 +78,21 @@ private:
 };
 
 // Run a benchmark with warmup and multiple iterations
+// Last value a benchmarked function returned. Storing it stops the compiler from removing the
+// work, and add_checked_result compares it with the known answer.
+inline volatile double benchmark_value = 0.0;
+
+template<typename Func>
+void run_and_keep(Func&& func) {
+    if constexpr (std::is_void_v<std::invoke_result_t<Func>>) func();
+    else benchmark_value = static_cast<double>(func());
+}
+
 template<typename Func>
 double benchmark(Func&& func, int warmup_runs = 2, int timed_runs = 5) {
     // Warmup
     for (int i = 0; i < warmup_runs; ++i) {
-        func();
+        run_and_keep(func);
     }
     
     // Timed runs
@@ -90,7 +102,7 @@ double benchmark(Func&& func, int warmup_runs = 2, int timed_runs = 5) {
     
     for (int i = 0; i < timed_runs; ++i) {
         timer.start();
-        func();
+        run_and_keep(func);
         timer.stop();
         times.push_back(timer.elapsed_ms());
     }
@@ -111,6 +123,19 @@ public:
                     const std::string& test, double time_ms, 
                     bool success = true, const std::string& notes = "") {
         results.push_back({category, library, test, time_ms, success, notes});
+    }
+    
+    // Add a result whose benchmark returned a known value; a wrong answer is reported, not timed
+    void add_checked_result(const std::string& category, const std::string& library,
+                            const std::string& test, double time_ms,
+                            double expected, double rel_tolerance) {
+        const double got = benchmark_value;
+        if (!(std::abs(got - expected) <= rel_tolerance * std::max(1.0, std::abs(expected)))) {
+            std::cerr << "WRONG RESULT: " << library << ' ' << test << " gave " << std::setprecision(15)
+                      << got << ", expected " << expected << std::endl;
+            return;
+        }
+        add_result(category, library, test, time_ms);
     }
     
     // Exchange results between the per-library programs and SpeedComparison
@@ -358,7 +383,10 @@ struct BenchmarkConfig {
     
     // Derivation benchmarks
     static constexpr int DERIV_POINTS = 10000;     // Number of points for derivation
-    static constexpr double DERIV_H = 1e-6;        // Step size for finite differences
+    
+    // Integration benchmarks
+    static constexpr int INTEG_ITERATIONS = 1000;  // Integrals computed per timed run
+    static constexpr double INTEG_TOL = 1e-8;      // Requested tolerance
     
     // Root finding benchmarks
     static constexpr int ROOT_ITERATIONS = 1000;    // Number of root finding iterations for timing
